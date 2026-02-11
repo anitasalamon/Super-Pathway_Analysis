@@ -1,0 +1,11 @@
+# Raw Reactome data files (too large for GitHub, ~196MB each)
+database/reactome/*/NCBI2Reactome_PE_All_Levels.txt
+database/reactome/*/ReactomePathwaysRelation.txt
+
+# Cache directory with raw downloads
+test_cache/
+
+# R session artifacts
+.Rhistory
+.RData
+.Rproj.user

@@ -1,0 +1,1059 @@
+---
+title: "SuperPathway Analysis - Custom Plotting"
+author: "Generated from Shiny App Output"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    toc_depth: 3
+    theme: flatly
+    code_folding: show
+    fig_width: 10
+    fig_height: 8
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE,
+  fig.align = "center"
+)
+```
+
+# Introduction
+
+This R Markdown document provides customizable plotting functions for analyzing pathway enrichment results from the SuperPathway Analysis Shiny app. Use the filtered results CSV as input to create publication-ready figures.
+
+# Setup
+
+## Load Required Packages
+
+```{r packages}
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+library(RColorBrewer)
+library(scales)
+library(pheatmap)
+library(ggrepel)
+
+# For advanced heatmaps (install if needed)
+# BiocManager::install("ComplexHeatmap")
+if (requireNamespace("ComplexHeatmap", quietly = TRUE)) {
+  library(ComplexHeatmap)
+  library(circlize)
+}
+```
+
+## Load Your Data
+
+**Update the path below to your filtered results CSV file:**
+
+```{r load-data}
+# Set the path to your filtered results CSV
+data_path <- "/tmp/RtmpnbVZL1/Reactome_Analysis_mouse_20251216/Gene_Gln-30_hrt_m_vs_Ctrl-30_hrt_m_Pathway_Level_Summary_Filtered.csv"
+
+# Load the data
+df <- read.csv(data_path, stringsAsFactors = FALSE)
+
+# Quick summary
+cat("Loaded", nrow(df), "pathways\n")
+cat("Super-pathways:", length(unique(df$super_pathway)), "\n")
+cat("Sub-categories:", length(unique(df$subcategory)), "\n")
+```
+
+## Data Overview
+
+```{r data-overview}
+# View structure
+str(df)
+
+# Available super-pathways
+cat("\nAvailable Super-pathways:\n")
+sort(unique(df$super_pathway))
+```
+
+# Helper Functions
+
+## Data Preparation
+
+```{r helper-functions}
+# Prepare data for heatmaps (wide format)
+prepare_heatmap_data <- function(data, value_col = "gene_ratio",
+                                  filter_superpathway = NULL,
+                                  top_n = NULL) {
+  plot_data <- data
+
+  if (!is.null(filter_superpathway)) {
+    plot_data <- plot_data %>%
+      filter(super_pathway %in% filter_superpathway)
+  }
+
+  if (!is.null(top_n)) {
+    plot_data <- plot_data %>%
+      arrange(desc(abs(get(value_col)))) %>%
+      head(top_n)
+  }
+
+  plot_data
+}
+
+# Create long format for UP/DOWN plotting
+prepare_direction_data <- function(data) {
+  data %>%
+    select(super_pathway, subcategory, pathway,
+           gene_ratio_up, gene_ratio_down,
+           n_de_genes_up, n_de_genes_down, n_pathway_genes) %>%
+    pivot_longer(
+      cols = c(gene_ratio_up, gene_ratio_down),
+      names_to = "direction",
+      values_to = "gene_ratio"
+    ) %>%
+    mutate(
+      direction = ifelse(direction == "gene_ratio_up", "UP", "DOWN"),
+      n_de_genes = ifelse(direction == "UP", n_de_genes_up, n_de_genes_down)
+    ) %>%
+    filter(!is.na(gene_ratio) & gene_ratio != 0) %>%
+    select(-n_de_genes_up, -n_de_genes_down)
+}
+```
+
+## Color Palettes
+
+```{r color-palettes}
+# Super-pathway colors
+get_superpathway_colors <- function(superpaths) {
+  n <- length(unique(superpaths))
+  if (n <= 8) {
+    colors <- brewer.pal(max(3, n), "Set2")[1:n]
+  } else if (n <= 12) {
+    colors <- brewer.pal(n, "Set3")
+  } else {
+    colors <- colorRampPalette(brewer.pal(12, "Set3"))(n)
+  }
+  names(colors) <- unique(superpaths)
+  colors
+}
+
+# Diverging color palette for gene ratios
+ratio_colors <- colorRampPalette(c("#2166AC", "#67A9CF", "#D1E5F0",
+                                    "white",
+                                    "#FDDBC7", "#EF8A62", "#B2182B"))
+```
+
+---
+
+# Heatmaps
+
+## Basic Heatmap (pheatmap)
+
+```{r heatmap-function}
+plot_pheatmap <- function(data, value_col = "gene_ratio",
+                          cluster_rows = TRUE, cluster_cols = FALSE,
+                          show_rownames = TRUE, fontsize_row = 8,
+                          title = "Pathway Gene Ratios") {
+
+  mat <- data %>%
+    select(pathway, super_pathway, all_of(value_col)) %>%
+    arrange(super_pathway, desc(abs(get(value_col))))
+
+  row_annot <- data.frame(
+    SuperPathway = mat$super_pathway,
+    row.names = mat$pathway
+  )
+
+  mat_numeric <- matrix(mat[[value_col]], ncol = 1)
+  rownames(mat_numeric) <- mat$pathway
+  colnames(mat_numeric) <- "Gene Ratio"
+
+  sp_colors <- get_superpathway_colors(unique(mat$super_pathway))
+  annot_colors <- list(SuperPathway = sp_colors)
+
+  pheatmap(
+    mat_numeric,
+    annotation_row = row_annot,
+    annotation_colors = annot_colors,
+    cluster_rows = cluster_rows,
+    cluster_cols = cluster_cols,
+    show_rownames = show_rownames,
+    fontsize_row = fontsize_row,
+    color = ratio_colors(100),
+    breaks = seq(-1, 1, length.out = 101),
+    main = title,
+    border_color = NA
+  )
+}
+```
+
+### Example: Top 50 Pathways
+
+```{r heatmap-example, fig.height=12}
+plot_pheatmap(
+  prepare_heatmap_data(df, top_n = 50),
+  title = "Top 50 Pathways by Gene Ratio",
+  fontsize_row = 7
+)
+```
+
+## ComplexHeatmap (UP/DOWN Split)
+
+```{r complex-heatmap-function}
+plot_complex_heatmap <- function(data,
+                                  show_up_down = TRUE,
+                                  row_fontsize = 8,
+                                  title = "Pathway Analysis") {
+
+  if (!requireNamespace("ComplexHeatmap", quietly = TRUE)) {
+    message("ComplexHeatmap not installed. Install with: BiocManager::install('ComplexHeatmap')")
+    return(NULL)
+  }
+
+  if (show_up_down) {
+    mat <- data %>%
+      select(pathway, super_pathway, gene_ratio_up, gene_ratio_down) %>%
+      arrange(super_pathway)
+
+    mat_numeric <- as.matrix(mat[, c("gene_ratio_up", "gene_ratio_down")])
+    mat_numeric[is.na(mat_numeric)] <- 0
+    rownames(mat_numeric) <- mat$pathway
+    colnames(mat_numeric) <- c("Upregulated", "Downregulated")
+
+  } else {
+    mat <- data %>%
+      select(pathway, super_pathway, gene_ratio) %>%
+      arrange(super_pathway)
+
+    mat_numeric <- matrix(mat$gene_ratio, ncol = 1)
+    rownames(mat_numeric) <- mat$pathway
+    colnames(mat_numeric) <- "Gene Ratio"
+  }
+
+  sp_colors <- get_superpathway_colors(unique(mat$super_pathway))
+  row_ha <- ComplexHeatmap::rowAnnotation(
+    SuperPathway = mat$super_pathway,
+    col = list(SuperPathway = sp_colors),
+    show_legend = TRUE
+  )
+
+  col_fun <- circlize::colorRamp2(c(-1, 0, 1), c("#2166AC", "white", "#B2182B"))
+
+  ComplexHeatmap::Heatmap(
+    mat_numeric,
+    name = "Gene Ratio",
+    col = col_fun,
+    right_annotation = row_ha,
+    cluster_rows = FALSE,
+    cluster_columns = FALSE,
+    row_names_gp = grid::gpar(fontsize = row_fontsize),
+    column_names_gp = grid::gpar(fontsize = 10),
+    column_title = title,
+    heatmap_legend_param = list(
+      title = "Gene Ratio",
+      at = c(-1, -0.5, 0, 0.5, 1)
+    )
+  )
+}
+```
+
+### Example: UP/DOWN Heatmap
+
+```{r complex-heatmap-example, fig.height=14}
+plot_complex_heatmap(
+  prepare_heatmap_data(df, top_n = 60),
+  show_up_down = TRUE,
+  row_fontsize = 6,
+  title = "Top 60 Pathways - UP vs DOWN Regulation"
+)
+```
+
+## Super-pathway Specific Heatmap
+
+```{r grouped-heatmap-function}
+plot_grouped_heatmap <- function(data, superpathway,
+                                  max_pathways = 30,
+                                  row_fontsize = 9) {
+
+  if (!requireNamespace("ComplexHeatmap", quietly = TRUE)) {
+    message("ComplexHeatmap not installed")
+    return(NULL)
+  }
+
+  plot_data <- data %>%
+    filter(super_pathway == superpathway) %>%
+    arrange(desc(abs(gene_ratio))) %>%
+    head(max_pathways)
+
+  if (nrow(plot_data) == 0) {
+    message("No data for super-pathway: ", superpathway)
+    return(NULL)
+  }
+
+  mat <- as.matrix(plot_data[, c("gene_ratio_up", "gene_ratio_down")])
+  mat[is.na(mat)] <- 0
+  rownames(mat) <- plot_data$pathway
+  colnames(mat) <- c("UP", "DOWN")
+
+  subcat_colors <- get_superpathway_colors(unique(plot_data$subcategory))
+  row_ha <- ComplexHeatmap::rowAnnotation(
+    Subcategory = plot_data$subcategory,
+    col = list(Subcategory = subcat_colors)
+  )
+
+  col_fun <- circlize::colorRamp2(c(-1, 0, 1), c("#2166AC", "white", "#B2182B"))
+
+  ComplexHeatmap::Heatmap(
+    mat,
+    name = "Gene Ratio",
+    col = col_fun,
+    right_annotation = row_ha,
+    cluster_rows = FALSE,
+    cluster_columns = FALSE,
+    row_names_gp = grid::gpar(fontsize = row_fontsize),
+    column_title = paste0(superpathway, " - Top ", nrow(plot_data), " Pathways")
+  )
+}
+```
+
+### Example: Metabolism Pathways
+
+```{r grouped-heatmap-example, fig.height=10}
+# Change to a super-pathway in your data
+plot_grouped_heatmap(df, "Metabolism", max_pathways = 25)
+```
+
+## Subcategory-Grouped Heatmap (All Pathways)
+
+This heatmap displays all pathways within selected super-pathways, grouped and split by subcategory. Each pathway is shown as a row with the combined gene ratio (positive = upregulated, negative = downregulated).
+
+```{r subcategory-heatmap-function}
+plot_subcategory_heatmap <- function(data,
+                                      selected_superpathways = NULL,
+                                      show_row_names = TRUE,
+                                      row_fontsize = 6,
+                                      cluster_rows_within = TRUE,
+                                      save_pdf = FALSE,
+                                      output_dir = ".",
+                                      width = 8,
+                                      height = NULL) {
+
+  if (!requireNamespace("ComplexHeatmap", quietly = TRUE)) {
+    message("ComplexHeatmap not installed. Install with: BiocManager::install('ComplexHeatmap')")
+    return(NULL)
+  }
+
+  # If no super-pathways specified, use all
+  if (is.null(selected_superpathways)) {
+    selected_superpathways <- unique(data$super_pathway)
+  }
+
+  # Loop through each super-pathway
+  heatmap_list <- list()
+
+  for (selected_sp in selected_superpathways) {
+
+    # Filter data for current super-pathway
+    filtered_data <- data %>%
+      filter(super_pathway == selected_sp)
+
+    # Skip if no data
+    if (nrow(filtered_data) == 0) {
+      message("No data for: ", selected_sp)
+      next
+    }
+
+    # Prepare heatmap data with single gene_ratio column
+    heatmap_data <- filtered_data %>%
+      select(pathway, subcategory, gene_ratio) %>%
+      arrange(subcategory, desc(abs(gene_ratio)))
+
+    # Create matrix (single column)
+    heatmap_matrix <- matrix(heatmap_data$gene_ratio, ncol = 1)
+    heatmap_matrix[is.na(heatmap_matrix)] <- 0
+    rownames(heatmap_matrix) <- heatmap_data$pathway
+    colnames(heatmap_matrix) <- "Gene Ratio"
+
+    # Get subcategory for splitting
+    subcategory_split <- factor(heatmap_data$subcategory)
+
+    # Calculate dimensions
+    n_pathways <- nrow(heatmap_matrix)
+    n_subcategories <- length(unique(heatmap_data$subcategory))
+
+    # Auto-calculate height if not provided
+    if (is.null(height)) {
+      plot_height <- max(4, min(20, n_pathways * 0.15 + n_subcategories * 0.5))
+    } else {
+      plot_height <- height
+    }
+
+    # Create subcategory colors
+    subcat_colors <- setNames(
+      colorRampPalette(brewer.pal(min(12, max(3, n_subcategories)), "Paired"))(n_subcategories),
+      levels(subcategory_split)
+    )
+
+    # Row annotation
+    row_annotation <- ComplexHeatmap::rowAnnotation(
+      Subcategory = heatmap_data$subcategory,
+      col = list(Subcategory = subcat_colors),
+      annotation_name_gp = grid::gpar(fontsize = 8),
+      annotation_legend_param = list(
+        Subcategory = list(
+          title = "Subcategory",
+          title_gp = grid::gpar(fontsize = 8, fontface = "bold"),
+          labels_gp = grid::gpar(fontsize = 7)
+        )
+      )
+    )
+
+    # Color function (diverging: blue = down, red = up)
+    col_fun <- circlize::colorRamp2(
+      c(-0.6, -0.3, 0, 0.3, 0.6),
+      c("#2166AC", "#67A9CF", "white", "#EF8A62", "#B2182B")
+    )
+
+    # Determine if row names should be shown
+    show_names <- show_row_names && n_pathways < 100
+
+    # Create heatmap
+    ht <- ComplexHeatmap::Heatmap(
+      heatmap_matrix,
+      name = "Gene Ratio",
+      col = col_fun,
+      left_annotation = row_annotation,
+      row_split = subcategory_split,
+      row_title_rot = 0,
+      row_title_gp = grid::gpar(fontsize = 7, fontface = "bold"),
+      row_names_gp = grid::gpar(fontsize = row_fontsize),
+      column_names_gp = grid::gpar(fontsize = 9, fontface = "bold"),
+      show_row_names = show_names,
+      cluster_rows = cluster_rows_within,
+      cluster_columns = FALSE,
+      show_row_dend = FALSE,
+      row_gap = unit(2, "mm"),
+      column_title = paste0(selected_sp, "\n", n_pathways, " pathways | ",
+                            n_subcategories, " subcategories"),
+      column_title_gp = grid::gpar(fontsize = 10, fontface = "bold"),
+      heatmap_legend_param = list(
+        title = "Gene Ratio",
+        title_gp = grid::gpar(fontsize = 8, fontface = "bold"),
+        labels_gp = grid::gpar(fontsize = 7),
+        at = c(-0.5, -0.25, 0, 0.25, 0.5),
+        legend_height = unit(3, "cm")
+      ),
+      width = unit(2, "cm")
+    )
+
+    # Save to PDF if requested
+    if (save_pdf) {
+      pdf_file <- file.path(output_dir,
+                            paste0(gsub(" ", "_", selected_sp), "_subcategory_heatmap.pdf"))
+      pdf(pdf_file, width = width, height = plot_height)
+      ComplexHeatmap::draw(ht,
+                           heatmap_legend_side = "right",
+                           annotation_legend_side = "right",
+                           merge_legend = TRUE)
+      dev.off()
+      message("Saved: ", pdf_file)
+    }
+
+    # Store in list
+    heatmap_list[[selected_sp]] <- list(
+      heatmap = ht,
+      height = plot_height,
+      n_pathways = n_pathways,
+      n_subcategories = n_subcategories
+    )
+  }
+
+  # Return the heatmap list
+  heatmap_list
+}
+
+# Helper function to draw a single heatmap from the list
+draw_subcategory_heatmap <- function(heatmap_list, superpathway) {
+  if (superpathway %in% names(heatmap_list)) {
+    ht_info <- heatmap_list[[superpathway]]
+    ComplexHeatmap::draw(ht_info$heatmap,
+                         heatmap_legend_side = "right",
+                         annotation_legend_side = "right",
+                         merge_legend = TRUE)
+  } else {
+    message("Super-pathway not found: ", superpathway)
+  }
+}
+```
+
+### Example: Generate Subcategory Heatmaps
+
+```{r subcategory-heatmap-example, fig.height=12, fig.width=9}
+# Select specific super-pathways to plot
+selected_sps <- c("Metabolism", "Signal Transduction")
+
+# Or use all super-pathways:
+# selected_sps <- unique(df$super_pathway)
+
+# Generate heatmaps (returns a list)
+heatmaps <- plot_subcategory_heatmap(
+  df,
+  selected_superpathways = selected_sps,
+  show_row_names = TRUE,
+  row_fontsize = 6,
+  cluster_rows_within = TRUE,
+  save_pdf = FALSE  # Set to TRUE to save PDFs
+)
+
+# Print summary
+if (length(heatmaps) > 0) {
+  cat("\nGenerated heatmaps for:\n")
+  for (sp in names(heatmaps)) {
+    cat(sprintf("- %s: %d pathways, %d subcategories\n",
+                sp, heatmaps[[sp]]$n_pathways, heatmaps[[sp]]$n_subcategories))
+  }
+}
+```
+
+### View Individual Heatmaps
+
+```{r view-subcategory-heatmaps, fig.height=14, fig.width=9, results='asis'}
+# Draw each heatmap
+for (sp_name in names(heatmaps)) {
+  cat("\n\n###", sp_name, "\n\n")
+  draw_subcategory_heatmap(heatmaps, sp_name)
+  cat("\n")
+}
+```
+
+### Save All Heatmaps to PDF
+
+```{r save-subcategory-heatmaps, eval=FALSE}
+# Generate and save all heatmaps to PDF files
+output_directory <- "pathway_heatmaps"
+dir.create(output_directory, showWarnings = FALSE)
+
+# Generate for all super-pathways and save PDFs
+all_heatmaps <- plot_subcategory_heatmap(
+  df,
+  selected_superpathways = unique(df$super_pathway),
+  show_row_names = TRUE,
+  row_fontsize = 5,
+  cluster_rows_within = TRUE,
+  save_pdf = TRUE,
+  output_dir = output_directory,
+  width = 9
+)
+
+cat("PDFs saved to:", output_directory, "\n")
+```
+
+## Compact Subcategory Summary Heatmap
+
+For a high-level overview, this shows mean gene ratios aggregated by subcategory. Positive values indicate upregulation, negative values indicate downregulation.
+
+```{r subcategory-summary-heatmap}
+plot_subcategory_summary <- function(data,
+                                      selected_superpathways = NULL,
+                                      save_pdf = FALSE,
+                                      save_png = FALSE,
+                                      filename = "subcategory_summary",
+                                      output_dir = ".",
+                                      width = 9,
+                                      height = 12) {
+
+  if (!requireNamespace("ComplexHeatmap", quietly = TRUE)) {
+    message("ComplexHeatmap not installed")
+    return(NULL)
+  }
+
+  if (is.null(selected_superpathways)) {
+    selected_superpathways <- unique(data$super_pathway)
+  }
+
+  # Aggregate by subcategory using combined gene_ratio
+  summary_data <- data %>%
+    filter(super_pathway %in% selected_superpathways) %>%
+    group_by(super_pathway, subcategory) %>%
+    summarise(
+      mean_ratio = mean(gene_ratio, na.rm = TRUE),
+      n_pathways = n(),
+      n_up = sum(gene_ratio > 0, na.rm = TRUE),
+      n_down = sum(gene_ratio < 0, na.rm = TRUE),
+      .groups = "drop"
+    ) %>%
+    mutate(mean_ratio = ifelse(is.nan(mean_ratio), 0, mean_ratio)) %>%
+    arrange(super_pathway, desc(abs(mean_ratio)))
+
+  # Auto-calculate height based on number of subcategories
+  n_subcats <- nrow(summary_data)
+  auto_height <- max(6, min(20, n_subcats * 0.25 + 2))
+  if (missing(height)) height <- auto_height
+
+  # Create matrix (single column)
+  mat <- matrix(summary_data$mean_ratio, ncol = 1)
+  mat[is.na(mat)] <- 0
+  rownames(mat) <- summary_data$subcategory
+  colnames(mat) <- "Mean Gene Ratio"
+
+  # Annotations
+  sp_colors <- get_superpathway_colors(unique(summary_data$super_pathway))
+
+  row_ha <- ComplexHeatmap::rowAnnotation(
+    `Super-pathway` = summary_data$super_pathway,
+    `# Pathways` = ComplexHeatmap::anno_barplot(
+      summary_data$n_pathways,
+      width = unit(1.5, "cm"),
+      gp = grid::gpar(fill = "steelblue")
+    ),
+    col = list(`Super-pathway` = sp_colors)
+  )
+
+  col_fun <- circlize::colorRamp2(
+    c(-0.4, -0.2, 0, 0.2, 0.4),
+    c("#2166AC", "#67A9CF", "white", "#EF8A62", "#B2182B")
+  )
+
+  ht <- ComplexHeatmap::Heatmap(
+    mat,
+    name = "Mean\nGene Ratio",
+    col = col_fun,
+    left_annotation = row_ha,
+    row_split = summary_data$super_pathway,
+    cluster_rows = FALSE,
+    cluster_columns = FALSE,
+    row_names_gp = grid::gpar(fontsize = 8),
+    column_names_gp = grid::gpar(fontsize = 9),
+    row_title_rot = 0,
+    row_title_gp = grid::gpar(fontsize = 8, fontface = "bold"),
+    column_title = "Subcategory Summary - Mean Gene Ratios",
+    column_title_gp = grid::gpar(fontsize = 11, fontface = "bold"),
+    width = unit(2, "cm")
+  )
+
+  # Save to PDF if requested
+  if (save_pdf) {
+    dir.create(output_dir, showWarnings = FALSE, recursive = TRUE)
+    pdf_file <- file.path(output_dir, paste0(filename, ".pdf"))
+    pdf(pdf_file, width = width, height = height)
+    ComplexHeatmap::draw(ht,
+                         heatmap_legend_side = "right",
+                         annotation_legend_side = "right",
+                         merge_legend = TRUE)
+    dev.off()
+    message("Saved PDF: ", pdf_file)
+  }
+
+  # Save to PNG if requested
+  if (save_png) {
+    dir.create(output_dir, showWarnings = FALSE, recursive = TRUE)
+    png_file <- file.path(output_dir, paste0(filename, ".png"))
+    png(png_file, width = width, height = height, units = "in", res = 300)
+    ComplexHeatmap::draw(ht,
+                         heatmap_legend_side = "right",
+                         annotation_legend_side = "right",
+                         merge_legend = TRUE)
+    dev.off()
+    message("Saved PNG: ", png_file)
+  }
+
+  # Return the heatmap object (for display or further manipulation)
+  ht
+}
+```
+
+### Example: Subcategory Summary
+
+```{r subcategory-summary-example, fig.height=12, fig.width=9}
+# Display in RStudio
+ht <- plot_subcategory_summary(
+  df,
+  selected_superpathways = c("Metabolism", "Signal Transduction", "Immune System")
+)
+ComplexHeatmap::draw(ht)
+```
+
+### Save Subcategory Summary to Files
+
+```{r save-subcategory-summary, eval=FALSE}
+# Save to PDF
+plot_subcategory_summary(
+  df,
+  selected_superpathways = c("Metabolism", "Signal Transduction", "Immune System"),
+  save_pdf = TRUE,
+  filename = "subcategory_summary_selected",
+  output_dir = "pathway_figures",
+  width = 9,
+  height = 12
+)
+
+# Save to PNG (high resolution)
+plot_subcategory_summary(
+  df,
+  selected_superpathways = NULL,  # All super-pathways
+  save_png = TRUE,
+  filename = "subcategory_summary_all",
+  output_dir = "pathway_figures",
+  width = 10,
+  height = 14
+)
+
+# Save both PDF and PNG
+plot_subcategory_summary(
+  df,
+  save_pdf = TRUE,
+  save_png = TRUE,
+  filename = "subcategory_summary",
+  output_dir = "pathway_figures"
+)
+```
+
+---
+
+# Lollipop Plots
+
+## Basic Lollipop
+
+```{r lollipop-function}
+plot_lollipop <- function(data, top_n = 30,
+                          color_by = "super_pathway",
+                          title = "Top Pathways by Gene Ratio") {
+
+  plot_data <- data %>%
+    arrange(desc(abs(gene_ratio))) %>%
+    head(top_n) %>%
+    mutate(pathway = factor(pathway, levels = pathway[order(gene_ratio)]))
+
+  colors <- get_superpathway_colors(unique(plot_data[[color_by]]))
+
+  ggplot(plot_data, aes(x = gene_ratio, y = pathway)) +
+    geom_segment(aes(x = 0, xend = gene_ratio, y = pathway, yend = pathway,
+                     color = .data[[color_by]]), linewidth = 1) +
+    geom_point(aes(color = .data[[color_by]], size = n_de_genes_total)) +
+    geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
+    scale_color_manual(values = colors) +
+    scale_size_continuous(range = c(3, 10), name = "# DE Genes") +
+    labs(title = title, x = "Gene Ratio", y = NULL, color = color_by) +
+    theme_minimal() +
+    theme(
+      axis.text.y = element_text(size = 9),
+      legend.position = "right",
+      panel.grid.major.y = element_line(color = "grey90", linetype = "dotted")
+    )
+}
+```
+
+### Example
+
+```{r lollipop-example, fig.height=10}
+plot_lollipop(df, top_n = 30, title = "Top 30 Pathways")
+```
+
+## Diverging Lollipop (UP vs DOWN by Subcategory)
+
+```{r diverging-lollipop-function}
+plot_diverging_lollipop <- function(data, filter_superpathway = NULL,
+                                     top_n = 25,
+                                     title = "Pathway Regulation by Sub-pathway") {
+
+  plot_data <- prepare_direction_data(data)
+
+  if (!is.null(filter_superpathway)) {
+    plot_data <- plot_data %>% filter(super_pathway %in% filter_superpathway)
+  }
+
+  subcat_summary <- plot_data %>%
+    group_by(subcategory, direction) %>%
+    summarise(
+      n_pathways = n(),
+      mean_ratio = mean(abs(gene_ratio), na.rm = TRUE),
+      super_pathway = first(super_pathway),
+      .groups = "drop"
+    ) %>%
+    mutate(x_value = ifelse(direction == "UP", n_pathways, -n_pathways))
+
+  subcat_order <- subcat_summary %>%
+    group_by(subcategory) %>%
+    summarise(total = sum(abs(x_value))) %>%
+    arrange(desc(total)) %>%
+    head(top_n) %>%
+    pull(subcategory)
+
+  subcat_summary <- subcat_summary %>%
+    filter(subcategory %in% subcat_order) %>%
+    mutate(subcategory = factor(subcategory, levels = rev(subcat_order)))
+
+  colors <- get_superpathway_colors(unique(subcat_summary$super_pathway))
+
+  ggplot(subcat_summary, aes(x = x_value, y = subcategory)) +
+    geom_vline(xintercept = 0, color = "grey30", linewidth = 0.8) +
+    geom_segment(aes(x = 0, xend = x_value, y = subcategory, yend = subcategory,
+                     color = super_pathway), linewidth = 1, alpha = 0.7) +
+    geom_point(aes(color = super_pathway, size = mean_ratio), alpha = 0.9) +
+    scale_color_manual(values = colors, name = "Super-pathway") +
+    scale_size_continuous(range = c(3, 12), name = "Mean Gene Ratio") +
+    labs(
+      title = title,
+      x = "\u2190 DOWN (# pathways)
+             |     UP (# pathways) \u2192",
+      y = "Sub-pathway"
+    ) +
+    theme_minimal() +
+    theme(
+      axis.text.y = element_text(size = 9),
+      panel.grid.major.y = element_line(color = "grey90", linetype = "dotted")
+    )
+}
+```
+
+### Example
+
+```{r diverging-lollipop-example, fig.height=10}
+plot_diverging_lollipop(df, top_n = 20)
+```
+
+---
+
+# Dot/Bubble Plots
+
+## Dot Plot (Faceted by Super-pathway)
+
+```{r dotplot-function}
+plot_dotplot <- function(data, top_n = 50,
+                         title = "Pathway Enrichment") {
+
+  plot_data <- data %>%
+    arrange(desc(abs(gene_ratio))) %>%
+    head(top_n)
+
+  ggplot(plot_data, aes(x = gene_ratio, y = reorder(pathway, gene_ratio))) +
+    geom_point(aes(size = n_de_genes_total, color = gene_ratio)) +
+    scale_color_gradient2(low = "#2166AC", mid = "white", high = "#B2182B",
+                          midpoint = 0, name = "Gene Ratio") +
+    scale_size_continuous(range = c(2, 10), name = "# DE Genes") +
+    facet_grid(super_pathway ~ ., scales = "free_y", space = "free_y") +
+    labs(title = title, x = "Gene Ratio", y = NULL) +
+    theme_minimal() +
+    theme(
+      strip.text.y = element_text(angle = 0, hjust = 0, size = 9),
+      axis.text.y = element_text(size = 8),
+      panel.spacing = unit(0.5, "lines")
+    )
+}
+```
+
+### Example
+
+```{r dotplot-example, fig.height=14}
+plot_dotplot(df, top_n = 40)
+```
+
+## Bubble Plot (Faceted by Direction)
+
+```{r bubble-function}
+plot_bubble_faceted <- function(data, filter_superpathway = NULL,
+                                 min_ratio = 0.2, max_pathways = 20) {
+
+  plot_data <- prepare_direction_data(data)
+
+  if (!is.null(filter_superpathway)) {
+    plot_data <- plot_data %>% filter(super_pathway %in% filter_superpathway)
+  }
+
+  plot_data <- plot_data %>%
+    filter(abs(gene_ratio) >= min_ratio) %>%
+    group_by(direction) %>%
+    arrange(desc(abs(gene_ratio))) %>%
+    slice_head(n = max_pathways) %>%
+    ungroup()
+
+  colors <- get_superpathway_colors(unique(plot_data$super_pathway))
+
+  ggplot(plot_data, aes(x = abs(gene_ratio), y = reorder(pathway, abs(gene_ratio)))) +
+    geom_point(aes(color = super_pathway, size = n_de_genes)) +
+    scale_color_manual(values = colors, name = "Super-pathway") +
+    scale_size_continuous(range = c(3, 10), name = "# DE Genes") +
+    facet_wrap(~ direction, scales = "free_y") +
+    labs(x = "Gene Ratio (absolute)", y = NULL) +
+    theme_minimal() +
+    theme(axis.text.y = element_text(size = 8))
+}
+```
+
+### Example
+
+```{r bubble-example, fig.height=10}
+plot_bubble_faceted(df, max_pathways = 15)
+```
+
+---
+
+# Bar Plots
+
+## Stacked Bar Plot
+
+```{r stacked-bar-function}
+plot_stacked_bar <- function(data) {
+
+  summary_data <- data %>%
+    mutate(regulation = case_when(
+      gene_ratio > 0 ~ "Upregulated",
+      gene_ratio < 0 ~ "Downregulated",
+      TRUE ~ "Mixed"
+    )) %>%
+    count(super_pathway, regulation) %>%
+    mutate(super_pathway = reorder(super_pathway, n, sum))
+
+  ggplot(summary_data, aes(x = super_pathway, y = n, fill = regulation)) +
+    geom_bar(stat = "identity", position = "stack") +
+    scale_fill_manual(values = c("Upregulated" = "#B2182B",
+                                  "Downregulated" = "#2166AC",
+                                  "Mixed" = "#999999")) +
+    coord_flip() +
+    labs(x = NULL, y = "Number of Pathways", fill = "Regulation",
+         title = "Pathway Counts by Super-pathway") +
+    theme_minimal() +
+    theme(legend.position = "bottom")
+}
+```
+
+### Example
+
+```{r stacked-bar-example, fig.height=8}
+plot_stacked_bar(df)
+```
+
+## Grouped Bar Plot (UP/DOWN Counts)
+
+```{r grouped-bar-function}
+plot_grouped_bar <- function(data, min_ratio = 0.2) {
+
+  summary_data <- data %>%
+    group_by(super_pathway) %>%
+    summarise(
+      n_up = sum(!is.na(gene_ratio_up) & gene_ratio_up >= min_ratio),
+      n_down = sum(!is.na(gene_ratio_down) & abs(gene_ratio_down) >= min_ratio),
+      .groups = "drop"
+    ) %>%
+    pivot_longer(cols = c(n_up, n_down), names_to = "direction", values_to = "count") %>%
+    mutate(
+      direction = ifelse(direction == "n_up", "Upregulated", "Downregulated"),
+      super_pathway = reorder(super_pathway, count, sum)
+    )
+
+  ggplot(summary_data, aes(x = super_pathway, y = count, fill = direction)) +
+    geom_bar(stat = "identity", position = "dodge") +
+    scale_fill_manual(values = c("Upregulated" = "#B2182B",
+                                  "Downregulated" = "#2166AC")) +
+    coord_flip() +
+    labs(x = NULL, y = "Number of Significant Pathways", fill = "Direction",
+         title = "UP vs DOWN Pathway Counts") +
+    theme_minimal() +
+    theme(legend.position = "bottom")
+}
+```
+
+### Example
+
+```{r grouped-bar-example, fig.height=8}
+plot_grouped_bar(df)
+```
+
+---
+
+# Faceted Strip Plots
+
+```{r strip-function}
+plot_faceted_strip <- function(data, filter_superpathway = NULL,
+                                min_pathways = 1, max_pathways = 15,
+                                title = "Pathway Analysis by Super-pathway") {
+
+  plot_data <- prepare_direction_data(data)
+
+  if (!is.null(filter_superpathway)) {
+    plot_data <- plot_data %>% filter(super_pathway %in% filter_superpathway)
+  }
+
+  sp_counts <- plot_data %>%
+    group_by(super_pathway) %>%
+    summarise(n = n_distinct(pathway))
+
+  valid_sp <- sp_counts %>%
+    filter(n >= min_pathways, n <= max_pathways) %>%
+    pull(super_pathway)
+
+  plot_data <- plot_data %>% filter(super_pathway %in% valid_sp)
+
+  if (nrow(plot_data) == 0) {
+    message("No data matching filters")
+    return(NULL)
+  }
+
+  colors <- get_superpathway_colors(unique(plot_data$super_pathway))
+
+  ggplot(plot_data, aes(x = abs(gene_ratio), y = reorder(pathway, abs(gene_ratio)))) +
+    geom_segment(aes(x = 0, xend = abs(gene_ratio),
+                     y = reorder(pathway, abs(gene_ratio)),
+                     yend = reorder(pathway, abs(gene_ratio)),
+                     color = super_pathway), linewidth = 0.8) +
+    geom_point(aes(color = super_pathway, shape = direction, size = n_de_genes)) +
+    scale_color_manual(values = colors, guide = "none") +
+    scale_shape_manual(values = c("UP" = 17, "DOWN" = 25), name = "Direction") +
+    scale_size_continuous(range = c(2, 6), name = "# DE Genes") +
+    facet_wrap(~ super_pathway, scales = "free_y", ncol = 3) +
+    labs(title = title, x = "Gene Ratio (absolute)", y = NULL) +
+    theme_minimal() +
+    theme(
+      axis.text.y = element_text(size = 7),
+      strip.text = element_text(size = 9, face = "bold"),
+      panel.spacing = unit(1, "lines")
+    )
+}
+```
+
+### Example
+
+```{r strip-example, fig.height=12, fig.width=12}
+plot_faceted_strip(df, min_pathways = 3, max_pathways = 20)
+```
+
+---
+
+# Custom Analysis Section
+
+Use this section to create your own custom plots:
+
+```{r custom-analysis, eval=FALSE}
+# Filter data for specific super-pathways
+my_data <- df %>%
+  filter(super_pathway %in% c("Metabolism", "Signal Transduction"))
+
+# Create custom plot
+ggplot(my_data, aes(x = gene_ratio, y = reorder(pathway, gene_ratio))) +
+  geom_point(aes(color = subcategory, size = n_de_genes_total)) +
+  facet_wrap(~ super_pathway, scales = "free_y") +
+  theme_minimal()
+```
+
+---
+
+# Saving Plots
+
+```{r save-plots, eval=FALSE}
+# Save ggplot objects
+ggsave("my_plot.pdf", plot = last_plot(), width = 10, height = 8)
+ggsave("my_plot.png", plot = last_plot(), width = 10, height = 8, dpi = 300)
+
+# Save ComplexHeatmap
+pdf("heatmap.pdf", width = 10, height = 12)
+draw(plot_complex_heatmap(df))
+dev.off()
+```
+
+---
+
+# Session Info
+
+```{r session-info}
+sessionInfo()
+```

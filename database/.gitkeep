@@ -1,0 +1,4 @@
+# This file keeps the directory in git
+# Place your pathway database files here:
+# - SuperParentPathwayTable.csv
+# - *.gmt files
