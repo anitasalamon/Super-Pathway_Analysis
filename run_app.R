@@ -13,3 +13,4 @@ if (requireNamespace("rstudioapi", quietly = TRUE) && rstudioapi::isAvailable())
 
 # Launch the app
 shiny::runApp("app", launch.browser = TRUE)
+#test vs 02/12/2026
