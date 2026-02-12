@@ -639,3 +639,4 @@ AnnotationDbi, org.Mm.eg.db (mouse), org.Hs.eg.db (human)
 - [ ] Dynamic version discovery from Reactome API
 - [ ] Multi-group comparison visualizations
 - [ ] PDF/HTML report export
+- [ ] the download analysis results doesnt work
