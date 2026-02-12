@@ -69,7 +69,7 @@ load_prebuilt_reactome <- function(version, species, base_dir = NULL) {
 #' @param gene_column Character. Name of gene column in DE data (default: auto-detect)
 #' @param fc_column Character. Name of log2 fold change column (default: auto-detect)
 #' @param padj_column Character. Name of adjusted p-value column (default: auto-detect).
-#'   Set to NULL to skip p-value filtering (use all genes in input).
+#'   Required — analysis will stop if no p-value column is found.
 #' @param padj_threshold Numeric. Adjusted p-value threshold for filtering DE genes (default: 0.05).
 #'   Only genes with padj < padj_threshold will be included in analysis.
 #' @param reactome_version Character. Reactome version to use, e.g. "V95" or "V91" (default: "V95").
@@ -155,22 +155,12 @@ run_reactome_analysis <- function(de_data,
   if (!is.null(prebuilt)) {
     message("Steps 1-3: Using pre-built data (", reactome_version, "/", species, ")")
     hierarchy <- prebuilt$hierarchy
-    gmt_list_full <- prebuilt$gmt_list
-
-    # Apply runtime min/max gene filters to the unfiltered GMT
-    gene_counts <- sapply(gmt_list_full, length)
-    keep <- gene_counts >= min_pathway_size
-    if (!is.null(max_pathway_size)) {
-      keep <- keep & gene_counts <= max_pathway_size
-    }
-    gmt_list <- gmt_list_full[keep]
+    gmt_list <- prebuilt$gmt_list
 
     message("  Hierarchy: ", length(unique(hierarchy$P1)), " super-pathways, ",
             length(unique(hierarchy$C1)), " subcategories, ",
             length(unique(hierarchy$CAll)), " terminal pathways")
-    message("  GMT pathways (", min_pathway_size, "-",
-            ifelse(is.null(max_pathway_size), "Inf", max_pathway_size),
-            " genes): ", length(gmt_list))
+    message("  GMT pathways (all sizes): ", length(gmt_list))
 
   } else {
     message("Step 1: Loading Reactome pathway data (no prebuilt data found)...")
@@ -192,11 +182,11 @@ run_reactome_analysis <- function(de_data,
     gmt_list <- create_gmt_list(
       reactome_data,
       terminal_only = TRUE,
-      min_genes = min_pathway_size,
-      max_genes = max_pathway_size,
+      min_genes = 1,
+      max_genes = NULL,
       use_pathway_names = TRUE
     )
-    message("  Pathways with ", min_pathway_size, "-", max_pathway_size, " genes: ", length(gmt_list))
+    message("  Pathways (all sizes): ", length(gmt_list))
   }
 
   # ============================================================
@@ -221,6 +211,43 @@ run_reactome_analysis <- function(de_data,
     stop("Directory input not yet supported. Please provide a data.frame of DE results.")
   } else {
     stop("de_data must be a data.frame or a valid directory path")
+  }
+
+  # ============================================================
+  # Step 4b: Validate gene names match selected species
+  # ============================================================
+
+  # Check if uploaded gene casing matches expected species convention
+  # Mouse genes: title case (e.g., Acta2, Il6, Jak2)
+  # Human genes: all uppercase (e.g., ACTA2, IL6, JAK2)
+  de_genes_sample <- de_results_all[[1]]$gene
+  de_genes_sample <- head(de_genes_sample[nchar(de_genes_sample) > 2], 100)
+
+  if (length(de_genes_sample) > 0) {
+    # Count genes that are all uppercase (human convention)
+    n_upper <- sum(de_genes_sample == toupper(de_genes_sample))
+    pct_upper <- n_upper / length(de_genes_sample)
+
+    # Count genes that are title case (mouse convention: first letter upper, rest lower)
+    n_title <- sum(grepl("^[A-Z][a-z0-9]", de_genes_sample))
+    pct_title <- n_title / length(de_genes_sample)
+
+    detected_species <- if (pct_upper > 0.7) "human" else if (pct_title > 0.5) "mouse" else "unknown"
+
+    if (detected_species != "unknown" && detected_species != species) {
+      stop(
+        "Species mismatch: You selected ", toupper(species),
+        " but your gene names look like ", toupper(detected_species),
+        " genes (e.g., ", paste(head(de_genes_sample, 5), collapse = ", "), "). ",
+        if (species == "mouse")
+          "Mouse genes use title case (Acta2, Il6). Your genes are UPPERCASE — select Human instead."
+        else
+          "Human genes are UPPERCASE (ACTA2, IL6). Your genes are title case — select Mouse instead.",
+        call. = FALSE
+      )
+    } else {
+      message("  Gene naming convention matches selected species (", species, ")")
+    }
   }
 
   # ============================================================
@@ -269,6 +296,7 @@ run_reactome_analysis <- function(de_data,
   pathway_results_filtered <- filter_pathways(
     pathway_level = pathway_level,
     min_pathway_size = min_pathway_size,
+    max_pathway_size = max_pathway_size,
     min_de_genes = min_de_genes,
     min_effect_size = min_effect_size
   )
@@ -411,9 +439,13 @@ process_de_dataframe <- function(de_data,
       padj_column <- intersect(possible_padj_cols, colnames(de_data))[1]
 
       if (is.na(padj_column)) {
-        message("  Note: No adjusted p-value column detected. Using all genes.")
-        message("    (To filter by p-value, specify padj_column parameter)")
-        padj_column <- NULL
+        stop(
+          "No adjusted p-value column found in your DE file. ",
+          "SuperPathway Analysis requires an adjusted p-value column to filter significant genes (padj < ", padj_threshold, ").\n",
+          "  Accepted column names: padj, p_val_adj, FDR, adj.P.Val, qvalue, p.adjust, BH, fdr, adjusted_pvalue\n",
+          "  Your columns: ", paste(colnames(de_data), collapse = ", "),
+          call. = FALSE
+        )
       } else {
         message("  Detected p-value column: ", padj_column)
       }

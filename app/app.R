@@ -48,23 +48,23 @@ suppressPackageStartupMessages({
 # Color Palettes - Scientific Theme
 # ============================================================
 
-# Primary palette from Adobe Color
+# Primary palette — Black & Peach
 colors_primary <- list(
-  deep_teal = "#012326",      # Dark background, headers
-  teal = "#449CA6",           # Primary accent, buttons
-  light_teal = "#A0D9D9",     # Highlights, hover states
-  deep_red = "#A60303",       # Secondary accent, alerts
-  burgundy = "#400101"        # Dark accent
+  deep_teal = "#0f172a",      # Dark background, headers
+  teal = "#0f172a",           # Primary accent (Black)
+  light_teal = "#1e293b",    # Buttons/links
+  deep_red = "#e11d48",       # Data UP / alerts (Rose-600)
+  burgundy = "#6366f1"        # Data DOWN (Indigo-500)
 )
 
 # Group colors for visualizations
 default_group_colors <- c(
-  "#449CA6", "#A60303", "#012326", "#A0D9D9",
-  "#6B8E8E", "#8B3A3A", "#2D5A5A", "#C45050"
+  "#0f172a", "#e11d48", "#6366f1", "#059669",
+  "#1e293b", "#f43f5e", "#818cf8", "#10b981"
 )
 
-# Heatmap diverging colors (teal to white to red)
-heatmap_colors <- c("#012326", "#449CA6", "#A0D9D9", "white", "#C45050", "#A60303", "#400101")
+# Heatmap diverging colors (indigo to white to rose)
+heatmap_colors <- c("#312e81", "#6366f1", "#a5b4fc", "white", "#fda4af", "#e11d48", "#9f1239")
 
 # ============================================================
 # UI
@@ -76,123 +76,27 @@ ui <- dashboardPage(
   # Header
   dashboardHeader(
     title = span(
-      icon("dna", class = "fa-lg"),
-      " Super-Pathway Analysis",
-      style = "font-size: 16px; font-weight: 600; letter-spacing: 0.5px;"
+      icon("dna"),
+      " SuperPathway",
+      style = "font-size: 14px; font-weight: 600; letter-spacing: -0.02em;"
     ),
-    titleWidth = 300
+    titleWidth = 260
   ),
 
   # Sidebar
   dashboardSidebar(
-    width = 300,
+    width = 260,
     sidebarMenu(
       id = "sidebar",
 
-      menuItem("About", tabName = "about", icon = icon("flask")),
+      menuItem("Home", tabName = "about", icon = icon("home")),
       menuItem("Upload & Analyze", tabName = "upload", icon = icon("cloud-upload-alt")),
-      menuItem("Level 1 Analysis", tabName = "heatmap_level1", icon = icon("th")),
-      menuItem("Level 2 Analysis", tabName = "heatmap_level2", icon = icon("th-large")),
+      menuItem("Super-Pathways", tabName = "heatmap_level1", icon = icon("th")),
+      menuItem("Sub-pathways", tabName = "heatmap_level2", icon = icon("th-large")),
       menuItem("Lollipop Plots", tabName = "lollipop", icon = icon("chart-bar")),
       menuItem("Pathway Explorer", tabName = "explorer", icon = icon("microscope")),
-      menuItem("Download Results", tabName = "download", icon = icon("file-download")),
-
-      hr(style = "border-color: #449CA6; margin: 15px;"),
-
-      # Analysis Parameters section
-      div(
-        style = "padding: 0 15px;",
-        h5(icon("sliders-h"), " Analysis Parameters",
-           style = "color: #A0D9D9; font-weight: 600; margin-bottom: 15px; letter-spacing: 0.5px;")
-      ),
-
-      selectInput(
-        "species",
-        label = span(icon("paw"), " Species:"),
-        choices = c("Mouse" = "mouse", "Human" = "human"),
-        selected = "mouse"
-      ),
-
-      selectInput(
-        "reactome_version",
-        label = span(icon("database"), " Reactome Version:"),
-        choices = c("V95 (Current)" = "V95", "V94" = "V94", "V93" = "V93", "V92" = "V92", "V91" = "V91"),
-        selected = "V95"
-      ),
-
-      numericInput(
-        "padj_threshold",
-        label = span(icon("filter"), " Adj. P-value threshold:"),
-        value = 0.05,
-        min = 0.001,
-        max = 0.1,
-        step = 0.01
-      ),
-
-      numericInput(
-        "min_effect_size",
-        label = span(icon("percentage"), " Min Gene Ratio:"),
-        value = 0.2,
-        min = 0.05,
-        max = 0.5,
-        step = 0.05
-      ),
-
-      numericInput(
-        "min_pathway_size",
-        label = span(icon("sitemap"), " Min Pathway Size:"),
-        value = 10,
-        min = 5,
-        max = 50,
-        step = 5
-      ),
-
-      numericInput(
-        "min_de_genes",
-        label = span(icon("dna"), " Min DE Genes:"),
-        value = 2,
-        min = 1,
-        max = 10,
-        step = 1
-      ),
-
-      hr(style = "border-color: #449CA6; margin: 15px;"),
-
-      # Dark Mode Toggle
-      div(
-        style = "padding: 0 15px;",
-        materialSwitch(
-          inputId = "dark_mode",
-          label = span(icon("moon"), " Dark Mode"),
-          status = "info",
-          value = FALSE
-        )
-      ),
-
-      # GitHub and Links section
-      div(
-        style = "padding: 10px 15px;",
-        tags$a(
-          href = "https://github.com/anitasalamon/Super-Pathway_Analysis",
-          target = "_blank",
-          style = "color: #A0D9D9; text-decoration: none; display: flex; align-items: center; font-size: 12px;",
-          icon("github", style = "margin-right: 8px; font-size: 16px;"),
-          " GitHub Repository"
-        )
-      ),
-
-      # Version info at bottom of sidebar
-      div(
-        style = "position: absolute; bottom: 15px; left: 0; right: 0; text-align: center;",
-        div(
-          style = "color: #449CA6; font-size: 10px; letter-spacing: 1px; text-transform: uppercase;",
-          "Version 1.0.0"
-        ),
-        div(
-          style = "color: #A0D9D9; font-size: 9px; margin-top: 3px;",
-          "Owens Laboratory | UVA"
-        )
-      )
+      menuItem("Download Results", tabName = "download", icon = icon("file-download"))
+      # (Settings moved to Upload tab; sidebar hidden but kept for Shiny tab tracking)
     )
   ),
 
@@ -201,533 +105,1558 @@ ui <- dashboardPage(
     # Custom CSS - Scientific Theme
     tags$head(
       # Google Fonts
-      tags$link(href = "https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap", rel = "stylesheet"),
+      tags$link(href = "https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap", rel = "stylesheet"),
+      # Tailwind CSS v3 CDN
+      tags$script(src = "https://cdn.tailwindcss.com"),
+      tags$script(HTML("
+        tailwind.config = {
+          corePlugins: { preflight: false },
+          prefix: 'tw-',
+          theme: {
+            extend: {
+              colors: {
+                border: '#e2e8f0',
+                ring: '#2563eb',
+                background: '#f1f5f9',
+                foreground: '#0f172a',
+                card: '#ffffff',
+                'card-foreground': '#0f172a',
+                muted: '#f8fafc',
+                'muted-foreground': '#64748b',
+                accent: '#2563eb',
+                'accent-foreground': '#ffffff',
+                destructive: '#e11d48',
+                success: '#059669',
+                'blue-50': '#eff6ff',
+                'blue-100': '#dbeafe',
+                'blue-500': '#3b82f6',
+                'blue-600': '#2563eb',
+              }
+            }
+          }
+        }
+      ")),
       tags$style(HTML("
-        /* ===== Base Styles ===== */
+        /* ============================================================
+           shadcn/ui Design System for Shiny — Tailwind v3
+           ============================================================ */
+
+        /* --- Reset & Base --- */
+        *, *::before, *::after { box-sizing: border-box; }
         body, .content-wrapper, .right-side, .main-footer {
-          font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+          font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+          color: #0f172a;
+          -webkit-font-smoothing: antialiased;
+          -moz-osx-font-smoothing: grayscale;
+          font-size: 14px;
+          line-height: 1.6;
         }
 
-        /* ===== Header ===== */
+        /* --- Header --- */
+        .main-header { box-shadow: none !important; border: none !important; }
         .main-header .logo {
-          background: linear-gradient(135deg, #012326 0%, #023535 100%) !important;
-          color: #A0D9D9 !important;
-          border-bottom: 2px solid #449CA6 !important;
-        }
-        .main-header .logo:hover {
-          background: linear-gradient(135deg, #023535 0%, #012326 100%) !important;
+          background: #0f172a !important;
+          color: #f1f5f9 !important;
+          font-weight: 700;
+          font-size: 15px;
+          letter-spacing: -0.02em;
+          border: none !important;
+          height: 56px;
+          line-height: 56px;
+          cursor: pointer;
+          width: auto !important;
+          padding: 0 28px !important;
         }
         .main-header .navbar {
-          background: linear-gradient(135deg, #012326 0%, #034545 100%) !important;
-          border-bottom: 2px solid #449CA6 !important;
+          background: #0f172a !important;
+          border: none !important;
+          min-height: 56px;
+          margin-left: 0 !important;
         }
-        .main-header .sidebar-toggle {
-          color: #A0D9D9 !important;
+        .main-header .sidebar-toggle { display: none !important; }
+
+        /* --- Sidebar (hidden — kept in DOM for Shiny tab tracking) --- */
+        .main-sidebar, .left-side {
+          display: none !important;
+          width: 0 !important;
         }
-        .main-header .sidebar-toggle:hover {
-          background-color: rgba(68, 156, 166, 0.2) !important;
+        .content-wrapper, .right-side, .main-footer {
+          margin-left: 0 !important;
         }
 
-        /* ===== Sidebar ===== */
-        .main-sidebar, .left-side {
-          background: linear-gradient(180deg, #012326 0%, #011a1c 100%) !important;
+        /* --- Horizontal Top Navigation --- */
+        .top-nav {
+          background: #0f172a;
+          margin: -28px -32px 28px -32px;
+          padding: 0;
+          border-bottom: 1px solid rgba(255,255,255,0.06);
         }
-        .sidebar-menu > li > a {
+        .top-nav-inner {
+          display: flex;
+          align-items: center;
+          gap: 0;
+          max-width: 1200px;
+          margin: 0 auto;
+          padding: 0 8px;
+          overflow-x: auto;
+          -ms-overflow-style: none;
+          scrollbar-width: none;
+        }
+        .top-nav-inner::-webkit-scrollbar { display: none; }
+        .top-nav-item {
+          color: #64748b;
+          text-decoration: none;
           font-size: 13px;
           font-weight: 500;
-          color: #A0D9D9 !important;
-          border-left: 3px solid transparent;
-          transition: all 0.3s ease;
+          padding: 14px 18px;
+          white-space: nowrap;
+          transition: color 0.15s ease;
+          border-bottom: 2px solid transparent;
+          letter-spacing: -0.01em;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 1px;
+          line-height: 1.2;
         }
-        .sidebar-menu > li > a:hover {
-          background-color: rgba(68, 156, 166, 0.15) !important;
-          border-left-color: #449CA6;
-          color: #ffffff !important;
-        }
-        .sidebar-menu > li.active > a {
-          background: linear-gradient(90deg, rgba(68, 156, 166, 0.3) 0%, transparent 100%) !important;
-          border-left-color: #A60303 !important;
-          color: #ffffff !important;
-        }
-        .sidebar-menu > li > a > .fa, .sidebar-menu > li > a > .fas, .sidebar-menu > li > a > .far {
-          color: #449CA6;
-          width: 25px;
-        }
-        .sidebar-form, .sidebar-menu > li.header {
-          color: #6B8E8E;
-        }
-        .sidebar .form-control {
-          background-color: rgba(68, 156, 166, 0.1);
-          border: 1px solid #449CA6;
-          color: #A0D9D9;
-        }
-        .sidebar .form-control:focus {
-          border-color: #A0D9D9;
-          box-shadow: 0 0 0 2px rgba(160, 217, 217, 0.2);
-        }
-        .sidebar label {
-          color: #A0D9D9 !important;
-          font-size: 12px;
-          font-weight: 500;
-        }
-
-        /* ===== Content Area ===== */
-        .content-wrapper {
-          background: linear-gradient(135deg, #f0f5f5 0%, #e8f0f0 100%) !important;
-        }
-
-        /* ===== Boxes ===== */
-        .box {
-          border-radius: 12px;
-          box-shadow: 0 4px 20px rgba(1, 35, 38, 0.08);
-          border: none;
-          overflow: hidden;
-        }
-        .box.box-primary {
-          border-top: 4px solid #449CA6;
-        }
-        .box.box-info {
-          border-top: 4px solid #012326;
-        }
-        .box.box-success {
-          border-top: 4px solid #449CA6;
-        }
-        .box.box-warning {
-          border-top: 4px solid #A60303;
-        }
-        .box.box-danger {
-          border-top: 4px solid #400101;
-        }
-        .box-header {
-          background: linear-gradient(135deg, #fafcfc 0%, #f5f9f9 100%);
-          border-bottom: 1px solid rgba(68, 156, 166, 0.2) !important;
-          padding: 15px 20px;
-        }
-        .box-header.with-border {
-          border-bottom: 2px solid rgba(68, 156, 166, 0.3) !important;
-        }
-        .box-title {
+        .top-nav-step {
+          font-size: 9px;
           font-weight: 600;
-          color: #012326;
-          font-size: 15px;
-          letter-spacing: 0.3px;
+          letter-spacing: 0.1em;
+          text-transform: uppercase;
+          opacity: 0.5;
         }
-        .box-body {
-          padding: 20px;
+        .top-nav-item.active .top-nav-step {
+          opacity: 0.8;
+        }
+        .top-nav-item:hover,
+        .top-nav-item:focus {
+          color: #f1f5f9;
+          text-decoration: none;
+        }
+        .top-nav-item.active {
+          color: #f1f5f9;
+          border-bottom-color: #2563eb;
+          font-weight: 600;
         }
 
-        /* ===== Buttons ===== */
-        .btn-primary {
-          background: linear-gradient(135deg, #449CA6 0%, #3a8a93 100%);
-          border: none;
-          font-weight: 500;
-          letter-spacing: 0.5px;
-          transition: all 0.3s ease;
+        /* --- Content Area --- */
+        .content-wrapper {
+          background: #f1f5f9 !important;
+          padding: 0 !important;
         }
-        .btn-primary:hover {
-          background: linear-gradient(135deg, #3a8a93 0%, #449CA6 100%);
-          transform: translateY(-1px);
-          box-shadow: 0 4px 12px rgba(68, 156, 166, 0.4);
+        .content-wrapper > .content {
+          padding: 28px 32px;
+          max-width: 1440px;
+          animation: fadeInUp 0.5s cubic-bezier(0.4,0,0.2,1) both;
+        }
+        section.content { padding: 28px 32px; }
+
+        /* --- Cards (shadcn) --- */
+        .box {
+          border-radius: 20px;
+          border: none;
+          box-shadow: none;
+          overflow: visible;
+          background: #ffffff;
+          margin-bottom: 24px;
+          position: relative;
+          transition: box-shadow 0.25s cubic-bezier(0.4,0,0.2,1);
+        }
+        .box:hover { box-shadow: 0 8px 30px rgba(0,0,0,0.06); }
+        .box.box-primary,
+        .box.box-info,
+        .box.box-success,
+        .box.box-warning,
+        .box.box-danger { border-top: none !important; }
+        .box-header,
+        .box.box-solid > .box-header,
+        .box.box-solid.box-primary > .box-header,
+        .box.box-solid.box-info > .box-header,
+        .box.box-solid.box-success > .box-header,
+        .box.box-solid.box-warning > .box-header,
+        .box.box-solid.box-danger > .box-header,
+        .box.box-primary > .box-header,
+        .box.box-info > .box-header {
+          background: transparent !important;
+          border-bottom: none !important;
+          padding: 24px 32px 16px;
+          color: #0f172a !important;
+        }
+        .box-header.with-border { border-bottom: none !important; }
+        .box-title,
+        .box.box-solid > .box-header .box-title,
+        .box.box-solid.box-primary > .box-header .box-title,
+        .box.box-solid.box-info > .box-header .box-title {
+          font-weight: 700;
+          color: #0f172a !important;
+          font-size: 16.5px;
+          letter-spacing: -0.01em;
+        }
+        .box-body { padding: 32px; }
+        .box-header > .box-tools { top: 14px; right: 16px; }
+        .box-header > .box-tools .btn { color: #94a3b8; }
+        .box-header > .box-tools .btn:hover { color: #0f172a; }
+
+        /* --- Buttons (shadcn variants) --- */
+        .btn {
+          font-family: 'Inter', sans-serif;
+          font-weight: 500;
+          font-size: 13px;
+          border-radius: 8px;
+          padding: 9px 18px;
+          transition: all 0.15s ease;
+          letter-spacing: -0.01em;
+          border: none;
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          line-height: 1.25;
+        }
+        .btn-primary {
+          background: #0f172a; color: #f1f5f9;
+        }
+        .btn-primary:hover, .btn-primary:focus {
+          background: #1e293b; color: #f1f5f9;
+          box-shadow: 0 1px 3px rgba(0,0,0,0.12);
         }
         .btn-success {
-          background: linear-gradient(135deg, #449CA6 0%, #012326 100%);
-          border: none;
+          background: #2563eb; color: #ffffff;
           font-weight: 600;
-          letter-spacing: 0.5px;
         }
-        .btn-success:hover {
-          background: linear-gradient(135deg, #012326 0%, #449CA6 100%);
-          transform: translateY(-1px);
-          box-shadow: 0 4px 15px rgba(1, 35, 38, 0.4);
+        .btn-success:hover, .btn-success:focus {
+          background: #1d4ed8; color: #ffffff;
+          box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }
+        .btn-info {
+          background: transparent; color: #0f172a;
+          border: 1px solid #e2e8f0;
+        }
+        .btn-info:hover, .btn-info:focus {
+          background: #f8fafc; color: #0f172a;
         }
         .btn-danger {
-          background: linear-gradient(135deg, #A60303 0%, #400101 100%);
-          border: none;
+          background: #e11d48; color: #fff; border-radius: 8px;
         }
+        .btn-danger:hover, .btn-danger:focus { background: #be123c; color: #fff; }
+        .btn-lg { padding: 12px 24px; font-size: 14px; }
+        .btn-block { width: 100%; }
+        .btn-file {
+          background: #0f172a; border: none; color: white;
+          border-radius: 8px; font-weight: 500;
+        }
+        .btn-file:hover { background: #1e293b; }
 
-        /* ===== Data Tables ===== */
-        .dataTables_wrapper {
-          font-size: 12px;
-        }
+        /* --- Data Tables (shadcn) --- */
+        .dataTables_wrapper { font-size: 13px; }
+        .dataTable { border-collapse: separate; border-spacing: 0; }
         .dataTable thead th {
-          background: linear-gradient(135deg, #012326 0%, #023535 100%);
-          color: #A0D9D9;
-          font-weight: 600;
-          border-bottom: 2px solid #449CA6 !important;
+          background: transparent;
+          color: #64748b;
+          font-weight: 500;
+          font-size: 12px;
+          text-transform: uppercase;
+          letter-spacing: 0.05em;
+          padding: 12px 16px !important;
+          border-bottom: 1px solid #e2e8f0 !important;
+          border-top: none !important;
         }
-        .dataTable tbody tr:hover {
-          background-color: rgba(68, 156, 166, 0.08) !important;
+        .dataTable tbody td {
+          padding: 12px 16px !important;
+          border-bottom: 1px solid #f8fafc;
+          border-top: none !important;
+          vertical-align: middle;
         }
-        .dataTable tbody tr.selected {
-          background-color: rgba(68, 156, 166, 0.2) !important;
+        .dataTable tbody tr:hover { background-color: #f8fafc !important; }
+        .dataTable tbody tr.selected { background-color: #f8fafc !important; }
+        .dataTable tbody tr:last-child td { border-bottom: none; }
+        .dataTables_filter input {
+          border: 1px solid #e2e8f0 !important;
+          border-radius: 8px !important;
+          padding: 6px 12px !important;
+          font-size: 13px;
+          outline: none;
+        }
+        .dataTables_filter input:focus {
+          border-color: #0f172a !important;
+          box-shadow: 0 0 0 3px rgba(1,1,1,0.08);
+        }
+        .dataTables_length select {
+          border: 1px solid #e2e8f0 !important;
+          border-radius: 8px !important;
+          padding: 6px 8px !important;
+        }
+        .dataTables_info { color: #64748b; font-size: 12px; }
+        .dataTables_paginate .paginate_button {
+          border-radius: 6px !important;
+          border: 1px solid #e2e8f0 !important;
+          padding: 4px 10px !important;
+          margin: 0 2px !important;
+          font-size: 12px !important;
+        }
+        .dataTables_paginate .paginate_button.current {
+          background: #0f172a !important;
+          color: #f1f5f9 !important;
+          border-color: #0f172a !important;
+        }
+        .dataTables_paginate .paginate_button:hover {
+          background: #f8fafc !important;
+          color: #0f172a !important;
+          border-color: #e2e8f0 !important;
         }
 
-        /* ===== Info Boxes ===== */
+        /* --- Info Boxes --- */
         .info-box {
-          min-height: 90px;
-          border-radius: 10px;
-          box-shadow: 0 4px 15px rgba(1, 35, 38, 0.1);
+          min-height: 64px;
+          border-radius: 14px;
+          box-shadow: none;
+          border: 1px solid #e2e8f0;
+          background: #ffffff;
+          overflow: hidden;
+          margin-bottom: 8px;
         }
         .info-box-icon {
-          height: 90px;
-          line-height: 90px;
-          border-radius: 10px 0 0 10px;
+          height: 64px; line-height: 64px;
+          border-radius: 14px 0 0 14px;
+          width: 56px;
+          font-size: 20px;
         }
         .info-box-content {
-          padding: 12px 15px;
+          padding: 10px 14px;
+          font-size: 13px;
+          margin-left: 56px;
         }
-        .bg-aqua { background-color: #449CA6 !important; }
-        .bg-teal { background-color: #012326 !important; }
-        .bg-red { background-color: #A60303 !important; }
+        .info-box-number { font-weight: 700; font-size: 20px; color: #0f172a; }
+        .info-box-text { font-weight: 500; color: #64748b; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+        .bg-aqua  { background-color: #2563eb !important; }
+        .bg-blue  { background-color: #2563eb !important; }
+        .bg-teal  { background-color: #0f172a !important; }
+        .bg-red   { background-color: #e11d48 !important; }
+        .bg-green { background-color: #059669 !important; }
+        .bg-purple { background-color: #2563eb !important; }
 
-        /* ===== Equations ===== */
+        /* --- Equations --- */
         .equation-box {
-          background: linear-gradient(135deg, #f8fafa 0%, #f0f5f5 100%);
-          border: 1px solid rgba(68, 156, 166, 0.3);
-          border-left: 4px solid #449CA6;
-          border-radius: 8px;
-          padding: 18px 25px;
-          margin: 15px 0;
-          font-family: 'JetBrains Mono', 'Courier New', monospace;
-          font-size: 14px;
+          background: #f8fafc;
+          border: none;
+          border-left: 3px solid #0f172a;
+          border-radius: 10px;
+          padding: 16px 24px;
+          margin: 12px 0;
+          font-family: 'JetBrains Mono', ui-monospace, monospace;
+          font-size: 13.5px;
           text-align: center;
-          color: #012326;
+          color: #0f172a;
         }
         .equation-label {
           font-weight: 600;
-          color: #A60303;
-          margin-right: 20px;
+          color: #0f172a;
+          margin-right: 16px;
           font-family: 'Inter', sans-serif;
+          font-size: 12px;
+          text-transform: uppercase;
+          letter-spacing: 0.05em;
         }
 
-        /* ===== Developer Card ===== */
-        .developer-card {
-          background: linear-gradient(135deg, #012326 0%, #023535 50%, #012326 100%);
-          color: #A0D9D9;
-          border-radius: 15px;
-          padding: 25px;
-          margin: 10px 0;
-          border: 1px solid rgba(68, 156, 166, 0.3);
-          box-shadow: 0 8px 25px rgba(1, 35, 38, 0.3);
+        /* --- Section Headers --- */
+        .section-header {
+          color: #0f172a;
+          font-weight: 700;
+          font-size: 20px;
+          margin: 28px 0 12px 0;
+          padding-bottom: 10px;
+          border-bottom: 1px solid #e2e8f0;
+          display: flex;
+          align-items: center;
+          letter-spacing: -0.01em;
         }
-        .developer-card h4, .developer-card h5 {
-          color: #A0D9D9;
-          font-weight: 600;
-        }
-        .developer-card a {
-          color: #449CA6;
-          text-decoration: none;
-          transition: all 0.2s ease;
-        }
-        .developer-card a:hover {
-          color: #A0D9D9;
-          text-decoration: underline;
-        }
-        .developer-card hr {
-          border-color: rgba(68, 156, 166, 0.3);
-        }
-        .developer-card .fa, .developer-card .fas {
-          color: #449CA6;
-        }
+        .section-header .fa { color: #0f172a; margin-right: 10px; font-size: 14px; }
 
-        /* ===== Hero Section ===== */
-        .hero-box {
-          background: linear-gradient(135deg, #012326 0%, #023535 50%, #012326 100%);
-          border: none !important;
-          border-radius: 15px;
-          padding: 40px;
+        /* --- About Page --- */
+        .about-header {
+          background: #0f172a;
+          border-radius: 16px;
+          padding: 56px 40px 48px;
           text-align: center;
+          color: #f1f5f9;
           position: relative;
           overflow: hidden;
         }
-        .hero-box::before {
+        .about-header::before {
           content: '';
+          position: absolute;
+          top: 0; left: 0; right: 0; bottom: 0;
+          background: radial-gradient(ellipse at top, rgba(37,99,235,0.15) 0%, transparent 60%);
+          pointer-events: none;
+        }
+        .about-header h1 {
+          color: #f1f5f9;
+          font-size: 3.2em;
+          font-weight: 800;
+          margin-bottom: 8px;
+          letter-spacing: -0.04em;
+          position: relative;
+        }
+        .about-header p {
+          color: #64748b;
+          font-size: 14px;
+          font-weight: 400;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+          margin: 0;
+          position: relative;
+        }
+        .about-header .fa {
+          color: #60a5fa;
+          font-size: 2.5em;
+          margin-bottom: 16px;
+          position: relative;
+        }
+
+        /* tier-card styles removed — replaced by inline SVG diagram */
+
+        .developer-card {
+          background: #0f172a;
+          color: #e4e4e7;
+          border-radius: 16px;
+          padding: 28px;
+          margin: 10px 0;
+          border: 1px solid rgba(255,255,255,0.06);
+        }
+        .developer-card h4, .developer-card h5 {
+          color: #f1f5f9;
+          font-weight: 600;
+          letter-spacing: -0.01em;
+        }
+        .developer-card a {
+          color: #60a5fa;
+          text-decoration: none;
+          transition: color 0.15s ease;
+        }
+        .developer-card a:hover { color: #f1f5f9; }
+        .developer-card hr { border-color: rgba(255,255,255,0.08); margin: 16px 0; }
+        .developer-card .fa, .developer-card .fas { color: #60a5fa; }
+
+        /* --- Inputs (shadcn) --- */
+        .selectize-input {
+          border: 1px solid #e2e8f0 !important;
+          border-radius: 8px !important;
+          padding: 8px 12px !important;
+          font-size: 13px;
+          box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+          min-height: 38px;
+          transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .selectize-input.focus {
+          border-color: #0f172a !important;
+          box-shadow: 0 0 0 3px rgba(1,1,1,0.08) !important;
+        }
+        .selectize-dropdown {
+          border: 1px solid #e2e8f0;
+          border-radius: 10px;
+          margin-top: 4px;
+          box-shadow: 0 10px 38px -10px rgba(0,0,0,0.1), 0 10px 20px -15px rgba(0,0,0,0.06);
+          overflow: hidden;
+          z-index: 10000 !important;
+          position: absolute !important;
+        }
+        .selectize-dropdown-content {
+          max-height: 320px;
+          overflow-y: auto;
+        }
+        .selectize-dropdown-content .option {
+          padding: 8px 12px;
+          font-size: 13px;
+          border-radius: 4px;
+          margin: 2px 4px;
+        }
+        .selectize-dropdown-content .option:hover,
+        .selectize-dropdown-content .option.active {
+          background: #f8fafc;
+          color: #0f172a;
+        }
+        .form-control {
+          border: 1px solid #e2e8f0;
+          border-radius: 8px;
+          padding: 8px 12px;
+          font-size: 13px;
+          box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+          height: auto;
+          min-height: 38px;
+          transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .form-control:focus {
+          border-color: #0f172a;
+          box-shadow: 0 0 0 3px rgba(1,1,1,0.08);
+          outline: none;
+        }
+
+        /* --- Nav Tabs (shadcn) --- */
+        .nav-tabs-custom {
+          border-radius: 20px;
+          border: none;
+          box-shadow: none;
+          overflow: hidden;
+          background: #ffffff;
+        }
+        .nav-tabs-custom > .nav-tabs {
+          background: #f8fafc;
+          border-bottom: 1px solid #e2e8f0;
+          padding: 8px 12px 0;
+        }
+        .nav-tabs-custom > .nav-tabs > li > a {
+          color: #64748b;
+          font-size: 13px;
+          font-weight: 500;
+          padding: 10px 18px;
+          border: none !important;
+          border-radius: 8px 8px 0 0;
+          margin-right: 2px;
+          transition: all 0.15s ease;
+        }
+        .nav-tabs-custom > .nav-tabs > li > a:hover {
+          color: #0f172a;
+          background: rgba(0,0,0,0.03);
+        }
+        .nav-tabs-custom > .nav-tabs > li.active > a {
+          border: none !important;
+          border-bottom: 2px solid #0f172a !important;
+          color: #0f172a;
+          font-weight: 600;
+          background: transparent;
+        }
+        .nav-tabs-custom > .tab-content { padding: 24px; }
+
+        /* --- Notifications (shadcn toast) --- */
+        .shiny-notification {
+          position: fixed;
+          top: 24px;
+          right: 24px;
+          left: auto;
+          transform: none;
+          background: #0f172a;
+          color: #f1f5f9;
+          border: 1px solid rgba(255,255,255,0.1);
+          border-radius: 12px;
+          padding: 16px 20px;
+          box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25);
+          font-size: 13px;
+          max-width: 380px;
+        }
+        .shiny-notification-close { color: #64748b; }
+        .progress-bar {
+          background: #0f172a;
+          border-radius: 9999px;
+        }
+        .progress {
+          background: rgba(255,255,255,0.1);
+          border-radius: 9999px;
+          height: 6px;
+        }
+
+        /* --- Verbatim/Code Output --- */
+        pre, .shiny-text-output {
+          background: #f8fafc;
+          border: none;
+          border-radius: 10px;
+          padding: 16px 20px;
+          font-family: 'JetBrains Mono', ui-monospace, monospace;
+          font-size: 12px;
+          color: #475569;
+          line-height: 1.7;
+        }
+
+        /* --- Help Text --- */
+        .help-block {
+          color: #64748b;
+          font-size: 12.5px;
+          line-height: 1.5;
+          margin-top: 6px;
+        }
+
+        /* --- hr --- */
+        .box-body hr {
+          border-color: #f8fafc;
+          margin: 20px 0;
+        }
+
+        /* --- Details/Summary (collapsible) --- */
+        details summary {
+          cursor: pointer;
+          user-select: none;
+          padding: 8px 0;
+          transition: color 0.15s ease;
+        }
+        details summary:hover { color: #0f172a !important; }
+        details[open] summary { margin-bottom: 8px; }
+
+        /* --- Scrollbar (minimal) --- */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* --- Row spacing --- */
+        .row { margin-left: -12px; margin-right: -12px; }
+        .row > [class*='col-'] { padding-left: 12px; padding-right: 12px; }
+
+        /* --- Animations --- */
+        @keyframes fadeIn {
+          from { opacity: 0; }
+          to   { opacity: 1; }
+        }
+        .tab-pane.active { animation: fadeIn 0.3s ease both; }
+
+        /* Scroll reveal animations */
+        .reveal {
+          opacity: 0;
+          transform: translateY(40px);
+          transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1),
+                      transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .reveal-left {
+          opacity: 0;
+          transform: translateX(-60px);
+          transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1),
+                      transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .reveal-right {
+          opacity: 0;
+          transform: translateX(60px);
+          transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1),
+                      transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .revealed, .reveal-left.revealed, .reveal-right.revealed {
+          opacity: 1;
+          transform: none;
+        }
+        /* Staggered children */
+        .reveal-stagger > * {
+          opacity: 0;
+          transform: translateY(24px);
+          transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1),
+                      transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .reveal-stagger.revealed > *:nth-child(1) { transition-delay: 0s; opacity: 1; transform: none; }
+        .reveal-stagger.revealed > *:nth-child(2) { transition-delay: 0.1s; opacity: 1; transform: none; }
+        .reveal-stagger.revealed > *:nth-child(3) { transition-delay: 0.2s; opacity: 1; transform: none; }
+        .reveal-stagger.revealed > *:nth-child(4) { transition-delay: 0.3s; opacity: 1; transform: none; }
+        .reveal-stagger.revealed > *:nth-child(5) { transition-delay: 0.4s; opacity: 1; transform: none; }
+
+        /* Floating orb animation */
+        @keyframes floatOrb {
+          0%, 100% { transform: translateY(0) scale(1); }
+          50% { transform: translateY(-20px) scale(1.05); }
+        }
+
+        /* Hero gradient pulse */
+        @keyframes gradientShift {
+          0%, 100% { background-position: 0% 50%; }
+          50% { background-position: 100% 50%; }
+        }
+
+        /* ---- Funnel animation ---- */
+        .funnel-viz {
+          position: relative;
+          max-width: 820px;
+          margin: 40px auto 0;
+          height: 170px;
+          overflow: visible;
+        }
+        /* Stages */
+        .funnel-stage {
+          position: absolute;
+          top: 0;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 10px;
+        }
+        .funnel-stage-label {
+          font-size: 10px;
+          font-weight: 600;
+          letter-spacing: 0.12em;
+          text-transform: uppercase;
+          color: #64748b;
+        }
+        .funnel-stage-number {
+          font-size: 22px;
+          font-weight: 800;
+          color: #f1f5f9;
+          letter-spacing: -0.03em;
+        }
+        /* Dots cloud for genes */
+        .gene-cloud {
+          position: relative;
+          width: 90px;
+          height: 72px;
+        }
+        .gene-dot {
+          position: absolute;
+          width: 5px;
+          height: 5px;
+          border-radius: 50%;
+          opacity: 0;
+          animation: genePulse 3s ease-in-out infinite;
+        }
+        @keyframes genePulse {
+          0%, 100% { opacity: 0.15; transform: scale(0.8); }
+          50% { opacity: 0.7; transform: scale(1.2); }
+        }
+        /* Pathway clusters */
+        .pathway-cluster {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 3px;
+          justify-content: center;
+          width: 56px;
+        }
+        .pathway-pip {
+          width: 8px;
+          height: 8px;
+          border-radius: 3px;
+          opacity: 0;
+          animation: pipFade 3s ease-in-out infinite;
+        }
+        @keyframes pipFade {
+          0%, 100% { opacity: 0.2; transform: scale(0.9); }
+          50% { opacity: 0.8; transform: scale(1); }
+        }
+        /* Super-pathway blocks */
+        .sp-block-row {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 4px;
+          justify-content: center;
+          width: 48px;
+        }
+        .sp-block {
+          width: 12px;
+          height: 12px;
+          border-radius: 4px;
+          opacity: 0;
+          animation: blockPop 3s ease-in-out infinite;
+        }
+        @keyframes blockPop {
+          0%, 100% { opacity: 0.25; transform: scale(0.85); }
+          50% { opacity: 1; transform: scale(1.05); }
+        }
+        /* DEG cloud (fewer, slightly larger dots) */
+        .deg-cloud {
+          position: relative;
+          width: 70px;
+          height: 64px;
+        }
+        .deg-dot {
+          position: absolute;
+          width: 6px;
+          height: 6px;
+          border-radius: 50%;
+          opacity: 0;
+          animation: genePulse 3s ease-in-out infinite;
+        }
+        /* Insight / conclusion stage */
+        .insight-icon {
+          width: 56px;
+          height: 56px;
+          border-radius: 16px;
+          background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          position: relative;
+          animation: insightGlow 3s ease-in-out infinite;
+        }
+        .insight-icon::after {
+          content: '';
+          position: absolute;
+          inset: -6px;
+          border-radius: 20px;
+          background: radial-gradient(circle, rgba(37,99,235,0.25), transparent 70%);
+          animation: insightGlow 3s ease-in-out infinite;
+        }
+        .insight-icon svg {
+          width: 26px;
+          height: 26px;
+          fill: none;
+          stroke: #ffffff;
+          stroke-width: 2;
+          stroke-linecap: round;
+          stroke-linejoin: round;
+        }
+        @keyframes insightGlow {
+          0%, 100% { box-shadow: 0 0 12px rgba(37,99,235,0.2); }
+          50% { box-shadow: 0 0 28px rgba(37,99,235,0.45); }
+        }
+        .funnel-stage-sublabel {
+          font-size: 9px;
+          font-weight: 500;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+          color: #94a3b8;
+          margin-top: 2px;
+        }
+        /* Flow arrows */
+        .funnel-arrow {
+          position: absolute;
+          top: 32px;
+          height: 2px;
+          overflow: visible;
+        }
+        .funnel-arrow-line {
           position: absolute;
           top: 0;
           left: 0;
           right: 0;
-          bottom: 0;
-          background: url('data:image/svg+xml,<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><circle cx=\"20\" cy=\"20\" r=\"1\" fill=\"rgba(68,156,166,0.1)\"/><circle cx=\"80\" cy=\"40\" r=\"1.5\" fill=\"rgba(160,217,217,0.1)\"/><circle cx=\"40\" cy=\"70\" r=\"1\" fill=\"rgba(68,156,166,0.1)\"/><circle cx=\"90\" cy=\"80\" r=\"1\" fill=\"rgba(160,217,217,0.08)\"/></svg>');
-          opacity: 0.5;
+          height: 1px;
+          background: linear-gradient(to right, transparent, rgba(96,165,250,0.3), transparent);
         }
-        .hero-title {
-          color: #A0D9D9;
-          font-size: 2.5em;
-          font-weight: 700;
-          margin-bottom: 10px;
-          text-shadow: 0 2px 10px rgba(0,0,0,0.3);
-          position: relative;
+        .funnel-arrow-particle {
+          position: absolute;
+          top: -2px;
+          width: 5px;
+          height: 5px;
+          border-radius: 50%;
+          background: #60a5fa;
+          opacity: 0;
+          animation: flowParticle 2.5s linear infinite;
         }
-        .hero-subtitle {
-          color: #449CA6;
-          font-size: 1.1em;
-          font-weight: 400;
-          letter-spacing: 2px;
-          text-transform: uppercase;
-          position: relative;
-        }
-        .hero-icon {
-          font-size: 3em;
-          color: #449CA6;
-          margin-bottom: 20px;
-          position: relative;
+        @keyframes flowParticle {
+          0% { left: 0; opacity: 0; }
+          15% { opacity: 0.8; }
+          85% { opacity: 0.8; }
+          100% { left: 100%; opacity: 0; }
         }
 
-        /* ===== Section Headers ===== */
-        .section-header {
-          color: #012326;
-          font-weight: 600;
-          font-size: 1.3em;
-          margin: 25px 0 15px 0;
-          padding-bottom: 10px;
-          border-bottom: 2px solid #449CA6;
-          display: flex;
-          align-items: center;
-        }
-        .section-header .fa {
-          color: #449CA6;
-          margin-right: 10px;
+        /* Number counter animation */
+        @keyframes countUp {
+          from { opacity: 0; transform: translateY(10px); }
+          to { opacity: 1; transform: translateY(0); }
         }
 
-        /* ===== Quick Start Box ===== */
-        .quickstart-box {
-          background: linear-gradient(135deg, rgba(68, 156, 166, 0.1) 0%, rgba(160, 217, 217, 0.05) 100%);
-          border: 1px solid rgba(68, 156, 166, 0.3);
-          border-radius: 12px;
-          padding: 20px;
+        /* ============================================================
+           Pathway Browser Styles
+           ============================================================ */
+
+        /* Search bar */
+        .pb-search-bar { position: relative; margin-bottom: 16px; }
+        .pb-search-input-wrap {
+          position: relative; display: flex; align-items: center;
         }
-        .quickstart-box ol {
-          margin: 0;
-          padding-left: 25px;
+        .pb-search-input {
+          width: 100%; padding: 10px 40px 10px 14px;
+          border: 1px solid #e2e8f0; border-radius: 8px;
+          font-size: 13px; background: #ffffff; color: #0f172a;
+          outline: none; transition: border-color 0.15s, box-shadow 0.15s;
         }
-        .quickstart-box li {
-          margin: 10px 0;
-          color: #012326;
+        .pb-search-input:focus {
+          border-color: #0f172a;
+          box-shadow: 0 0 0 3px rgba(1,1,1,0.08);
+        }
+        .pb-search-clear-btn {
+          position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+          border: none; background: none; color: #94a3b8; cursor: pointer;
+          padding: 4px 6px; font-size: 13px;
+        }
+        .pb-search-clear-btn:hover { color: #52525b; }
+        .pb-search-results {
+          position: absolute; top: 100%; left: 0; right: 0; z-index: 100;
+          background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px;
+          margin-top: 4px; max-height: 320px; overflow-y: auto;
+          box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+        }
+        .pb-search-hit {
+          padding: 8px 14px; cursor: pointer; font-size: 13px;
+          border-bottom: 1px solid #f8fafc; transition: background 0.1s;
+        }
+        .pb-search-hit:last-child { border-bottom: none; }
+        .pb-search-hit:hover { background: #f8fafc; }
+        .pb-search-hit-name { font-weight: 600; color: #0f172a; }
+        .pb-search-hit-path { font-size: 11px; color: #64748b; margin-top: 2px; }
+        .pb-search-hit-type {
+          display: inline-block; font-size: 10px; font-weight: 600;
+          padding: 1px 6px; border-radius: 4px; margin-right: 6px;
+          vertical-align: middle;
+        }
+        .pb-search-hit-type-gene { background: #f8fafc; color: #0f172a; }
+        .pb-search-hit-type-pathway { background: #f0fdf4; color: #16a34a; }
+
+        /* Stats bar */
+        .pb-stats-bar {
+          display: flex; gap: 16px; padding: 8px 0 12px;
+          font-size: 12px; color: #64748b;
+        }
+        .pb-stat b { color: #0f172a; }
+
+        /* Enrichment controls */
+        .pb-enrichment-controls {
+          display: flex; align-items: center; gap: 10px;
+          padding: 8px 12px; margin-bottom: 12px;
+          background: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0;
+          font-size: 12px;
+        }
+        .pb-enrichment-label { font-weight: 600; color: #0f172a; margin: 0; }
+        .pb-enrichment-select {
+          padding: 4px 8px; border: 1px solid #d4d4d8; border-radius: 6px;
+          font-size: 12px; background: #ffffff;
+          min-width: 200px; max-width: 360px;
+        }
+        .pb-enrichment-toggle-label {
+          display: flex; align-items: center; gap: 4px;
+          font-size: 12px; color: #52525b; cursor: pointer; margin: 0;
         }
 
-        /* ===== Notifications ===== */
-        .shiny-notification {
-          position: fixed;
-          top: 50%;
-          left: 50%;
-          transform: translate(-50%, -50%);
-          background: #012326;
-          color: #A0D9D9;
-          border: 1px solid #449CA6;
-          border-radius: 10px;
-        }
-        .progress-bar {
-          background: linear-gradient(90deg, #449CA6, #A0D9D9);
+        /* Tree container */
+        .pb-tree-container {
+          max-height: 600px; overflow-y: auto;
+          border: none; border-radius: 16px;
+          padding: 4px;
+          background: #f8fafc;
         }
 
-        /* ===== Scrollbar ===== */
-        ::-webkit-scrollbar {
-          width: 8px;
-          height: 8px;
+        /* P1 nodes */
+        .pb-p1 { margin-bottom: 2px; }
+        .pb-p1-header {
+          display: flex; align-items: center; gap: 8px;
+          padding: 10px 14px; cursor: pointer;
+          border-radius: 6px; font-size: 14px; font-weight: 600;
+          color: #0f172a; background: #ffffff; border: 1px solid transparent;
+          transition: all 0.15s;
         }
-        ::-webkit-scrollbar-track {
-          background: #f0f5f5;
-        }
-        ::-webkit-scrollbar-thumb {
-          background: #449CA6;
-          border-radius: 4px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-          background: #012326;
+        .pb-p1-header:hover { background: #f1f5f9; border-color: #e2e8f0; }
+        .pb-p1.expanded > .pb-p1-header {
+          background: #f8fafc; border-color: #e2e8f0; color: #0f172a;
         }
 
-        /* ===== File Input ===== */
-        .btn-file {
-          background: linear-gradient(135deg, #449CA6 0%, #3a8a93 100%);
-          border: none;
-          color: white;
+        /* C1 nodes */
+        .pb-c1-list {
+          max-height: 0; overflow: hidden;
+          transition: max-height 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+          padding-left: 20px;
+        }
+        .pb-p1.expanded > .pb-c1-list { max-height: 5000px; }
+        .pb-c1 { margin-top: 2px; }
+        .pb-c1-header {
+          display: flex; align-items: center; gap: 8px;
+          padding: 7px 12px; cursor: pointer;
+          border-radius: 6px; font-size: 13px; font-weight: 500;
+          color: #475569; background: transparent; border: 1px solid transparent;
+          transition: all 0.15s;
+        }
+        .pb-c1-header:hover { background: #f8fafc; border-color: #e2e8f0; }
+        .pb-c1.expanded > .pb-c1-header {
+          background: #f8fafc; border-color: #e2e8f0; color: #0f172a;
         }
 
-        /* ===== Select Inputs ===== */
-        .selectize-input {
-          border: 1px solid rgba(68, 156, 166, 0.3);
-          border-radius: 6px;
+        /* CAll nodes */
+        .pb-call-list {
+          max-height: 0; overflow: hidden;
+          transition: max-height 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+          padding-left: 20px;
         }
-        .selectize-input.focus {
-          border-color: #449CA6;
-          box-shadow: 0 0 0 2px rgba(68, 156, 166, 0.2);
+        .pb-c1.expanded > .pb-call-list { max-height: 5000px; }
+        .pb-call {
+          padding: 5px 12px; cursor: pointer;
+          border-radius: 6px; font-size: 12px;
+          color: #52525b; border: 1px solid transparent;
+          transition: all 0.12s;
         }
-
-        /* ===== Hierarchy SVG Visualization ===== */
-        .hierarchy-container {
-          max-width: 100%;
-          overflow-x: auto;
-          padding: 10px;
-          background: linear-gradient(135deg, rgba(160, 217, 217, 0.1) 0%, rgba(68, 156, 166, 0.05) 100%);
-          border-radius: 12px;
-          border: 1px solid rgba(68, 156, 166, 0.2);
-        }
-        .hierarchy-svg {
-          max-width: 100%;
-          height: auto;
-          min-height: 300px;
-        }
-        .pathway-cell {
-          cursor: pointer;
-          transition: all 0.3s ease;
-          opacity: 0.9;
-        }
-        .pathway-cell:hover {
-          opacity: 1;
-          transform: scale(1.02);
-          filter: brightness(1.1);
-        }
-        .highlight-cell {
-          animation: pulse 2s infinite;
-        }
-        @keyframes pulse {
-          0%, 100% { opacity: 0.95; }
-          50% { opacity: 1; filter: brightness(1.15); }
-        }
-        .terminal {
-          animation: glow 3s infinite;
-        }
-        @keyframes glow {
-          0%, 100% { filter: drop-shadow(0 0 2px rgba(166, 3, 3, 0.3)); }
-          50% { filter: drop-shadow(0 0 8px rgba(166, 3, 3, 0.6)); }
-        }
-        .arrow-group {
-          animation: arrowPulse 2s infinite;
-        }
-        @keyframes arrowPulse {
-          0%, 100% { opacity: 0.7; }
-          50% { opacity: 1; }
-        }
-        .arrow-line {
-          stroke-dasharray: 10;
-          animation: arrowFlow 1s linear infinite;
-        }
-        @keyframes arrowFlow {
-          from { stroke-dashoffset: 20; }
-          to { stroke-dashoffset: 0; }
-        }
-        .gene-indicator {
-          animation: fadeInOut 3s infinite;
-        }
-        @keyframes fadeInOut {
-          0%, 100% { opacity: 0.7; }
-          50% { opacity: 1; }
-        }
-        .level1-group, .level2-group, .level3-group {
-          transition: all 0.3s ease;
-        }
-        .level1-group:hover, .level2-group:hover, .level3-group:hover {
-          transform: scale(1.01);
+        .pb-call:hover { background: #f8fafc; border-color: #e2e8f0; }
+        .pb-call.selected {
+          background: #f8fafc; border-color: #e2e8f0; color: #0f172a; font-weight: 500;
         }
 
-        /* ===== Dark Mode Styles ===== */
-        body.dark-mode .content-wrapper {
-          background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%) !important;
+        /* Chevron */
+        .pb-chevron {
+          display: inline-block; width: 16px; text-align: center;
+          font-size: 11px; color: #94a3b8;
+          transition: transform 0.2s;
+          flex-shrink: 0;
         }
-        body.dark-mode .box {
-          background-color: #1a1a2e;
-          border-color: #449CA6;
+        .expanded > .pb-p1-header .pb-chevron,
+        .expanded > .pb-c1-header .pb-chevron {
+          transform: rotate(90deg); color: #0f172a;
         }
-        body.dark-mode .box-header {
-          background: linear-gradient(135deg, #16213e 0%, #1a1a2e 100%);
-          border-bottom: 1px solid rgba(68, 156, 166, 0.3) !important;
+
+        /* Badges */
+        .pb-badge {
+          font-size: 10px; font-weight: 600; padding: 2px 7px;
+          border-radius: 9999px; background: #f8fafc; color: #0f172a;
+          margin-left: auto; flex-shrink: 0;
         }
-        body.dark-mode .box-title {
-          color: #A0D9D9;
+        .pb-badge-genes {
+          font-size: 10px; padding: 2px 7px;
+          border-radius: 9999px; background: #f8fafc; color: #64748b;
+          flex-shrink: 0;
         }
-        body.dark-mode .box-body {
-          color: #e0e0e0;
+
+        /* Detail panel */
+        .pb-detail {
+          margin-top: 16px; padding: 16px 20px;
+          border: none; border-radius: 16px;
+          background: #f8fafc;
+          animation: pbSlideIn 0.2s ease-out;
         }
-        body.dark-mode .box-body p, body.dark-mode .box-body li {
-          color: #c0c0c0;
+        @keyframes pbSlideIn {
+          from { opacity: 0; transform: translateY(-8px); }
+          to { opacity: 1; transform: translateY(0); }
         }
-        body.dark-mode .section-header {
-          color: #A0D9D9;
+        .pb-detail-header {
+          display: flex; align-items: center; gap: 10px; margin-bottom: 8px;
         }
-        body.dark-mode .equation-box {
-          background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
-          border-color: rgba(68, 156, 166, 0.4);
-          color: #A0D9D9;
+        .pb-detail-title { font-size: 15px; font-weight: 600; color: #0f172a; }
+        .pb-detail-id { font-size: 11px; color: #94a3b8; font-family: monospace; }
+        .pb-detail-close {
+          margin-left: auto; border: none; background: none;
+          color: #94a3b8; cursor: pointer; font-size: 14px; padding: 4px;
         }
-        body.dark-mode .quickstart-box {
-          background: linear-gradient(135deg, rgba(68, 156, 166, 0.15) 0%, rgba(22, 33, 62, 0.5) 100%);
-          border-color: rgba(68, 156, 166, 0.3);
+        .pb-detail-close:hover { color: #52525b; }
+        .pb-detail-path {
+          font-size: 12px; color: #64748b; margin-bottom: 12px;
         }
-        body.dark-mode .quickstart-box li {
-          color: #c0c0c0;
+        .pb-detail-gene-header {
+          font-size: 12px; color: #52525b; margin-bottom: 8px;
         }
-        body.dark-mode .hierarchy-container {
-          background: linear-gradient(135deg, rgba(26, 26, 46, 0.8) 0%, rgba(22, 33, 62, 0.8) 100%);
-          border-color: rgba(68, 156, 166, 0.3);
+        .pb-detail-search-note {
+          margin-left: 8px; color: #0f172a; font-weight: 500;
         }
-        body.dark-mode .dataTable thead th {
-          background: linear-gradient(135deg, #012326 0%, #023535 100%);
+        .pb-gene-list {
+          display: flex; flex-wrap: wrap; gap: 5px;
+          max-height: 400px; overflow-y: auto;
+          padding: 4px 0;
         }
-        body.dark-mode .dataTable tbody tr {
-          background-color: #1a1a2e;
-          color: #e0e0e0;
+        .pb-gene-chip {
+          display: inline-block; padding: 3px 8px;
+          border-radius: 6px; font-size: 11px; font-family: monospace;
+          background: #f8fafc; color: #334155;
+          transition: all 0.1s;
         }
-        body.dark-mode .dataTable tbody tr:hover {
-          background-color: rgba(68, 156, 166, 0.15) !important;
+        .pb-gene-chip.highlighted {
+          background: #f8fafc; color: #0f172a; font-weight: 600;
         }
-        body.dark-mode .dataTables_wrapper {
-          color: #A0D9D9;
+        .pb-gene-chip.de-up {
+          background: #fff1f2; color: #e11d48; font-weight: 600;
+          border: 1px solid #fecdd3;
         }
-        body.dark-mode .dataTables_filter input,
-        body.dark-mode .dataTables_length select {
-          background-color: #16213e;
-          color: #A0D9D9;
-          border: 1px solid #449CA6;
+        .pb-gene-chip.de-down {
+          background: #eef2ff; color: #6366f1; font-weight: 600;
+          border: 1px solid #c7d2fe;
         }
-        body.dark-mode .info-box {
-          background-color: #1a1a2e;
+        .pb-gene-chip.de-up.highlighted {
+          background: #e11d48; color: #fff;
         }
-        body.dark-mode .info-box-content {
-          color: #e0e0e0;
+        .pb-gene-chip.de-down.highlighted {
+          background: #6366f1; color: #fff;
         }
-        body.dark-mode ::-webkit-scrollbar-track {
-          background: #1a1a2e;
+        .pb-de-legend {
+          font-size: 11px; font-weight: 600; padding: 2px 8px;
+          border-radius: 9999px; margin-left: 4px;
         }
-        body.dark-mode h1, body.dark-mode h2, body.dark-mode h3,
-        body.dark-mode h4, body.dark-mode h5, body.dark-mode h6 {
-          color: #A0D9D9;
+        .pb-de-legend-up { background: #fff1f2; color: #e11d48; }
+        .pb-de-legend-down { background: #eef2ff; color: #6366f1; }
+
+        /* Enrichment overlay classes */
+        .pb-enriched-up { border-left: 3px solid #e11d48 !important; }
+        .pb-enriched-down { border-left: 3px solid #6366f1 !important; }
+        .pb-enriched-mixed { border-left: 3px solid #64748b !important; }
+        .pb-enrichment-badge {
+          font-size: 9px; font-weight: 700; padding: 1px 6px;
+          border-radius: 4px; margin-left: 6px; flex-shrink: 0;
         }
-        body.dark-mode a {
-          color: #449CA6;
+        .pb-enrichment-badge-up { background: #fff1f2; color: #e11d48; }
+        .pb-enrichment-badge-down { background: #eef2ff; color: #6366f1; }
+        .pb-enrichment-badge-mixed { background: #f8fafc; color: #0f172a; }
+
+        /* No analysis message */
+        .pb-no-analysis {
+          padding: 16px; text-align: center; color: #64748b;
+          font-size: 13px; font-style: italic;
         }
-        body.dark-mode .form-control {
-          background-color: #16213e;
-          color: #A0D9D9;
-          border-color: #449CA6;
-        }
-        body.dark-mode .selectize-input {
-          background-color: #16213e;
-          color: #A0D9D9;
-          border-color: #449CA6;
-        }
-        body.dark-mode .selectize-dropdown {
-          background-color: #1a1a2e;
-          color: #A0D9D9;
-          border-color: #449CA6;
-        }
-        body.dark-mode .selectize-dropdown-content .option {
-          color: #A0D9D9;
-        }
-        body.dark-mode .selectize-dropdown-content .option:hover,
-        body.dark-mode .selectize-dropdown-content .option.active {
-          background-color: rgba(68, 156, 166, 0.3);
-        }
+
       ")),
-      # Dark mode toggle script
+      # Tab switching — horizontal top nav + hidden sidebar sync
       tags$script(HTML("
-        Shiny.addCustomMessageHandler('toggleDarkMode', function(isDark) {
-          if (isDark) {
-            document.body.classList.add('dark-mode');
-          } else {
-            document.body.classList.remove('dark-mode');
+        function switchToTab(tabName) {
+          // Activate tab content
+          $('.tab-pane').removeClass('active in');
+          $('#shiny-tab-' + tabName).addClass('active in');
+          // Update top nav active state
+          $('.top-nav-item').removeClass('active');
+          $('.top-nav-item[data-tab=\"' + tabName + '\"]').addClass('active');
+          // Sync hidden sidebar (for Shiny's tab tracking)
+          $('.sidebar-menu li').removeClass('active');
+          var sidebarLink = $('.sidebar-menu a[data-value=\"' + tabName + '\"]');
+          if (sidebarLink.length) {
+            sidebarLink.closest('li').addClass('active');
           }
+          // Tell Shiny which tab is active
+          Shiny.setInputValue('sidebar', tabName, {priority: 'event'});
+          // Scroll to top
+          window.scrollTo(0, 0);
+        }
+        // Make the header logo navigate to Home
+        $(document).on('click', '.main-header .logo', function(e) {
+          e.preventDefault();
+          switchToTab('about');
         });
+        // Initialize: activate the About tab on page load
+        $(document).ready(function() {
+          setTimeout(function() {
+            switchToTab('about');
+          }, 200);
+        });
+      ")),
+      # ============================================================
+      # Scroll Reveal (Intersection Observer)
+      # ============================================================
+      tags$script(HTML("
+        (function() {
+          'use strict';
+          function initScrollReveal() {
+            var revealEls = document.querySelectorAll('.reveal, .reveal-left, .reveal-right, .reveal-stagger');
+            if (!revealEls.length) return;
+            var observer = new IntersectionObserver(function(entries) {
+              entries.forEach(function(entry) {
+                if (entry.isIntersecting) {
+                  entry.target.classList.add('revealed');
+                }
+              });
+            }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+            revealEls.forEach(function(el) { observer.observe(el); });
+          }
+          // Run on page load and also after Shiny re-renders
+          if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', function() {
+              setTimeout(initScrollReveal, 300);
+            });
+          } else {
+            setTimeout(initScrollReveal, 300);
+          }
+          // Re-init when switching to Home tab (elements may need re-observation)
+          $(document).on('click', '.top-nav-item[data-tab=\"about\"]', function() {
+            setTimeout(initScrollReveal, 400);
+          });
+        })();
+      ")),
+      # ============================================================
+      # Pathway Browser JavaScript
+      # ============================================================
+      tags$script(HTML("
+        (function() {
+          'use strict';
+
+          var pbTree = [];       // Full tree data
+          var pbEnrichment = {}; // Enrichment overlay map
+          var pbSearchGene = null; // Currently searched gene (for highlighting)
+          var pbDebounceTimer = null;
+
+          // ------ Custom message handlers ------
+
+          Shiny.addCustomMessageHandler('updateBrowserTree', function(data) {
+            pbTree = data;
+            pbEnrichment = {};
+            renderTree();
+            updateStats();
+            // Hide enrichment controls on reload
+            var ctrl = document.getElementById('pb_enrichment_controls');
+            if (ctrl) ctrl.style.display = 'none';
+          });
+
+          Shiny.addCustomMessageHandler('updateBrowserGeneList', function(data) {
+            var genes = Array.isArray(data.genes) ? data.genes : (data.genes ? [data.genes] : []);
+            var deUp = Array.isArray(data.deUp) ? data.deUp : (data.deUp ? [data.deUp] : []);
+            var deDown = Array.isArray(data.deDown) ? data.deDown : (data.deDown ? [data.deDown] : []);
+            renderDetailPanel(data.pathway, data.id, data.path, genes,
+              data.searchGene, deUp, deDown, data.enrichment);
+          });
+
+          Shiny.addCustomMessageHandler('updateBrowserSearchResults', function(data) {
+            renderSearchResults(data);
+          });
+
+          Shiny.addCustomMessageHandler('updateBrowserEnrichmentGroups', function(groups) {
+            var sel = document.getElementById('pb_enrichment_group');
+            if (!sel) return;
+            if (typeof groups === 'string') groups = [groups];
+            if (!Array.isArray(groups)) groups = [groups];
+            sel.innerHTML = '';
+            for (var i = 0; i < groups.length; i++) {
+              var opt = document.createElement('option');
+              opt.value = groups[i];
+              opt.textContent = groups[i];
+              sel.appendChild(opt);
+            }
+          });
+
+          Shiny.addCustomMessageHandler('updateBrowserEnrichment', function(data) {
+            pbEnrichment = {};
+            // data is an array of {name, direction, gene_ratio, level}
+            for (var i = 0; i < data.length; i++) {
+              pbEnrichment[data[i].name] = data[i];
+            }
+            renderTree();
+            // Show enrichment controls
+            var ctrl = document.getElementById('pb_enrichment_controls');
+            if (ctrl) ctrl.style.display = 'flex';
+          });
+
+          // ------ Stats ------
+
+          function updateStats() {
+            var nP1 = pbTree.length, nC1 = 0, nCAll = 0, totalGenes = new Set();
+            for (var i = 0; i < pbTree.length; i++) {
+              var p1 = pbTree[i];
+              nC1 += p1.children ? p1.children.length : 0;
+              if (p1.children) {
+                for (var j = 0; j < p1.children.length; j++) {
+                  nCAll += p1.children[j].children ? p1.children[j].children.length : 0;
+                }
+              }
+            }
+            var el;
+            el = document.getElementById('pb_stat_p1');
+            if (el) el.innerHTML = '<b>' + nP1 + '</b> Super-pathways';
+            el = document.getElementById('pb_stat_c1');
+            if (el) el.innerHTML = '<b>' + nC1 + '</b> Sub-pathways';
+            el = document.getElementById('pb_stat_call');
+            if (el) el.innerHTML = '<b>' + nCAll + '</b> Terminal pathways';
+          }
+
+          // ------ Tree rendering ------
+
+          function enrichClass(name) {
+            var e = pbEnrichment[name];
+            if (!e) return '';
+            if (e.direction === 'up') return ' pb-enriched-up';
+            if (e.direction === 'down') return ' pb-enriched-down';
+            if (e.direction === 'mixed') return ' pb-enriched-mixed';
+            return '';
+          }
+
+          function enrichBadge(name) {
+            var e = pbEnrichment[name];
+            if (!e) return '';
+            var cls = 'pb-enrichment-badge pb-enrichment-badge-' + e.direction;
+            var label = e.direction === 'up' ? 'UP' : e.direction === 'down' ? 'DOWN' : 'MIXED';
+            if (e.gene_ratio) label += ' ' + e.gene_ratio;
+            return '<span class=\"' + cls + '\">' + label + '</span>';
+          }
+
+          function esc(s) {
+            var d = document.createElement('div');
+            d.textContent = s;
+            return d.innerHTML;
+          }
+
+          function renderTree() {
+            var container = document.getElementById('pb_tree_container');
+            if (!container) return;
+
+            if (!pbTree || pbTree.length === 0) {
+              container.innerHTML = '<div style=\"padding:24px;text-align:center;color:#64748b;font-size:13px;\">Loading pathway hierarchy...</div>';
+              return;
+            }
+
+            var html = '';
+            for (var i = 0; i < pbTree.length; i++) {
+              var p1 = pbTree[i];
+              html += '<div class=\"pb-p1' + enrichClass(p1.name) + '\" data-p1=\"' + i + '\">';
+              html += '<div class=\"pb-p1-header\">';
+              html += '<span class=\"pb-chevron\">&#9654;</span>';
+              html += '<span>' + esc(p1.name) + '</span>';
+              html += enrichBadge(p1.name);
+              html += '<span class=\"pb-badge\">' + (p1.nC1 || 0) + ' sub</span>';
+              html += '<span class=\"pb-badge-genes\">' + (p1.genes || 0) + ' genes</span>';
+              html += '</div>';
+              html += '<div class=\"pb-c1-list\">';
+
+              if (p1.children) {
+                for (var j = 0; j < p1.children.length; j++) {
+                  var c1 = p1.children[j];
+                  html += '<div class=\"pb-c1' + enrichClass(c1.name) + '\" data-c1=\"' + j + '\">';
+                  html += '<div class=\"pb-c1-header\">';
+                  html += '<span class=\"pb-chevron\">&#9654;</span>';
+                  html += '<span>' + esc(c1.name) + '</span>';
+                  html += enrichBadge(c1.name);
+                  var nCAll = c1.children ? c1.children.length : 0;
+                  html += '<span class=\"pb-badge\">' + nCAll + ' pathways</span>';
+                  html += '<span class=\"pb-badge-genes\">' + (c1.genes || 0) + ' genes</span>';
+                  html += '</div>';
+                  html += '<div class=\"pb-call-list\">';
+
+                  if (c1.children) {
+                    for (var k = 0; k < c1.children.length; k++) {
+                      var ca = c1.children[k];
+                      html += '<div class=\"pb-call' + enrichClass(ca.name) + '\" data-call=\"' + k + '\" data-name=\"' + esc(ca.name) + '\" data-id=\"' + esc(ca.id) + '\">';
+                      html += '<span>' + esc(ca.name) + '</span>';
+                      html += enrichBadge(ca.name);
+                      html += '<span class=\"pb-badge-genes\">' + (ca.genes || 0) + ' genes</span>';
+                      html += '</div>';
+                    }
+                  }
+
+                  html += '</div></div>';
+                }
+              }
+
+              html += '</div></div>';
+            }
+
+            container.innerHTML = html;
+          }
+
+          // ------ Delegated click handler ------
+
+          $(document).on('click', '#pb_tree_container .pb-p1-header', function(e) {
+            $(this).parent('.pb-p1').toggleClass('expanded');
+          });
+
+          $(document).on('click', '#pb_tree_container .pb-c1-header', function(e) {
+            $(this).parent('.pb-c1').toggleClass('expanded');
+          });
+
+          $(document).on('click', '#pb_tree_container .pb-call', function(e) {
+            // Remove previous selection
+            $('#pb_tree_container .pb-call.selected').removeClass('selected');
+            $(this).addClass('selected');
+            var name = $(this).data('name');
+            var id = $(this).data('id');
+            // Find hierarchy path
+            var c1Name = $(this).closest('.pb-c1').find('.pb-c1-header span:nth-child(2)').text();
+            var p1Name = $(this).closest('.pb-p1').find('.pb-p1-header span:nth-child(2)').text();
+            Shiny.setInputValue('pb_pathway_click', {
+              name: name, id: id, c1: c1Name, p1: p1Name
+            }, {priority: 'event'});
+          });
+
+          // ------ Detail panel ------
+
+          function renderDetailPanel(name, id, path, genes, searchGene, deUp, deDown, enrichment) {
+            var panel = document.getElementById('pb_detail_panel');
+            if (!panel) return;
+            panel.style.display = 'block';
+
+            document.getElementById('pb_detail_title').textContent = name;
+            document.getElementById('pb_detail_id').textContent = id || '';
+            document.getElementById('pb_detail_path').innerHTML = path ? esc(path) : '';
+
+            // Gene count + DE summary
+            var countHtml = '<b>' + genes.length + '</b> genes in this pathway';
+            if (deUp.length > 0 || deDown.length > 0) {
+              countHtml += '&nbsp;&nbsp;';
+              if (deUp.length > 0) countHtml += '<span class=\"pb-de-legend pb-de-legend-up\">' + deUp.length + ' UP</span>';
+              if (deDown.length > 0) countHtml += '<span class=\"pb-de-legend pb-de-legend-down\">' + deDown.length + ' DOWN</span>';
+            }
+            document.getElementById('pb_detail_gene_count').innerHTML = countHtml;
+
+            // Enrichment info line
+            var searchNote = document.getElementById('pb_detail_search_note');
+            if (enrichment && enrichment.groups) {
+              var parts = [];
+              if (enrichment.gr_up !== null) parts.push('GR-UP: ' + enrichment.gr_up);
+              if (enrichment.gr_down !== null) parts.push('GR-DOWN: ' + enrichment.gr_down);
+              var grps = Array.isArray(enrichment.groups) ? enrichment.groups : [enrichment.groups];
+              parts.push('Groups: ' + grps.join(', '));
+              searchNote.textContent = parts.join(' | ');
+              searchNote.style.display = 'inline';
+            } else if (searchGene) {
+              searchNote.textContent = '(highlighting: ' + searchGene + ')';
+              searchNote.style.display = 'inline';
+            } else {
+              searchNote.style.display = 'none';
+            }
+
+            // Build lookup sets for DE genes
+            var upSet = {};
+            var downSet = {};
+            for (var u = 0; u < deUp.length; u++) upSet[deUp[u].toUpperCase()] = true;
+            for (var d = 0; d < deDown.length; d++) downSet[deDown[d].toUpperCase()] = true;
+
+            var geneHtml = '';
+            var sg = searchGene ? searchGene.toUpperCase() : null;
+            for (var i = 0; i < genes.length; i++) {
+              var gUpper = genes[i].toUpperCase();
+              var cls = 'pb-gene-chip';
+              if (upSet[gUpper]) cls += ' de-up';
+              else if (downSet[gUpper]) cls += ' de-down';
+              if (sg && gUpper.indexOf(sg) !== -1) cls += ' highlighted';
+              geneHtml += '<span class=\"' + cls + '\">' + esc(genes[i]) + '</span>';
+            }
+            document.getElementById('pb_detail_genes').innerHTML = geneHtml;
+          }
+
+          $(document).on('click', '#pb_detail_close', function() {
+            document.getElementById('pb_detail_panel').style.display = 'none';
+            $('#pb_tree_container .pb-call.selected').removeClass('selected');
+          });
+
+          // ------ Gene search ------
+
+          $(document).on('input', '#pb_gene_search', function() {
+            var query = this.value.trim();
+            var clearBtn = document.getElementById('pb_search_clear');
+            clearBtn.style.display = query.length > 0 ? 'block' : 'none';
+
+            if (pbDebounceTimer) clearTimeout(pbDebounceTimer);
+            if (query.length < 2) {
+              document.getElementById('pb_search_results').style.display = 'none';
+              return;
+            }
+            pbDebounceTimer = setTimeout(function() {
+              Shiny.setInputValue('pb_gene_search_query', query, {priority: 'event'});
+            }, 300);
+          });
+
+          $(document).on('click', '#pb_search_clear', function() {
+            document.getElementById('pb_gene_search').value = '';
+            document.getElementById('pb_search_clear').style.display = 'none';
+            document.getElementById('pb_search_results').style.display = 'none';
+            pbSearchGene = null;
+          });
+
+          // Close search dropdown when clicking outside
+          $(document).on('click', function(e) {
+            if (!$(e.target).closest('.pb-search-bar').length) {
+              document.getElementById('pb_search_results').style.display = 'none';
+            }
+          });
+
+          function renderSearchResults(results) {
+            var container = document.getElementById('pb_search_results');
+            if (!results || results.length === 0) {
+              container.innerHTML = '<div class=\"pb-search-hit\" style=\"color:#64748b;cursor:default;\">No results found</div>';
+              container.style.display = 'block';
+              return;
+            }
+            var html = '';
+            for (var i = 0; i < results.length; i++) {
+              var r = results[i];
+              var typeCls = r.type === 'gene' ? 'pb-search-hit-type-gene' : 'pb-search-hit-type-pathway';
+              html += '<div class=\"pb-search-hit\" data-p1=\"' + esc(r.p1 || '') + '\" data-c1=\"' + esc(r.c1 || '') + '\" data-call=\"' + esc(r.pathway || '') + '\" data-type=\"' + (r.type || '') + '\" data-gene=\"' + esc(r.gene || '') + '\">';
+              html += '<span class=\"pb-search-hit-type ' + typeCls + '\">' + (r.type === 'gene' ? 'GENE' : 'PATHWAY') + '</span>';
+              html += '<span class=\"pb-search-hit-name\">' + esc(r.pathway || '') + '</span>';
+              html += '<div class=\"pb-search-hit-path\">' + esc(r.p1 || '') + ' &rarr; ' + esc(r.c1 || '') + '</div>';
+              html += '</div>';
+            }
+            container.innerHTML = html;
+            container.style.display = 'block';
+          }
+
+          // Click search result → expand to pathway
+          $(document).on('click', '.pb-search-hit[data-call]', function() {
+            var p1Name = $(this).data('p1');
+            var c1Name = $(this).data('c1');
+            var callName = $(this).data('call');
+            var gene = $(this).data('gene') || null;
+            var type = $(this).data('type');
+
+            if (!callName) return;
+            document.getElementById('pb_search_results').style.display = 'none';
+            pbSearchGene = (type === 'gene') ? gene : null;
+            expandToPathway(p1Name, c1Name, callName, pbSearchGene);
+          });
+
+          function expandToPathway(p1Name, c1Name, callName, searchGene) {
+            var container = document.getElementById('pb_tree_container');
+            if (!container) return;
+
+            // Find and expand P1
+            var p1Els = container.querySelectorAll('.pb-p1');
+            for (var i = 0; i < p1Els.length; i++) {
+              var p1Label = p1Els[i].querySelector('.pb-p1-header span:nth-child(2)');
+              if (p1Label && p1Label.textContent === p1Name) {
+                p1Els[i].classList.add('expanded');
+
+                // Find and expand C1
+                var c1Els = p1Els[i].querySelectorAll('.pb-c1');
+                for (var j = 0; j < c1Els.length; j++) {
+                  var c1Label = c1Els[j].querySelector('.pb-c1-header span:nth-child(2)');
+                  if (c1Label && c1Label.textContent === c1Name) {
+                    c1Els[j].classList.add('expanded');
+
+                    // Find and select CAll
+                    var callEls = c1Els[j].querySelectorAll('.pb-call');
+                    for (var k = 0; k < callEls.length; k++) {
+                      if (callEls[k].getAttribute('data-name') === callName) {
+                        // Remove prev selection
+                        $('#pb_tree_container .pb-call.selected').removeClass('selected');
+                        callEls[k].classList.add('selected');
+
+                        // Scroll into view
+                        setTimeout(function() {
+                          callEls[k].scrollIntoView({behavior: 'smooth', block: 'center'});
+                        }, 100);
+
+                        // Trigger click to load genes
+                        Shiny.setInputValue('pb_pathway_click', {
+                          name: callName,
+                          id: callEls[k].getAttribute('data-id'),
+                          c1: c1Name,
+                          p1: p1Name,
+                          searchGene: searchGene || null
+                        }, {priority: 'event'});
+
+                        return;
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+
+          // ------ Enrichment toggle ------
+
+          $(document).on('change', '#pb_enrichment_toggle', function() {
+            if (!this.checked) {
+              pbEnrichment = {};
+              renderTree();
+            } else {
+              // Re-request enrichment data from server
+              var group = document.getElementById('pb_enrichment_group').value;
+              Shiny.setInputValue('pb_enrichment_request', {group: group}, {priority: 'event'});
+            }
+          });
+
+          $(document).on('change', '#pb_enrichment_group', function() {
+            var toggle = document.getElementById('pb_enrichment_toggle');
+            if (toggle && toggle.checked) {
+              Shiny.setInputValue('pb_enrichment_request', {group: this.value}, {priority: 'event'});
+            }
+          });
+
+        })();
       "))
+    ),
+
+    # Horizontal top navigation bar
+    div(
+      class = "top-nav",
+      div(
+        class = "top-nav-inner",
+        tags$a(href = "#", onclick = "switchToTab('about'); return false;",
+               class = "top-nav-item active", `data-tab` = "about", "Home"),
+        tags$a(href = "#", onclick = "switchToTab('upload'); return false;",
+               class = "top-nav-item", `data-tab` = "upload",
+               span(class = "top-nav-step", "Step 1"), "Upload & Analyze"),
+        tags$a(href = "#", onclick = "switchToTab('heatmap_level1'); return false;",
+               class = "top-nav-item", `data-tab` = "heatmap_level1",
+               span(class = "top-nav-step", "Step 2"), "Super-Pathways"),
+        tags$a(href = "#", onclick = "switchToTab('heatmap_level2'); return false;",
+               class = "top-nav-item", `data-tab` = "heatmap_level2",
+               span(class = "top-nav-step", "Step 3"), "Sub-pathways"),
+        tags$a(href = "#", onclick = "switchToTab('lollipop'); return false;",
+               class = "top-nav-item", `data-tab` = "lollipop",
+               span(class = "top-nav-step", "Step 4"), "Lollipop Plots"),
+        tags$a(href = "#", onclick = "switchToTab('explorer'); return false;",
+               class = "top-nav-item", `data-tab` = "explorer",
+               span(class = "top-nav-step", "Step 5"), "Pathway Explorer"),
+        tags$a(href = "#", onclick = "switchToTab('download'); return false;",
+               class = "top-nav-item", `data-tab` = "download",
+               span(class = "top-nav-step", "Step 6"), "Download")
+      )
     ),
 
     tabItems(
@@ -737,328 +1666,802 @@ ui <- dashboardPage(
       tabItem(
         tabName = "about",
 
-        # Hero Section
-        fluidRow(
-          column(
-            width = 12,
-            div(
-              class = "hero-box",
-              div(class = "hero-icon", icon("dna")),
-              h1(class = "hero-title", "Super-Pathway Analysis"),
-              p(class = "hero-subtitle", "Hierarchical Pathway Enrichment Analysis")
-            )
-          )
-        ),
+        # ── SECTION 1: Hero ──
+        div(
+          class = "scroll-hero reveal",
+          style = "background: #0f172a; border-radius: 20px; padding: 80px 40px 72px; text-align: center; position: relative; overflow: hidden; margin-bottom: 0;",
+          # Animated gradient background
+          div(style = "position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: radial-gradient(ellipse at 30% 20%, rgba(37,99,235,0.15) 0%, transparent 50%), radial-gradient(ellipse at 70% 80%, rgba(99,102,241,0.1) 0%, transparent 50%); pointer-events: none;"),
+          # Floating orbs
+          div(style = "position: absolute; top: 15%; left: 10%; width: 120px; height: 120px; background: radial-gradient(circle, rgba(37,99,235,0.12), transparent 70%); border-radius: 50%; animation: floatOrb 8s ease-in-out infinite;"),
+          div(style = "position: absolute; bottom: 20%; right: 12%; width: 80px; height: 80px; background: radial-gradient(circle, rgba(99,102,241,0.1), transparent 70%); border-radius: 50%; animation: floatOrb 6s ease-in-out infinite reverse;"),
+          div(style = "position: absolute; top: 40%; right: 25%; width: 60px; height: 60px; background: radial-gradient(circle, rgba(59,130,246,0.08), transparent 70%); border-radius: 50%; animation: floatOrb 10s ease-in-out infinite;"),
+          # Content
+          div(style = "position: relative; z-index: 1;",
+            p(style = "color: #60a5fa; font-size: 12px; font-weight: 600; letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 16px;",
+              "Reactome Pathway Enrichment"),
+            h1(style = "color: #f1f5f9; font-size: clamp(2.5rem, 5vw, 4rem); font-weight: 800; letter-spacing: -0.04em; margin: 0 auto 16px; max-width: 700px; line-height: 1.05;",
+               "Super-Pathway Analysis"),
+            p(style = "color: #94a3b8; font-size: 17px; font-weight: 400; max-width: 540px; margin: 0 auto 32px; line-height: 1.6;",
+              "Group thousands of differentially expressed genes into interpretable biological super-pathways."),
+            div(style = "display: flex; justify-content: center; gap: 12px; flex-wrap: wrap;",
+              tags$a(href = "#", onclick = "switchToTab('upload'); return false;",
+                class = "btn",
+                style = "background: #2563eb; color: #fff; padding: 12px 28px; border-radius: 9999px; font-size: 14px; font-weight: 600; text-decoration: none; transition: all 0.2s ease; box-shadow: 0 0 20px rgba(37,99,235,0.3);",
+                icon("play"), " Get Started"),
+              tags$a(href = "https://github.com/anitasalamon/Super-Pathway_Analysis", target = "_blank",
+                class = "btn",
+                style = "background: rgba(255,255,255,0.06); color: #94a3b8; padding: 12px 28px; border-radius: 9999px; font-size: 14px; font-weight: 500; text-decoration: none; border: 1px solid rgba(255,255,255,0.1); transition: all 0.2s ease;",
+                icon("github"), " GitHub")
+            ),
 
-        br(),
-
-        # Pathway Hierarchy Visualization
-        fluidRow(
-          box(
-            title = span(icon("project-diagram"), " Pathway Hierarchy Concept"),
-            status = "primary",
-            solidHeader = TRUE,
-            width = 12,
-            collapsible = TRUE,
-
-            fluidRow(
-              column(
-                width = 12,
-                div(
-                  style = "text-align: center; padding: 20px;",
-                  p(style = "color: #012326; font-size: 14px; margin-bottom: 20px;",
-                    "Super-pathway analysis leverages the hierarchical structure of the ",
-                    tags$a(href = "https://reactome.org/PathwayBrowser/#/", "Reactome Pathway Database",
-                           target = "_blank", style = "color: #449CA6; font-weight: 600;"),
-                    ". Click through the levels below to see how pathways are organized:"),
-
-                  # Animated SVG Hierarchy Diagram
-                  HTML('
-                    <div class="hierarchy-container">
-                      <svg viewBox="0 0 900 320" class="hierarchy-svg">
-                        <!-- Definitions for gradients and filters -->
-                        <defs>
-                          <linearGradient id="tealGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                            <stop offset="0%" style="stop-color:#449CA6;stop-opacity:1" />
-                            <stop offset="100%" style="stop-color:#012326;stop-opacity:1" />
-                          </linearGradient>
-                          <linearGradient id="lightTealGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                            <stop offset="0%" style="stop-color:#A0D9D9;stop-opacity:1" />
-                            <stop offset="100%" style="stop-color:#449CA6;stop-opacity:1" />
-                          </linearGradient>
-                          <linearGradient id="redGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                            <stop offset="0%" style="stop-color:#A60303;stop-opacity:1" />
-                            <stop offset="100%" style="stop-color:#400101;stop-opacity:1" />
-                          </linearGradient>
-                          <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
-                            <feDropShadow dx="2" dy="2" stdDeviation="3" flood-opacity="0.3"/>
-                          </filter>
-                        </defs>
-
-                        <!-- Level Labels -->
-                        <text x="150" y="25" fill="#012326" font-size="14" font-weight="600" text-anchor="middle">LEVEL 1</text>
-                        <text x="150" y="42" fill="#449CA6" font-size="11" text-anchor="middle">Super-pathways</text>
-
-                        <text x="450" y="25" fill="#012326" font-size="14" font-weight="600" text-anchor="middle">LEVEL 2</text>
-                        <text x="450" y="42" fill="#449CA6" font-size="11" text-anchor="middle">Sub-pathways</text>
-
-                        <text x="750" y="25" fill="#012326" font-size="14" font-weight="600" text-anchor="middle">LEVEL 3</text>
-                        <text x="750" y="42" fill="#449CA6" font-size="11" text-anchor="middle">Terminal Pathways</text>
-
-                        <!-- Level 1: Super-pathways (Voronoi-style cells) -->
-                        <g class="level1-group" filter="url(#shadow)">
-                          <polygon points="50,70 130,55 180,90 170,140 100,160 40,130" fill="url(#tealGrad)" stroke="#012326" stroke-width="1" class="pathway-cell">
-                            <title>Signal Transduction</title>
-                          </polygon>
-                          <text x="105" y="110" fill="white" font-size="9" text-anchor="middle" font-weight="500">Signal</text>
-                          <text x="105" y="122" fill="white" font-size="9" text-anchor="middle" font-weight="500">Transduction</text>
-
-                          <polygon points="180,90 250,60 280,100 260,150 170,140" fill="url(#lightTealGrad)" stroke="#012326" stroke-width="1" class="pathway-cell highlight-cell">
-                            <title>Metabolism (Selected)</title>
-                          </polygon>
-                          <text x="215" y="105" fill="#012326" font-size="10" text-anchor="middle" font-weight="700">Metabolism</text>
-
-                          <polygon points="40,130 100,160 90,210 30,200" fill="url(#tealGrad)" stroke="#012326" stroke-width="1" class="pathway-cell">
-                            <title>Immune System</title>
-                          </polygon>
-                          <text x="65" y="180" fill="white" font-size="8" text-anchor="middle">Immune</text>
-                          <text x="65" y="190" fill="white" font-size="8" text-anchor="middle">System</text>
-
-                          <polygon points="100,160 170,140 200,180 180,230 90,210" fill="url(#tealGrad)" stroke="#012326" stroke-width="1" class="pathway-cell">
-                            <title>Cell Cycle</title>
-                          </polygon>
-                          <text x="145" y="190" fill="white" font-size="9" text-anchor="middle">Cell Cycle</text>
-
-                          <polygon points="170,140 260,150 250,200 200,180" fill="url(#tealGrad)" stroke="#012326" stroke-width="1" class="pathway-cell">
-                            <title>Hemostasis</title>
-                          </polygon>
-                          <text x="220" y="175" fill="white" font-size="8" text-anchor="middle">Hemostasis</text>
-
-                          <polygon points="130,55 180,90 170,140 100,160 90,210 130,240 200,260 250,230 260,150 280,100 250,60 180,50" fill="none" stroke="#012326" stroke-width="2" stroke-dasharray="5,3" opacity="0.3"/>
-                        </g>
-
-                        <!-- Arrow 1 -->
-                        <g class="arrow-group">
-                          <line x1="285" y1="150" x2="340" y2="150" stroke="#449CA6" stroke-width="3" class="arrow-line"/>
-                          <polygon points="340,145 355,150 340,155" fill="#449CA6" class="arrow-head"/>
-                          <text x="312" y="140" fill="#449CA6" font-size="9" text-anchor="middle">zoom</text>
-                        </g>
-
-                        <!-- Level 2: Sub-pathways within Metabolism -->
-                        <g class="level2-group" filter="url(#shadow)">
-                          <polygon points="360,60 420,55 470,85 460,130 400,145 350,120" fill="url(#lightTealGrad)" stroke="#012326" stroke-width="1" class="pathway-cell highlight-cell">
-                            <title>Metabolism of lipids (Selected)</title>
-                          </polygon>
-                          <text x="405" y="95" fill="#012326" font-size="8" text-anchor="middle" font-weight="600">Metabolism</text>
-                          <text x="405" y="107" fill="#012326" font-size="8" text-anchor="middle" font-weight="600">of lipids</text>
-
-                          <polygon points="470,85 530,70 560,110 540,150 460,130" fill="url(#tealGrad)" stroke="#012326" stroke-width="1" class="pathway-cell">
-                            <title>Biological oxidations</title>
-                          </polygon>
-                          <text x="505" y="110" fill="white" font-size="7" text-anchor="middle">Biological</text>
-                          <text x="505" y="120" fill="white" font-size="7" text-anchor="middle">oxidations</text>
-
-                          <polygon points="350,120 400,145 390,190 340,180" fill="url(#tealGrad)" stroke="#012326" stroke-width="1" class="pathway-cell">
-                            <title>Carbohydrate metabolism</title>
-                          </polygon>
-                          <text x="370" y="155" fill="white" font-size="6" text-anchor="middle">Carbohydrate</text>
-                          <text x="370" y="165" fill="white" font-size="6" text-anchor="middle">metabolism</text>
-
-                          <polygon points="400,145 460,130 480,170 450,200 390,190" fill="url(#tealGrad)" stroke="#012326" stroke-width="1" class="pathway-cell">
-                            <title>Amino acid metabolism</title>
-                          </polygon>
-                          <text x="435" y="165" fill="white" font-size="7" text-anchor="middle">Amino acid</text>
-                          <text x="435" y="175" fill="white" font-size="7" text-anchor="middle">metabolism</text>
-
-                          <polygon points="460,130 540,150 520,195 480,170" fill="url(#tealGrad)" stroke="#012326" stroke-width="1" class="pathway-cell">
-                            <title>Nucleotide metabolism</title>
-                          </polygon>
-                          <text x="500" y="165" fill="white" font-size="6" text-anchor="middle">Nucleotide</text>
-                          <text x="500" y="175" fill="white" font-size="6" text-anchor="middle">metabolism</text>
-
-                          <polygon points="390,190 450,200 440,240 380,230" fill="url(#tealGrad)" stroke="#012326" stroke-width="1" class="pathway-cell">
-                            <title>Integration of energy</title>
-                          </polygon>
-                          <text x="415" y="218" fill="white" font-size="6" text-anchor="middle">Energy</text>
-                        </g>
-
-                        <!-- Arrow 2 -->
-                        <g class="arrow-group">
-                          <line x1="565" y1="150" x2="620" y2="150" stroke="#449CA6" stroke-width="3" class="arrow-line"/>
-                          <polygon points="620,145 635,150 620,155" fill="#449CA6" class="arrow-head"/>
-                          <text x="592" y="140" fill="#449CA6" font-size="9" text-anchor="middle">zoom</text>
-                        </g>
-
-                        <!-- Level 3: Terminal Pathways within Metabolism of lipids -->
-                        <g class="level3-group" filter="url(#shadow)">
-                          <polygon points="650,55 700,50 740,75 730,115 680,125 640,100" fill="url(#redGrad)" stroke="#400101" stroke-width="1" class="pathway-cell terminal">
-                            <title>Fatty acid metabolism (Terminal - has genes)</title>
-                          </polygon>
-                          <text x="690" y="85" fill="white" font-size="7" text-anchor="middle" font-weight="500">Fatty acid</text>
-                          <text x="690" y="95" fill="white" font-size="7" text-anchor="middle" font-weight="500">metabolism</text>
-
-                          <polygon points="740,75 800,60 840,90 820,130 730,115" fill="url(#redGrad)" stroke="#400101" stroke-width="1" class="pathway-cell terminal">
-                            <title>Sphingolipid metabolism (Terminal)</title>
-                          </polygon>
-                          <text x="785" y="95" fill="white" font-size="7" text-anchor="middle">Sphingolipid</text>
-                          <text x="785" y="105" fill="white" font-size="7" text-anchor="middle">metabolism</text>
-
-                          <polygon points="640,100 680,125 670,165 630,155" fill="url(#redGrad)" stroke="#400101" stroke-width="1" class="pathway-cell terminal">
-                            <title>Phospholipid metabolism (Terminal)</title>
-                          </polygon>
-                          <text x="655" y="135" fill="white" font-size="6" text-anchor="middle">Phospholipid</text>
-
-                          <polygon points="680,125 730,115 750,150 720,180 670,165" fill="url(#redGrad)" stroke="#400101" stroke-width="1" class="pathway-cell terminal">
-                            <title>Triglyceride metabolism (Terminal)</title>
-                          </polygon>
-                          <text x="710" y="150" fill="white" font-size="7" text-anchor="middle">Triglyceride</text>
-
-                          <polygon points="730,115 820,130 810,170 750,150" fill="url(#redGrad)" stroke="#400101" stroke-width="1" class="pathway-cell terminal">
-                            <title>Steroid metabolism (Terminal)</title>
-                          </polygon>
-                          <text x="775" y="145" fill="white" font-size="7" text-anchor="middle">Steroid</text>
-
-                          <polygon points="670,165 720,180 710,220 660,210" fill="url(#redGrad)" stroke="#400101" stroke-width="1" class="pathway-cell terminal">
-                            <title>Ketone body metabolism (Terminal)</title>
-                          </polygon>
-                          <text x="690" y="195" fill="white" font-size="6" text-anchor="middle">Ketone</text>
-
-                          <polygon points="720,180 810,170 800,220 710,220" fill="url(#redGrad)" stroke="#400101" stroke-width="1" class="pathway-cell terminal">
-                            <title>Lipid particle organization (Terminal)</title>
-                          </polygon>
-                          <text x="760" y="200" fill="white" font-size="6" text-anchor="middle">Lipid particle</text>
-                        </g>
-
-                        <!-- Gene ratio indicator on terminal -->
-                        <g class="gene-indicator">
-                          <rect x="845" y="80" width="50" height="40" rx="5" fill="#012326" opacity="0.9"/>
-                          <text x="870" y="95" fill="#A0D9D9" font-size="8" text-anchor="middle">GR = 0.25</text>
-                          <text x="870" y="108" fill="#449CA6" font-size="7" text-anchor="middle">5/20 genes</text>
-                          <line x1="840" y1="100" x2="845" y2="100" stroke="#A0D9D9" stroke-width="1"/>
-                        </g>
-
-                        <!-- Legend -->
-                        <g class="legend" transform="translate(30, 260)">
-                          <rect x="0" y="0" width="180" height="55" rx="8" fill="white" stroke="#012326" stroke-width="1" opacity="0.95"/>
-                          <text x="90" y="15" fill="#012326" font-size="10" font-weight="600" text-anchor="middle">Legend</text>
-
-                          <rect x="10" y="22" width="15" height="12" fill="url(#tealGrad)" rx="2"/>
-                          <text x="30" y="32" fill="#012326" font-size="8">Super/Sub-pathway</text>
-
-                          <rect x="10" y="38" width="15" height="12" fill="url(#redGrad)" rx="2"/>
-                          <text x="30" y="48" fill="#012326" font-size="8">Terminal (genes assigned)</text>
-
-                          <rect x="110" y="22" width="15" height="12" fill="url(#lightTealGrad)" stroke="#449CA6" stroke-width="2" rx="2"/>
-                          <text x="130" y="32" fill="#012326" font-size="8">Selected</text>
-                        </g>
-
-                        <!-- Reactome attribution -->
-                        <text x="880" y="310" fill="#6B8E8E" font-size="8" text-anchor="end" font-style="italic">
-                          Inspired by Reactome Reacfoam
-                        </text>
-                      </svg>
-                    </div>
-                  '),
-
-                  # Link to Reactome
-                  div(
-                    style = "margin-top: 15px;",
-                    tags$a(
-                      href = "https://reactome.org/PathwayBrowser/#/",
-                      target = "_blank",
-                      class = "btn btn-primary",
-                      style = "background: linear-gradient(135deg, #449CA6 0%, #012326 100%); border: none;",
-                      icon("external-link-alt"), " Explore Reactome Pathway Browser"
-                    )
-                  )
-                )
+            # ── Funnel: Genes → DEGs → Pathways → Super-Pathways → Interpretation ──
+            div(class = "funnel-viz",
+              # Stage 1: All genes (many scattered dots)
+              div(class = "funnel-stage", style = "left: 0;",
+                div(class = "gene-cloud",
+                  div(class="gene-dot", style="top:8%;left:12%;background:#94a3b8;animation-delay:0s;"),
+                  div(class="gene-dot", style="top:60%;left:5%;background:#94a3b8;animation-delay:0.3s;"),
+                  div(class="gene-dot", style="top:25%;left:42%;background:#94a3b8;animation-delay:0.6s;"),
+                  div(class="gene-dot", style="top:72%;left:35%;background:#94a3b8;animation-delay:0.15s;"),
+                  div(class="gene-dot", style="top:5%;left:70%;background:#94a3b8;animation-delay:0.9s;"),
+                  div(class="gene-dot", style="top:45%;left:65%;background:#94a3b8;animation-delay:0.45s;"),
+                  div(class="gene-dot", style="top:85%;left:55%;background:#94a3b8;animation-delay:1.2s;"),
+                  div(class="gene-dot", style="top:15%;left:85%;background:#94a3b8;animation-delay:0.75s;"),
+                  div(class="gene-dot", style="top:50%;left:20%;background:#94a3b8;animation-delay:1.05s;"),
+                  div(class="gene-dot", style="top:35%;left:90%;background:#94a3b8;animation-delay:0.2s;"),
+                  div(class="gene-dot", style="top:80%;left:78%;background:#94a3b8;animation-delay:1.4s;"),
+                  div(class="gene-dot", style="top:18%;left:55%;background:#94a3b8;animation-delay:0.5s;"),
+                  div(class="gene-dot", style="top:68%;left:48%;background:#94a3b8;animation-delay:0.85s;"),
+                  div(class="gene-dot", style="top:40%;left:8%;background:#94a3b8;animation-delay:1.1s;"),
+                  div(class="gene-dot", style="top:90%;left:25%;background:#94a3b8;animation-delay:0.35s;"),
+                  div(class="gene-dot", style="top:2%;left:38%;background:#94a3b8;animation-delay:1.3s;"),
+                  div(class="gene-dot", style="top:55%;left:82%;background:#94a3b8;animation-delay:0.65s;"),
+                  div(class="gene-dot", style="top:30%;left:25%;background:#94a3b8;animation-delay:0.95s;"),
+                  div(class="gene-dot", style="top:75%;left:60%;background:#94a3b8;animation-delay:0.1s;"),
+                  div(class="gene-dot", style="top:10%;left:2%;background:#94a3b8;animation-delay:1.5s;"),
+                  div(class="gene-dot", style="top:48%;left:45%;background:#94a3b8;animation-delay:0.55s;"),
+                  div(class="gene-dot", style="top:65%;left:15%;background:#94a3b8;animation-delay:1.25s;"),
+                  div(class="gene-dot", style="top:20%;left:72%;background:#94a3b8;animation-delay:0.4s;"),
+                  div(class="gene-dot", style="top:88%;left:88%;background:#94a3b8;animation-delay:0.8s;")
+                ),
+                div(class = "funnel-stage-number", "20,000+"),
+                div(class = "funnel-stage-label", "Genes")
+              ),
+              # Arrow 1
+              div(class = "funnel-arrow", style = "left: 100px; width: 60px;",
+                div(class = "funnel-arrow-line"),
+                div(class = "funnel-arrow-particle", style = "animation-delay: 0s;"),
+                div(class = "funnel-arrow-particle", style = "animation-delay: 1.2s;")
+              ),
+              # Stage 2: DEGs (fewer, colored UP/DOWN dots)
+              div(class = "funnel-stage", style = "left: 170px;",
+                div(class = "deg-cloud",
+                  div(class="deg-dot", style="top:5%;left:10%;background:#e11d48;animation-delay:0.1s;"),
+                  div(class="deg-dot", style="top:25%;left:50%;background:#6366f1;animation-delay:0.4s;"),
+                  div(class="deg-dot", style="top:55%;left:8%;background:#e11d48;animation-delay:0.7s;"),
+                  div(class="deg-dot", style="top:10%;left:75%;background:#6366f1;animation-delay:0.2s;"),
+                  div(class="deg-dot", style="top:45%;left:35%;background:#e11d48;animation-delay:0.9s;"),
+                  div(class="deg-dot", style="top:75%;left:60%;background:#6366f1;animation-delay:0.35s;"),
+                  div(class="deg-dot", style="top:35%;left:82%;background:#e11d48;animation-delay:0.6s;"),
+                  div(class="deg-dot", style="top:85%;left:30%;background:#6366f1;animation-delay:1.0s;"),
+                  div(class="deg-dot", style="top:60%;left:68%;background:#e11d48;animation-delay:0.15s;"),
+                  div(class="deg-dot", style="top:15%;left:30%;background:#6366f1;animation-delay:0.55s;"),
+                  div(class="deg-dot", style="top:70%;left:85%;background:#e11d48;animation-delay:0.8s;"),
+                  div(class="deg-dot", style="top:40%;left:15%;background:#6366f1;animation-delay:0.25s;"),
+                  div(class="deg-dot", style="top:90%;left:50%;background:#e11d48;animation-delay:1.1s;"),
+                  div(class="deg-dot", style="top:50%;left:45%;background:#6366f1;animation-delay:0.5s;")
+                ),
+                div(class = "funnel-stage-number", "~5,000"),
+                div(class = "funnel-stage-label", "DE Genes")
+              ),
+              # Arrow 2
+              div(class = "funnel-arrow", style = "left: 260px; width: 60px;",
+                div(class = "funnel-arrow-line"),
+                div(class = "funnel-arrow-particle", style = "animation-delay: 0.3s;"),
+                div(class = "funnel-arrow-particle", style = "animation-delay: 1.5s;")
+              ),
+              # Stage 3: Pathways (medium clusters)
+              div(class = "funnel-stage", style = "left: 335px;",
+                div(class = "pathway-cluster",
+                  div(class="pathway-pip", style="background:#e11d48;animation-delay:0.1s;"),
+                  div(class="pathway-pip", style="background:#6366f1;animation-delay:0.3s;"),
+                  div(class="pathway-pip", style="background:#60a5fa;animation-delay:0.5s;"),
+                  div(class="pathway-pip", style="background:#e11d48;animation-delay:0.2s;"),
+                  div(class="pathway-pip", style="background:#6366f1;animation-delay:0.7s;"),
+                  div(class="pathway-pip", style="background:#60a5fa;animation-delay:0.4s;"),
+                  div(class="pathway-pip", style="background:#e11d48;animation-delay:0.6s;"),
+                  div(class="pathway-pip", style="background:#6366f1;animation-delay:0.15s;"),
+                  div(class="pathway-pip", style="background:#60a5fa;animation-delay:0.8s;"),
+                  div(class="pathway-pip", style="background:#e11d48;animation-delay:0.45s;"),
+                  div(class="pathway-pip", style="background:#6366f1;animation-delay:0.9s;"),
+                  div(class="pathway-pip", style="background:#60a5fa;animation-delay:0.35s;")
+                ),
+                div(class = "funnel-stage-number", "~2,000"),
+                div(class = "funnel-stage-label", "Pathways")
+              ),
+              # Arrow 3
+              div(class = "funnel-arrow", style = "left: 415px; width: 60px;",
+                div(class = "funnel-arrow-line"),
+                div(class = "funnel-arrow-particle", style = "animation-delay: 0.6s;"),
+                div(class = "funnel-arrow-particle", style = "animation-delay: 1.8s;")
+              ),
+              # Stage 4: Super-Pathways (few bold blocks)
+              div(class = "funnel-stage", style = "left: 490px;",
+                div(class = "sp-block-row",
+                  div(class="sp-block", style="background:#2563eb;animation-delay:0s;"),
+                  div(class="sp-block", style="background:#3b82f6;animation-delay:0.15s;"),
+                  div(class="sp-block", style="background:#1d4ed8;animation-delay:0.3s;"),
+                  div(class="sp-block", style="background:#2563eb;animation-delay:0.1s;"),
+                  div(class="sp-block", style="background:#3b82f6;animation-delay:0.25s;"),
+                  div(class="sp-block", style="background:#1d4ed8;animation-delay:0.4s;"),
+                  div(class="sp-block", style="background:#2563eb;animation-delay:0.2s;"),
+                  div(class="sp-block", style="background:#3b82f6;animation-delay:0.35s;"),
+                  div(class="sp-block", style="background:#1d4ed8;animation-delay:0.05s;")
+                ),
+                div(class = "funnel-stage-number", "29"),
+                div(class = "funnel-stage-label", "Super-Pathways")
+              ),
+              # Arrow 4
+              div(class = "funnel-arrow", style = "left: 570px; width: 60px;",
+                div(class = "funnel-arrow-line"),
+                div(class = "funnel-arrow-particle", style = "animation-delay: 0.9s;"),
+                div(class = "funnel-arrow-particle", style = "animation-delay: 2.0s;")
+              ),
+              # Stage 5: Biological Interpretation (insight icon + gene ratio sublabel)
+              div(class = "funnel-stage", style = "left: 650px;",
+                div(class = "insight-icon",
+                  HTML('<svg viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 1 4 12.7V17a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-2.3A7 7 0 0 1 12 2z"/></svg>')
+                ),
+                div(class = "funnel-stage-number", style = "font-size: 15px;", "Interpretation"),
+                div(class = "funnel-stage-sublabel", "Gene Ratio")
               )
             )
           )
         ),
 
-        br(),
+        div(style = "height: 80px;"),
 
+        # ── SECTION 2: Pipeline Steps ──
+        div(style = "text-align: center; margin-bottom: 48px;",
+          class = "reveal",
+          p(style = "color: #2563eb; font-size: 12px; font-weight: 600; letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 8px;", "HOW IT WORKS"),
+          h2(style = "color: #0f172a; font-size: clamp(1.5rem, 3vw, 2.2rem); font-weight: 800; letter-spacing: -0.03em; margin: 0;",
+             "From Transcriptome to Super-Pathways")
+        ),
+
+        # Step 1
+        div(class = "reveal-left", style = "display: flex; align-items: center; gap: 48px; margin-bottom: 64px; flex-wrap: wrap;",
+          div(style = "flex: 1; min-width: 280px;",
+            div(style = "display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; background: #eff6ff; border-radius: 12px; margin-bottom: 16px;",
+              span(style = "color: #2563eb; font-size: 20px; font-weight: 800;", "1")),
+            h3(style = "color: #0f172a; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 8px;", "Input Transcriptomics Data"),
+            p(style = "color: #64748b; font-size: 15px; line-height: 1.7; margin: 0;",
+              "Upload results from any differential expression tool \u2014 DESeq2, limma, edgeR, or Seurat. Column names are auto-detected. Supports CSV, Excel, and TSV formats.")
+          ),
+          div(style = "flex: 1; min-width: 280px; background: #0f172a; border-radius: 16px; padding: 24px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #94a3b8; line-height: 2;",
+            HTML("<span style='color:#64748b;'># Your DE results file</span><br><span style='color:#60a5fa;'>gene</span> &nbsp; <span style='color:#60a5fa;'>log2FC</span> &nbsp; <span style='color:#60a5fa;'>padj</span><br><span style='color:#f1f5f9;'>Acta2</span> &nbsp; <span style='color:#e11d48;'>+2.45</span> &nbsp;&nbsp; <span style='color:#94a3b8;'>0.0003</span><br><span style='color:#f1f5f9;'>Myh11</span> &nbsp; <span style='color:#6366f1;'>-1.82</span> &nbsp;&nbsp; <span style='color:#94a3b8;'>0.012</span><br><span style='color:#f1f5f9;'>Fn1</span> &nbsp;&nbsp;&nbsp; <span style='color:#e11d48;'>+3.10</span> &nbsp;&nbsp; <span style='color:#94a3b8;'>0.0001</span><br><span style='color:#64748b;'>... ~3,500 significant genes</span>")
+          )
+        ),
+
+        # Step 2
+        div(class = "reveal-right", style = "display: flex; align-items: center; gap: 48px; margin-bottom: 64px; flex-wrap: wrap-reverse;",
+          div(style = "flex: 1; min-width: 280px; text-align: center;",
+            HTML(paste0(
+              "<div style='display: inline-flex; gap: 20px; align-items: end;'>",
+              "<div style='text-align: center;'><div style='width: 60px; height: 100px; background: linear-gradient(to top, #e11d48, #fda4af); border-radius: 8px;'></div><div style='font-size: 11px; color: #64748b; margin-top: 6px;'>UP</div><div style='font-size: 18px; font-weight: 800; color: #e11d48;'>1,894</div></div>",
+              "<div style='text-align: center;'><div style='width: 60px; height: 80px; background: linear-gradient(to top, #6366f1, #a5b4fc); border-radius: 8px;'></div><div style='font-size: 11px; color: #64748b; margin-top: 6px;'>DOWN</div><div style='font-size: 18px; font-weight: 800; color: #6366f1;'>2,086</div></div>",
+              "</div>"))
+          ),
+          div(style = "flex: 1; min-width: 280px;",
+            div(style = "display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; background: #eff6ff; border-radius: 12px; margin-bottom: 16px;",
+              span(style = "color: #2563eb; font-size: 20px; font-weight: 800;", "2")),
+            h3(style = "color: #0f172a; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 8px;", "Separate UP & DOWN"),
+            p(style = "color: #64748b; font-size: 15px; line-height: 1.7; margin: 0;",
+              "Genes are split by direction of change. Upregulated and downregulated genes are tracked independently throughout the entire analysis, giving you directional insight at every level.")
+          )
+        ),
+
+        # Step 3
+        div(class = "reveal-left", style = "display: flex; align-items: center; gap: 48px; margin-bottom: 64px; flex-wrap: wrap;",
+          div(style = "flex: 1; min-width: 280px;",
+            div(style = "display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; background: #eff6ff; border-radius: 12px; margin-bottom: 16px;",
+              span(style = "color: #2563eb; font-size: 20px; font-weight: 800;", "3")),
+            h3(style = "color: #0f172a; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 8px;", "Map to Reactome Pathways"),
+            p(style = "color: #64748b; font-size: 15px; line-height: 1.7; margin: 0;",
+              "Each gene is mapped onto ~2,000 terminal pathways in the Reactome database. Gene Ratios quantify how much of each pathway is affected: the fraction of pathway genes that are differentially expressed.")
+          ),
+          div(style = "flex: 1; min-width: 280px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 28px; text-align: center;",
+            div(style = "font-family: 'JetBrains Mono', monospace; font-size: 14px; color: #0f172a; background: #f8fafc; padding: 16px; border-radius: 10px; margin-bottom: 12px;",
+              HTML("GR = DE<sub>pathway</sub> / Total<sub>pathway</sub>")),
+            p(style = "color: #64748b; font-size: 12px; margin: 0;", "Gene Ratio: fraction of pathway genes that are DE")
+          )
+        ),
+
+        # Step 4
+        div(class = "reveal-right", style = "display: flex; align-items: center; gap: 48px; margin-bottom: 64px; flex-wrap: wrap-reverse;",
+          div(style = "flex: 1; min-width: 280px; text-align: center;",
+            HTML(paste0(
+              "<div style='padding: 20px;'>",
+              "<div style='display: flex; justify-content: center; gap: 4px; margin-bottom: 6px;'>",
+              "<div style='background: #2563eb; color: #fff; padding: 8px 20px; border-radius: 10px; font-size: 13px; font-weight: 600;'>P1 Super-Pathway</div></div>",
+              "<div style='width: 2px; height: 20px; background: #e2e8f0; margin: 0 auto;'></div>",
+              "<div style='display: flex; justify-content: center; gap: 4px; margin-bottom: 6px;'>",
+              "<div style='background: #dbeafe; color: #1e40af; padding: 6px 14px; border-radius: 8px; font-size: 11px; font-weight: 500;'>C1</div>",
+              "<div style='background: #dbeafe; color: #1e40af; padding: 6px 14px; border-radius: 8px; font-size: 11px; font-weight: 500;'>C1</div>",
+              "<div style='background: #dbeafe; color: #1e40af; padding: 6px 14px; border-radius: 8px; font-size: 11px; font-weight: 500;'>C1</div></div>",
+              "<div style='display: flex; justify-content: center; gap: 2px; margin-top: 6px;'>",
+              "<div style='background: #f1f5f9; color: #64748b; padding: 4px 8px; border-radius: 6px; font-size: 9px;'>CAll</div>",
+              "<div style='background: #f1f5f9; color: #64748b; padding: 4px 8px; border-radius: 6px; font-size: 9px;'>CAll</div>",
+              "<div style='background: #f1f5f9; color: #64748b; padding: 4px 8px; border-radius: 6px; font-size: 9px;'>CAll</div>",
+              "<div style='background: #f1f5f9; color: #64748b; padding: 4px 8px; border-radius: 6px; font-size: 9px;'>CAll</div>",
+              "<div style='background: #f1f5f9; color: #64748b; padding: 4px 8px; border-radius: 6px; font-size: 9px;'>CAll</div>",
+              "</div></div>"))
+          ),
+          div(style = "flex: 1; min-width: 280px;",
+            div(style = "display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; background: #eff6ff; border-radius: 12px; margin-bottom: 16px;",
+              span(style = "color: #2563eb; font-size: 20px; font-weight: 800;", "4")),
+            h3(style = "color: #0f172a; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 8px;", "3-Tier Hierarchy"),
+            p(style = "color: #64748b; font-size: 15px; line-height: 1.7; margin: 0;",
+              "Terminal pathways roll up into 186 sub-pathways, which aggregate into 29 super-pathways. Gene ratios propagate upward, so every level carries quantitative directional information.")
+          )
+        ),
+
+        # Step 5
+        div(class = "reveal-left", style = "display: flex; align-items: center; gap: 48px; margin-bottom: 64px; flex-wrap: wrap;",
+          div(style = "flex: 1; min-width: 280px;",
+            div(style = "display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; background: #eff6ff; border-radius: 12px; margin-bottom: 16px;",
+              span(style = "color: #2563eb; font-size: 20px; font-weight: 800;", "5")),
+            h3(style = "color: #0f172a; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 8px;", "Visualize & Explore"),
+            p(style = "color: #64748b; font-size: 15px; line-height: 1.7; margin: 0;",
+              "Interactive heatmaps, lollipop plots, strip charts, and a hierarchical pathway browser. Explore results at every level, customize colors, and download publication-ready figures.")
+          ),
+          div(style = "flex: 1; min-width: 280px; display: flex; gap: 8px; justify-content: center;",
+            div(style = "background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px 20px; text-align: center; flex: 1;",
+              icon("th", style = "color: #2563eb; font-size: 20px; margin-bottom: 8px;"),
+              div(style = "font-size: 12px; font-weight: 600; color: #0f172a;", "Heatmaps")),
+            div(style = "background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px 20px; text-align: center; flex: 1;",
+              icon("chart-bar", style = "color: #2563eb; font-size: 20px; margin-bottom: 8px;"),
+              div(style = "font-size: 12px; font-weight: 600; color: #0f172a;", "Lollipop")),
+            div(style = "background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px 20px; text-align: center; flex: 1;",
+              icon("microscope", style = "color: #2563eb; font-size: 20px; margin-bottom: 8px;"),
+              div(style = "font-size: 12px; font-weight: 600; color: #0f172a;", "Explorer"))
+          )
+        ),
+
+        div(style = "height: 32px;"),
+
+        # ── SECTION 3: Interactive Super-Pathways ──
+        div(class = "reveal", style = "background: #0f172a; border-radius: 20px; padding: 48px 32px; position: relative; overflow: hidden;",
+          div(style = "position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: radial-gradient(ellipse at 50% 0%, rgba(37,99,235,0.12) 0%, transparent 60%); pointer-events: none;"),
+          div(style = "position: relative; z-index: 1;",
+            div(style = "text-align: center; margin-bottom: 24px;",
+              p(style = "color: #60a5fa; font-size: 12px; font-weight: 600; letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 8px;", "EXPLORE"),
+              h3(style = "color: #f1f5f9; font-weight: 700; font-size: 22px; letter-spacing: -0.02em; margin: 0 0 6px;",
+                 "The Super-Pathways"),
+              p(style = "color: #64748b; font-size: 13px; margin: 0;",
+                "Click any super-pathway to explore its sub-pathways")
+            ),
+
+              HTML('
+              <!-- SVG removed — pipeline is now scroll-based steps above -->
+              <svg viewBox="0 0 1 1" xmlns="http://www.w3.org/2000/svg" style="display:none;">
+                <defs>
+                  <filter id="ds" x="-4%" y="-4%" width="108%" height="116%">
+                    <feDropShadow dx="0" dy="1" stdDeviation="2" flood-opacity="0.05"/>
+                  </filter>
+                  <filter id="pglow" x="-25%" y="-25%" width="150%" height="150%">
+                    <feDropShadow dx="0" dy="0" stdDeviation="10" flood-color="#60a5fa" flood-opacity="0.35"/>
+                  </filter>
+                </defs>
+
+                <style>
+                  .pipe-node { transform-box: fill-box; transform-origin: center; }
+                  @keyframes nodeReveal {
+                    0%  { opacity: 0; transform: scale(0.45); }
+                    65% { transform: scale(1.07); }
+                    100%{ opacity: 1; transform: scale(1); }
+                  }
+                  @keyframes connFade { from { opacity: 0; } to { opacity: 1; } }
+                  @keyframes labelUp {
+                    from { opacity: 0; transform: translateY(8px); }
+                    to   { opacity: 1; transform: translateY(0); }
+                  }
+                  .pn1 { animation: nodeReveal 0.7s cubic-bezier(0.34,1.56,0.64,1) 0.1s both; }
+                  .pn2 { animation: nodeReveal 0.7s cubic-bezier(0.34,1.56,0.64,1) 0.32s both; }
+                  .pn3 { animation: nodeReveal 0.7s cubic-bezier(0.34,1.56,0.64,1) 0.54s both; }
+                  .pn4 { animation: nodeReveal 0.7s cubic-bezier(0.34,1.56,0.64,1) 0.76s both; }
+                  .pn5 { animation: nodeReveal 0.7s cubic-bezier(0.34,1.56,0.64,1) 0.98s both; }
+                  .pc1 { animation: connFade 0.35s ease 0.22s both; }
+                  .pc2 { animation: connFade 0.35s ease 0.44s both; }
+                  .pc3 { animation: connFade 0.35s ease 0.66s both; }
+                  .pc4 { animation: connFade 0.35s ease 0.88s both; }
+                  .plbl { animation: labelUp 0.5s ease 1.15s both; }
+                  .pbdg { animation: labelUp 0.55s ease 1.35s both; }
+                </style>
+
+                <!-- ══════════════════════════════════════ -->
+                <!-- PART 1: PIPELINE FUNNEL (y: 10-250)   -->
+                <!-- ══════════════════════════════════════ -->
+
+                <!-- Tapered connectors between circles (drawn first, behind circles) -->
+                <g class="pc1">
+                  <path d="M 192,50 L 248,78 L 248,162 L 192,190" fill="#60a5fa" opacity="0.45"/>
+                  <path d="M 218,115 L 226,120 L 218,125" fill="none" stroke="#0f172a" stroke-width="1.5" opacity="0.18"/>
+                </g>
+                <g class="pc2">
+                  <path d="M 352,78 L 396,92 L 396,148 L 352,162" fill="#60a5fa" opacity="0.4"/>
+                  <path d="M 372,116 L 380,120 L 372,124" fill="none" stroke="#0f172a" stroke-width="1.5" opacity="0.15"/>
+                </g>
+                <g class="pc3">
+                  <path d="M 496,92 L 538,103 L 538,137 L 496,148" fill="#60a5fa" opacity="0.35"/>
+                  <path d="M 516,116 L 524,120 L 516,124" fill="none" stroke="#0f172a" stroke-width="1.5" opacity="0.12"/>
+                </g>
+                <g class="pc4">
+                  <path d="M 612,103 L 648,110 L 648,130 L 612,137" fill="#60a5fa" opacity="0.3"/>
+                  <path d="M 628,116 L 636,120 L 628,124" fill="none" stroke="#0f172a" stroke-width="1.5" opacity="0.1"/>
+                </g>
+
+                <!-- Circle 1: Transcriptomics (~20,000 genes) -->
+                <g class="pipe-node pn1" filter="url(#pglow)">
+                  <circle cx="110" cy="120" r="82" fill="#0f172a" opacity="0.95"/>
+                  <circle cx="110" cy="120" r="82" fill="none" stroke="#60a5fa" stroke-width="1.5" opacity="0.2"/>
+                  <g opacity="0.1" fill="#60a5fa">
+                    <circle cx="82" cy="88" r="1.5"/><circle cx="135" cy="75" r="1.3"/><circle cx="60" cy="110" r="1.4"/>
+                    <circle cx="148" cy="100" r="1.2"/><circle cx="95" cy="150" r="1.5"/><circle cx="125" cy="155" r="1.3"/>
+                    <circle cx="70" cy="138" r="1.4"/><circle cx="155" cy="130" r="1.2"/><circle cx="100" cy="68" r="1.3"/>
+                    <circle cx="140" cy="145" r="1.5"/><circle cx="75" cy="95" r="1.2"/><circle cx="128" cy="108" r="1.4"/>
+                    <circle cx="90" cy="125" r="1.3"/><circle cx="110" cy="90" r="1.5"/><circle cx="65" cy="125" r="1.2"/>
+                    <circle cx="145" cy="115" r="1.4"/><circle cx="88" cy="105" r="1.3"/><circle cx="120" cy="140" r="1.5"/>
+                    <circle cx="80" cy="72" r="1.2"/><circle cx="158" cy="118" r="1.3"/><circle cx="105" cy="160" r="1.4"/>
+                    <circle cx="130" cy="85" r="1.5"/><circle cx="72" cy="148" r="1.2"/><circle cx="115" cy="115" r="1.3"/>
+                    <circle cx="98" cy="78" r="1.4"/><circle cx="142" cy="128" r="1.3"/><circle cx="85" cy="160" r="1.2"/>
+                    <circle cx="160" cy="108" r="1.4"/><circle cx="68" cy="105" r="1.3"/><circle cx="120" cy="68" r="1.5"/>
+                    <circle cx="55" cy="120" r="1.2"/><circle cx="150" cy="90" r="1.4"/><circle cx="105" cy="145" r="1.3"/>
+                    <circle cx="80" cy="82" r="1.5"/><circle cx="138" cy="160" r="1.2"/><circle cx="92" cy="138" r="1.4"/>
+                  </g>
+                  <text x="110" y="114" text-anchor="middle" fill="#f1f5f9" font-size="18" font-weight="700">~20,000</text>
+                  <text x="110" y="132" text-anchor="middle" fill="#60a5fa" font-size="10" font-weight="500">genes</text>
+                </g>
+
+                <!-- Circle 2: DE Genes -->
+                <g class="pipe-node pn2" filter="url(#pglow)">
+                  <circle cx="300" cy="120" r="52" fill="#0f172a"/>
+                  <circle cx="300" cy="120" r="52" fill="none" stroke="#60a5fa" stroke-width="1.5" opacity="0.25"/>
+                  <g opacity="0.1" fill="#60a5fa">
+                    <circle cx="280" cy="95" r="1.3"/><circle cx="315" cy="88" r="1.4"/><circle cx="290" cy="140" r="1.3"/>
+                    <circle cx="320" cy="130" r="1.2"/><circle cx="275" cy="120" r="1.5"/><circle cx="310" cy="110" r="1.3"/>
+                    <circle cx="295" cy="100" r="1.4"/><circle cx="330" cy="118" r="1.2"/><circle cx="285" cy="148" r="1.3"/>
+                    <circle cx="308" cy="145" r="1.4"/><circle cx="270" cy="108" r="1.3"/><circle cx="325" cy="100" r="1.2"/>
+                  </g>
+                  <text x="300" y="116" text-anchor="middle" fill="#f1f5f9" font-size="15" font-weight="700">~3,500</text>
+                  <text x="300" y="132" text-anchor="middle" fill="#60a5fa" font-size="9" font-weight="500">DE genes</text>
+                </g>
+
+                <!-- Circle 3: Terminal Pathways -->
+                <g class="pipe-node pn3" filter="url(#pglow)">
+                  <circle cx="460" cy="120" r="36" fill="#0f172a"/>
+                  <circle cx="460" cy="120" r="36" fill="none" stroke="#60a5fa" stroke-width="1.5" opacity="0.3"/>
+                  <text x="460" y="117" text-anchor="middle" fill="#f1f5f9" font-size="13" font-weight="700">~2,000</text>
+                  <text x="460" y="131" text-anchor="middle" fill="#60a5fa" font-size="8" font-weight="500">pathways</text>
+                </g>
+
+                <!-- Circle 4: Sub-pathways -->
+                <g class="pipe-node pn4" filter="url(#pglow)">
+                  <circle cx="575" cy="120" r="22" fill="#0f172a"/>
+                  <circle cx="575" cy="120" r="22" fill="none" stroke="#60a5fa" stroke-width="1.5" opacity="0.4"/>
+                  <text x="575" y="124" text-anchor="middle" fill="#f1f5f9" font-size="11" font-weight="700">186</text>
+                </g>
+
+                <!-- Circle 5: Super-pathways -->
+                <g class="pipe-node pn5" filter="url(#pglow)">
+                  <circle cx="660" cy="120" r="14" fill="#0f172a"/>
+                  <circle cx="660" cy="120" r="14" fill="none" stroke="#60a5fa" stroke-width="1.5" opacity="0.6"/>
+                  <text x="660" y="124" text-anchor="middle" fill="#f1f5f9" font-size="9" font-weight="700">29</text>
+                </g>
+
+                <!-- Labels below circles -->
+                <g class="plbl">
+                  <text x="110" y="218" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="600">Transcriptomics</text>
+                  <text x="110" y="233" text-anchor="middle" fill="#64748b" font-size="9.5">RNA-seq / scRNA-seq</text>
+
+                  <text x="300" y="218" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="600">Significant DE Genes</text>
+                  <text x="300" y="233" text-anchor="middle" fill="#64748b" font-size="9.5">padj &lt; 0.05</text>
+
+                  <text x="460" y="218" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="600">Terminal Pathways</text>
+                  <text x="460" y="233" text-anchor="middle" fill="#64748b" font-size="9.5">Reactome CAll</text>
+
+                  <text x="575" y="218" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="600">Sub-pathways</text>
+                  <text x="575" y="233" text-anchor="middle" fill="#64748b" font-size="9.5">Reactome C1</text>
+
+                  <text x="660" y="218" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="600">Super-pathways</text>
+                  <text x="660" y="233" text-anchor="middle" fill="#64748b" font-size="9.5">Reactome P1</text>
+                </g>
+
+                <!-- Step labels between circles (above connectors) -->
+                <g class="plbl">
+                  <text x="218" y="58" text-anchor="middle" fill="#0f172a" font-size="9" font-weight="600" letter-spacing="0.03em">DE ANALYSIS</text>
+                  <text x="218" y="70" text-anchor="middle" fill="#64748b" font-size="8">DESeq2 &bull; limma &bull; edgeR</text>
+
+                  <text x="380" y="68" text-anchor="middle" fill="#0f172a" font-size="9" font-weight="600" letter-spacing="0.03em">PATHWAY MAPPING</text>
+                  <text x="380" y="80" text-anchor="middle" fill="#64748b" font-size="8">Reactome database</text>
+
+                  <text x="518" y="78" text-anchor="middle" fill="#0f172a" font-size="9" font-weight="600" letter-spacing="0.03em">GROUP</text>
+                  <text x="518" y="90" text-anchor="middle" fill="#64748b" font-size="8">3-tier hierarchy</text>
+
+                  <text x="618" y="88" text-anchor="middle" fill="#0f172a" font-size="9" font-weight="600" letter-spacing="0.03em">AGGREGATE</text>
+                  <text x="618" y="100" text-anchor="middle" fill="#64748b" font-size="8">Gene ratios</text>
+                </g>
+
+                <!-- Right-side summary badge -->
+                <g class="pbdg">
+                  <rect x="710" y="88" width="240" height="64" rx="16" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+                  <text x="830" y="110" text-anchor="middle" fill="#0f172a" font-size="10" font-weight="700" letter-spacing="0.04em">SUPERPATHWAY ANALYSIS</text>
+                  <text x="830" y="125" text-anchor="middle" fill="#64748b" font-size="9">Complexity &#8594; Clarity</text>
+                  <text x="830" y="142" text-anchor="middle" fill="#64748b" font-size="8.5">GR-UP &amp; GR-DOWN at every level</text>
+                </g>
+
+              </svg>
+              '),
+
+              # CSS for the interactive constellation
+                tags$style(HTML("
+                  .sp-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 900px; margin: 0 auto; }
+                  .sp-node {
+                    position: relative;
+                    background: rgba(9,9,11,0.65);
+                    color: #d4d4d8;
+                    border: 1px solid rgba(39,39,42,0.5);
+                    border-radius: 20px;
+                    padding: 6px 16px;
+                    font-size: 11px;
+                    font-weight: 500;
+                    cursor: pointer;
+                    transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+                    backdrop-filter: blur(4px);
+                    user-select: none;
+                  }
+                  .sp-node:hover {
+                    background: rgba(37,99,235,0.15);
+                    border-color: rgba(37,99,235,0.4);
+                    color: #f1f5f9;
+                    transform: translateY(-2px);
+                    box-shadow: 0 4px 20px rgba(37,99,235,0.15);
+                  }
+                  .sp-node.active {
+                    background: #2563eb;
+                    color: #ffffff;
+                    border-color: #3b82f6;
+                    box-shadow: 0 0 24px rgba(37,99,235,0.3);
+                    transform: translateY(-2px);
+                  }
+                  .sp-node .sp-count {
+                    display: inline-block;
+                    background: rgba(255,255,255,0.12);
+                    color: rgba(255,255,255,0.6);
+                    font-size: 9px;
+                    font-weight: 600;
+                    padding: 1px 6px;
+                    border-radius: 8px;
+                    margin-left: 6px;
+                    transition: all 0.3s ease;
+                  }
+                  .sp-node.active .sp-count {
+                    background: rgba(255,255,255,0.25);
+                    color: #fff;
+                  }
+                  /* Sub-pathway expansion panel */
+                  .sp-expand {
+                    max-height: 0;
+                    overflow: hidden;
+                    transition: max-height 0.5s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.4s ease, margin 0.4s ease;
+                    opacity: 0;
+                    margin: 0 auto;
+                    max-width: 900px;
+                  }
+                  .sp-expand.open {
+                    max-height: 600px;
+                    opacity: 1;
+                    margin: 16px auto;
+                  }
+                  .sp-expand-inner {
+                    background: rgba(1,1,1,0.85);
+                    backdrop-filter: blur(8px);
+                    border: 1px solid #1e293b;
+                    border-radius: 16px;
+                    padding: 20px 24px;
+                    animation: spSlideIn 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+                  }
+                  @keyframes spSlideIn {
+                    from { transform: translateY(-8px); opacity: 0; }
+                    to { transform: translateY(0); opacity: 1; }
+                  }
+                  .sp-expand-header {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    margin-bottom: 14px;
+                    padding-bottom: 10px;
+                    border-bottom: 1px solid #1e293b;
+                  }
+                  .sp-expand-title {
+                    color: #f1f5f9;
+                    font-size: 14px;
+                    font-weight: 600;
+                    letter-spacing: -0.01em;
+                  }
+                  .sp-expand-badge {
+                    background: #2563eb;
+                    color: #ffffff;
+                    font-size: 10px;
+                    font-weight: 600;
+                    padding: 3px 10px;
+                    border-radius: 12px;
+                    letter-spacing: 0.04em;
+                  }
+                  .sp-expand-close {
+                    color: #64748b;
+                    background: none;
+                    border: none;
+                    font-size: 18px;
+                    cursor: pointer;
+                    padding: 0 4px;
+                    transition: color 0.2s;
+                  }
+                  .sp-expand-close:hover { color: #f1f5f9; }
+                  .sp-children {
+                    display: flex;
+                    flex-wrap: wrap;
+                    gap: 6px;
+                  }
+                  .sp-child {
+                    background: rgba(37,99,235,0.1);
+                    border: 1px solid rgba(37,99,235,0.2);
+                    color: #60a5fa;
+                    font-size: 10px;
+                    font-weight: 500;
+                    padding: 5px 12px;
+                    border-radius: 14px;
+                    animation: spChildPop 0.3s cubic-bezier(0.4, 0, 0.2, 1) backwards;
+                    transition: all 0.2s ease;
+                  }
+                  .sp-child:hover {
+                    background: rgba(37,99,235,0.2);
+                    border-color: rgba(37,99,235,0.4);
+                    color: #f1f5f9;
+                  }
+                  @keyframes spChildPop {
+                    from { transform: scale(0.85); opacity: 0; }
+                    to { transform: scale(1); opacity: 1; }
+                  }
+                  /* Staggered animation delays for children */
+                  .sp-child:nth-child(1) { animation-delay: 0.02s; }
+                  .sp-child:nth-child(2) { animation-delay: 0.05s; }
+                  .sp-child:nth-child(3) { animation-delay: 0.08s; }
+                  .sp-child:nth-child(4) { animation-delay: 0.11s; }
+                  .sp-child:nth-child(5) { animation-delay: 0.14s; }
+                  .sp-child:nth-child(6) { animation-delay: 0.17s; }
+                  .sp-child:nth-child(7) { animation-delay: 0.20s; }
+                  .sp-child:nth-child(8) { animation-delay: 0.23s; }
+                  .sp-child:nth-child(9) { animation-delay: 0.26s; }
+                  .sp-child:nth-child(10) { animation-delay: 0.29s; }
+                  .sp-child:nth-child(11) { animation-delay: 0.32s; }
+                  .sp-child:nth-child(12) { animation-delay: 0.35s; }
+                  .sp-child:nth-child(13) { animation-delay: 0.38s; }
+                  .sp-child:nth-child(14) { animation-delay: 0.41s; }
+                  .sp-child:nth-child(15) { animation-delay: 0.44s; }
+                  .sp-child:nth-child(16) { animation-delay: 0.47s; }
+                  .sp-child:nth-child(17) { animation-delay: 0.50s; }
+                  .sp-child:nth-child(18) { animation-delay: 0.53s; }
+
+                  /* Dark mode adjustments */
+                ")),
+
+                # The grid of 29 super-pathway nodes
+                div(class = "sp-grid", id = "sp-grid",
+                  HTML('
+                    <div class="sp-node" data-sp="autophagy">Autophagy<span class="sp-count">3</span></div>
+                    <div class="sp-node" data-sp="cell_cycle">Cell Cycle<span class="sp-count">3</span></div>
+                    <div class="sp-node" data-sp="cell_comm">Cell Communication<span class="sp-count">3</span></div>
+                    <div class="sp-node" data-sp="cellular_resp">Cellular Responses<span class="sp-count">3</span></div>
+                    <div class="sp-node" data-sp="chromatin">Chromatin<span class="sp-count">2</span></div>
+                    <div class="sp-node" data-sp="circadian">Circadian Clock<span class="sp-count">9</span></div>
+                    <div class="sp-node" data-sp="development">Development<span class="sp-count">18</span></div>
+                    <div class="sp-node" data-sp="digestion">Digestion<span class="sp-count">2</span></div>
+                    <div class="sp-node" data-sp="disease">Disease<span class="sp-count">12</span></div>
+                    <div class="sp-node" data-sp="dna_repair">DNA Repair<span class="sp-count">6</span></div>
+                    <div class="sp-node" data-sp="dna_replication">DNA Replication<span class="sp-count">2</span></div>
+                    <div class="sp-node" data-sp="drug_adme">Drug ADME<span class="sp-count">8</span></div>
+                    <div class="sp-node" data-sp="ecm">ECM Organization<span class="sp-count">9</span></div>
+                    <div class="sp-node" data-sp="gene_expr">Gene Expression<span class="sp-count">6</span></div>
+                    <div class="sp-node" data-sp="hemostasis">Hemostasis<span class="sp-count">7</span></div>
+                    <div class="sp-node" data-sp="immune">Immune System<span class="sp-count">3</span></div>
+                    <div class="sp-node" data-sp="metabolism">Metabolism<span class="sp-count">15</span></div>
+                    <div class="sp-node" data-sp="protein_met">Protein Metabolism<span class="sp-count">9</span></div>
+                    <div class="sp-node" data-sp="rna_met">RNA Metabolism<span class="sp-count">14</span></div>
+                    <div class="sp-node" data-sp="muscle">Muscle Contraction<span class="sp-count">3</span></div>
+                    <div class="sp-node" data-sp="neuronal">Neuronal System<span class="sp-count">4</span></div>
+                    <div class="sp-node" data-sp="organelle">Organelle Biogenesis<span class="sp-count">2</span></div>
+                    <div class="sp-node" data-sp="cell_death">Cell Death<span class="sp-count">2</span></div>
+                    <div class="sp-node" data-sp="protein_loc">Protein Localization<span class="sp-count">4</span></div>
+                    <div class="sp-node" data-sp="reproduction">Reproduction<span class="sp-count">3</span></div>
+                    <div class="sp-node" data-sp="sensory">Sensory Perception<span class="sp-count">4</span></div>
+                    <div class="sp-node" data-sp="signal">Signal Transduction<span class="sp-count">17</span></div>
+                    <div class="sp-node" data-sp="transport">Sm. Molecule Transport<span class="sp-count">11</span></div>
+                    <div class="sp-node" data-sp="vesicle">Vesicle Transport<span class="sp-count">2</span></div>
+                  ')
+                ),
+
+                # Expansion panel (filled by JS)
+                div(class = "sp-expand", id = "sp-expand"),
+
+                # JS for click-to-expand with animations
+                tags$script(HTML('
+                  (function() {
+                    var data = {
+                      "autophagy": { name: "Autophagy", children: ["Chaperone Mediated Autophagy", "Late Endosomal Microautophagy", "Macroautophagy"] },
+                      "cell_cycle": { name: "Cell Cycle", children: ["Cell Cycle Checkpoints", "Cell Cycle, Mitotic", "Chromosome Maintenance"] },
+                      "cell_comm": { name: "Cell-Cell Communication", children: ["Cell Junction Organization", "Nephrin Family Interactions", "Signal Regulatory Protein Family Interactions"] },
+                      "cellular_resp": { name: "Cellular Responses to Stimuli", children: ["Cellular Responses to Mechanical Stimuli", "Cellular Responses to Stress", "Response to Metal Ions"] },
+                      "chromatin": { name: "Chromatin Organization", children: ["ATP-Dependent Chromatin Remodelers", "Chromatin Modifying Enzymes"] },
+                      "circadian": { name: "Circadian Clock", children: ["BMAL1:CLOCK Activates Circadian Expression", "Degradation of CRY and PER Proteins", "Expression of BMAL, CLOCK, and NPAS2", "Phosphorylated BMAL1:CLOCK Activates Core Clock Genes", "Phosphorylation of BMAL1 and CLOCK", "Phosphorylation of CRY:PER:Kinase Complex", "Phosphorylation of CLOCK, Acetylation of BMAL1", "RORA/B/C and NR1D1 Regulate Gene Expression", "CRY:PER:Kinase Complex Represses BMAL:CLOCK"] },
+                      "development": { name: "Developmental Biology", children: ["Activation of HOX Genes", "Adipogenesis", "Cardiogenesis", "Developmental Cell Lineages", "Differentiation of T Cells", "Gastrulation", "Keratinization", "Kidney Development", "LGI-ADAM Interactions", "Maternal to Zygotic Transition", "MITF-M-Regulated Melanocyte Development", "Myogenesis", "Nervous System Development", "Regulation of Beta-Cell Development", "Signaling by Nodal", "Granulopoiesis Regulation", "Pluripotent Stem Cell Regulation", "Testis Differentiation Regulation"] },
+                      "digestion": { name: "Digestion & Absorption", children: ["Digestion", "Intestinal Absorption"] },
+                      "disease": { name: "Disease", children: ["Diseases of Cellular Stress Response", "Diseases of DNA Repair", "Diseases of Hemostasis", "Diseases of Immune System", "Diseases of Metabolism", "Diseases of Mitotic Cell Cycle", "Diseases of Programmed Cell Death", "Diseases of Signal Transduction", "Diseases of the Neuronal System", "Disorders of Development", "Disorders of Transmembrane Transporters", "Infectious Disease"] },
+                      "dna_repair": { name: "DNA Repair", children: ["Base Excision Repair", "DNA Damage Bypass", "DNA Damage Reversal", "DNA Double-Strand Break Repair", "Mismatch Repair", "Nucleotide Excision Repair"] },
+                      "dna_replication": { name: "DNA Replication", children: ["DNA Replication Pre-Initiation", "Strand-Asynchronous Mitochondrial DNA Replication"] },
+                      "drug_adme": { name: "Drug ADME", children: ["Abacavir ADME", "Aspirin ADME", "Atorvastatin ADME", "Azathioprine ADME", "Ciprofloxacin ADME", "Paracetamol ADME", "Prednisone ADME", "Ribavirin ADME"] },
+                      "ecm": { name: "ECM Organization", children: ["Collagen Formation", "Degradation of the ECM", "ECM Proteoglycans", "Elastic Fibre Formation", "Fibronectin Matrix Formation", "Integrin Cell Surface Interactions", "Invadopodia Formation", "Laminin Interactions", "Non-Integrin Membrane-ECM Interactions"] },
+                      "gene_expr": { name: "Gene Expression (Transcription)", children: ["Epigenetic Regulation of Gene Expression", "Gene Silencing by RNA", "RNA Polymerase I Transcription", "RNA Polymerase II Transcription", "RNA Polymerase III Transcription", "Transcription from Mitochondrial Promoters"] },
+                      "hemostasis": { name: "Hemostasis", children: ["Cell Surface Interactions at Vascular Wall", "Dissolution of Fibrin Clot", "Megakaryocyte Development & Platelet Production", "Formation of Fibrin Clot", "Platelet Activation & Aggregation", "Platelet Adhesion to Exposed Collagen", "Platelet Homeostasis"] },
+                      "immune": { name: "Immune System", children: ["Adaptive Immune System", "Cytokine Signaling in Immune System", "Innate Immune System"] },
+                      "metabolism": { name: "Metabolism", children: ["Aerobic Respiration & Electron Transport", "Biological Oxidations", "Cytosolic Iron-Sulfur Cluster Assembly", "Inositol Phosphate Metabolism", "Integration of Energy Metabolism", "Amino Acid Metabolism", "Carbohydrate Metabolism", "Lipid Metabolism", "Nitric Oxide Metabolism", "Nucleotide Metabolism", "Porphyrin Metabolism", "Vitamin & Cofactor Metabolism", "Mitochondrial Iron-Sulfur Cluster Biogenesis", "Pyrophosphate Hydrolysis", "Reversible Hydration of CO\\u2082"] },
+                      "protein_met": { name: "Metabolism of Proteins", children: ["Amyloid Fiber Formation", "Mitochondrial Protein Degradation", "Peptide Hormone Metabolism", "Post-Translational Modification", "Protein Folding", "Protein Repair", "IGF Transport & Uptake Regulation", "Surfactant Metabolism", "Translation"] },
+                      "rna_met": { name: "Metabolism of RNA", children: ["Deadenylation-Dependent mRNA Decay", "IGF2BP RNA Binding", "Non-Coding RNA Metabolism", "Mitochondrial mRNA Modification", "Mitochondrial RNA Degradation", "mRNA Capping", "mRNA Editing", "Nonsense-Mediated Decay", "Nuclear RNA Decay", "Intron-Containing Pre-mRNA Processing", "Intronless Pre-mRNA Processing", "AU-Rich Element mRNA Stability", "rRNA Processing", "tRNA Processing"] },
+                      "muscle": { name: "Muscle Contraction", children: ["Cardiac Conduction", "Smooth Muscle Contraction", "Striated Muscle Contraction"] },
+                      "neuronal": { name: "Neuronal System", children: ["Potassium Channels", "Protein-Protein Interactions at Synapses", "Chemical Synapse Transmission", "Electrical Synapse Transmission"] },
+                      "organelle": { name: "Organelle Biogenesis", children: ["Cilium Assembly", "Mitochondrial Biogenesis"] },
+                      "cell_death": { name: "Programmed Cell Death", children: ["Apoptosis", "Regulated Necrosis"] },
+                      "protein_loc": { name: "Protein Localization", children: ["Peroxisomal Membrane Protein Import", "Tail-Anchored Protein ER Insertion", "Mitochondrial Protein Import", "Peroxisomal Protein Import"] },
+                      "reproduction": { name: "Reproduction", children: ["Fertilization", "Meiosis", "Primordial Germ Cell Specification"] },
+                      "sensory": { name: "Sensory Perception", children: ["Olfactory Signaling", "Taste Perception", "Sound Processing", "Visual Phototransduction"] },
+                      "signal": { name: "Signal Transduction", children: ["Death Receptor Signaling", "Integrin Signaling", "Second Messenger Signaling", "MAPK Family Cascades", "mTOR Signalling", "Erythropoietin Signaling", "GPCR Signaling", "Hedgehog Signaling", "Hippo Signaling", "Leptin Signaling", "Non-Receptor Tyrosine Kinases", "Notch Signaling", "Nuclear Receptor Signaling", "Receptor Tyrosine Kinases", "Rho GTPases & RhoBTB3", "TGF-beta Family Signaling", "Wnt Signaling"] },
+                      "transport": { name: "Small Molecule Transport", children: ["ABC-Family Transport", "Aquaporin Transport", "Glycosphingolipid Transport", "Intracellular O\\u2082 Transport", "Ion Channel Transport", "Iron Uptake & Transport", "Misc. Transport Events", "Mitochondrial Ca\\u00b2\\u207a Transport", "O\\u2082/CO\\u2082 Exchange in Erythrocytes", "Lipoprotein Assembly & Clearance", "SLC-Mediated Transport"] },
+                      "vesicle": { name: "Vesicle-Mediated Transport", children: ["Scavenger Receptor Ligand Binding", "Membrane Trafficking"] }
+                    };
+
+                    var expandEl = document.getElementById("sp-expand");
+                    var activeNode = null;
+
+                    document.getElementById("sp-grid").addEventListener("click", function(e) {
+                      var node = e.target.closest(".sp-node");
+                      if (!node) return;
+                      var sp = node.getAttribute("data-sp");
+                      var info = data[sp];
+                      if (!info) return;
+
+                      // Toggle off if clicking same node
+                      if (activeNode === node) {
+                        node.classList.remove("active");
+                        expandEl.classList.remove("open");
+                        activeNode = null;
+                        return;
+                      }
+
+                      // Deactivate previous
+                      if (activeNode) activeNode.classList.remove("active");
+                      node.classList.add("active");
+                      activeNode = node;
+
+                      // Build expansion panel
+                      var childrenHtml = info.children.map(function(c) {
+                        return "<span class=\\"sp-child\\">" + c + "</span>";
+                      }).join("");
+
+                      expandEl.innerHTML =
+                        "<div class=\\"sp-expand-inner\\">" +
+                          "<div class=\\"sp-expand-header\\">" +
+                            "<div><span class=\\"sp-expand-title\\">" + info.name + "</span> " +
+                            "<span class=\\"sp-expand-badge\\">P1 \\u2192 " + info.children.length + " C1 sub-pathways</span></div>" +
+                            "<button class=\\"sp-expand-close\\" onclick=\\"document.getElementById(\'sp-expand\').classList.remove(\'open\'); document.querySelector(\'.sp-node.active\').classList.remove(\'active\');\\">&times;</button>" +
+                          "</div>" +
+                          "<div class=\\"sp-children\\">" + childrenHtml + "</div>" +
+                        "</div>";
+
+                      // Trigger open animation
+                      expandEl.classList.remove("open");
+                      void expandEl.offsetWidth; // force reflow
+                      expandEl.classList.add("open");
+
+                      // Scroll expansion into view
+                      setTimeout(function() { expandEl.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, 100);
+                    });
+                  })();
+                '))
+          )  # close z-index div
+        ),  # close constellation dark section
+
+        div(style = "height: 64px;"),
+
+        # ── SECTION 4: CTA ──
+        div(class = "reveal", style = "text-align: center; padding: 48px 20px; background: #ffffff; border-radius: 20px; border: 1px solid #e2e8f0;",
+          h3(style = "color: #0f172a; font-size: 24px; font-weight: 800; letter-spacing: -0.03em; margin: 0 0 12px;", "Ready to explore your data?"),
+          p(style = "color: #64748b; font-size: 15px; margin: 0 0 24px; max-width: 480px; margin-left: auto; margin-right: auto;",
+            "Upload your differential expression results and discover the biological themes driving your transcriptomic changes."),
+          tags$a(href = "#", onclick = "switchToTab('upload'); return false;",
+            class = "btn",
+            style = "background: #2563eb; color: #fff; padding: 14px 32px; border-radius: 9999px; font-size: 15px; font-weight: 600; text-decoration: none; transition: all 0.2s ease; box-shadow: 0 0 20px rgba(37,99,235,0.2);",
+            icon("play"), " Get Started")
+        ),
+
+        div(style = "height: 48px;"),
+
+        # ── SECTION 5: Methodology & Credits ──
         fluidRow(
-          # Methodology box
+          class = "reveal",
           box(
             title = span(icon("calculator"), " Methodology"),
-            status = "info",
+            status = "primary",
             solidHeader = TRUE,
             width = 8,
 
             div(class = "section-header", icon("chart-line"), "Gene Ratio Calculations"),
-            p("Using the abbreviation ", tags$b("GR"), " for 'gene ratio', for each terminal pathway
-              (not as a parent or group of pathways), we calculate the following metrics:"),
+            p("For each terminal pathway, the following metrics are calculated:"),
 
-            h5(icon("arrow-up", style = "color: #449CA6;"), " 1. Upregulated Gene Ratio (GR-UP)"),
-            p("Represents the proportion of upregulated genes in the pathway:"),
+            h5(icon("arrow-up", style = "color: #e11d48;"), " 1. Upregulated Gene Ratio (GR-UP)"),
             div(class = "equation-box",
                 span(class = "equation-label", "Eq. 1"),
                 HTML("GR-UP<sub>X</sub> = (# Upregulated Genes) / Pathway Size<sub>X</sub>")
             ),
 
-            h5(icon("arrow-down", style = "color: #A60303;"), " 2. Downregulated Gene Ratio (GR-DOWN)"),
-            p("Represents the proportion of downregulated genes (expressed as negative value):"),
+            h5(icon("arrow-down", style = "color: #6366f1;"), " 2. Downregulated Gene Ratio (GR-DOWN)"),
             div(class = "equation-box",
                 span(class = "equation-label", "Eq. 2"),
                 HTML("GR-DOWN<sub>X</sub> = (-1) &times; (# Downregulated Genes) / Pathway Size<sub>X</sub>")
             ),
 
-            h5(icon("equals", style = "color: #012326;"), " 3. Net Gene Ratio (GR)"),
-            p("Represents overall pathway regulation, defined as the sum of GR-UP and GR-DOWN:"),
+            h5(icon("equals", style = "color: #0f172a;"), " 3. Net Gene Ratio (GR)"),
             div(class = "equation-box",
                 span(class = "equation-label", "Eq. 3"),
                 HTML("GR<sub>X</sub> = GR-UP<sub>X</sub> + GR-DOWN<sub>X</sub>")
             ),
 
-            h5(icon("divide", style = "color: #449CA6;"), " 4. Mean Gene Ratio (MGR)"),
-            p("For any super-pathway X or non-terminal sub-pathway, MGR represents the
-              summation of the net gene ratio for each sub-pathway Y divided by the
-              number of sub-pathways belonging to X:"),
+            h5(icon("divide", style = "color: #0f172a;"), " 4. Mean Gene Ratio (MGR)"),
+            p("For super-pathways or non-terminal sub-pathways:"),
             div(class = "equation-box",
                 span(class = "equation-label", "Eq. 4"),
-                HTML("MGR<sub>X</sub> = (&Sigma; GR<sub>Y</sub>) / n &nbsp;&nbsp; where {Y<sub>1</sub>, Y<sub>2</sub>, ..., Y<sub>n</sub>} &isin; X")
+                HTML("MGR<sub>X</sub> = (&Sigma; GR<sub>Y</sub>) / n &nbsp;&nbsp; where {Y<sub>1</sub>, ..., Y<sub>n</sub>} &isin; X")
             ),
 
-            h5(icon("plus", style = "color: #A60303;"), " 5. Sum of Gene Ratios (SGR)"),
-            p("Represents the total sum of gene ratios across sub-pathways. This can be
-              calculated for GR-UP, GR-DOWN, or net GR:"),
+            h5(icon("plus", style = "color: #0f172a;"), " 5. Sum of Gene Ratios (SGR)"),
             div(class = "equation-box",
                 span(class = "equation-label", "Eq. 5"),
-                HTML("SGR<sub>X</sub> = &Sigma; GR<sub>Y</sub> &nbsp;&nbsp; where {Y<sub>1</sub>, Y<sub>2</sub>, ..., Y<sub>n</sub>} &isin; X")
-            ),
-
-            div(class = "section-header", icon("sitemap"), "Pathway Hierarchy"),
-            p("Super-pathway analysis uses the Reactome database hierarchical structure:"),
-            tags$ul(
-              tags$li(tags$b("Super-pathways (P1):"), " Top-level categories (e.g., Signal Transduction, Metabolism, Immune System)"),
-              tags$li(tags$b("Sub-pathways (C1):"), " Direct children of super-pathways (e.g., Death Receptor Signaling under Signal Transduction)"),
-              tags$li(tags$b("Terminal pathways (CAll):"), " Specific pathways with gene annotations where gene ratios are calculated")
+                HTML("SGR<sub>X</sub> = &Sigma; GR<sub>Y</sub> &nbsp;&nbsp; where {Y<sub>1</sub>, ..., Y<sub>n</sub>} &isin; X")
             ),
 
             div(class = "section-header", icon("filter"), "Filtering Criteria"),
             p("Pathways are considered significantly changed if:"),
             tags$ol(
               tags$li("Pathway size >= minimum pathway size (default: 10 genes)"),
-              tags$li("At least minimum DE genes are present in the pathway (default: 2)"),
+              tags$li("At least minimum DE genes present (default: 2)"),
               tags$li("GR-UP >= threshold OR |GR-DOWN| >= threshold (default: 0.2)")
             ),
             div(
-              style = "background: rgba(166, 3, 3, 0.08); border-left: 3px solid #A60303; padding: 12px 15px; border-radius: 0 8px 8px 0; margin-top: 15px;",
-              tags$em(icon("info-circle", style = "color: #A60303;"),
-                      " Note: UP and DOWN gene ratios are filtered independently - a pathway can have
-                significant upregulation without significant downregulation and vice versa.")
+              style = "background: #fef2f2; border-left: 3px solid #e11d48; padding: 12px 15px; border-radius: 0 6px 6px 0; margin-top: 12px;",
+              tags$em(icon("info-circle", style = "color: #e11d48;"),
+                      " UP and DOWN gene ratios are filtered independently.")
             ),
 
             div(class = "section-header", icon("database"), "Data Source"),
-            p("Pathway annotations are obtained directly from the ",
+            p("Pathway annotations from the ",
               tags$a(href = "https://reactome.org", "Reactome Pathway Database", target = "_blank",
-                     style = "color: #449CA6; font-weight: 600;"),
-              " (current version: 95).")
+                     style = "color: #0f172a; font-weight: 600;"),
+              " (current version: 95). ",
+              tags$a(href = "https://reactome.org/PathwayBrowser/#/", "Explore Reactome",
+                     target = "_blank", style = "color: #0f172a;"))
           ),
 
-          # Developer info box
+          # Right column: Developer info + Quick Start
           column(
             width = 4,
             div(class = "developer-card",
@@ -1068,32 +2471,24 @@ ui <- dashboardPage(
                          "Gary K. Owens Laboratory", target = "_blank",
                          style = "font-size: 1.1em; font-weight: 600;"),
                   tags$br(),
-                  span(style = "color: #6B8E8E;", "Robert M. Berne Cardiovascular Research Center"),
+                  span(style = "color: #64748b;", "Robert M. Berne Cardiovascular Research Center"),
                   tags$br(),
-                  span(style = "color: #6B8E8E;", "University of Virginia")
+                  span(style = "color: #64748b;", "University of Virginia")
                 ),
-
                 hr(),
-
                 h5(icon("users"), " Lead Developers"),
-
-                div(style = "margin: 15px 0;",
-                    p(style = "margin-bottom: 5px;",
-                      tags$b("Anita Salamon, PhD")),
+                div(style = "margin: 12px 0;",
+                    p(style = "margin-bottom: 4px;", tags$b("Anita Salamon, PhD")),
                     p(style = "font-size: 0.9em;",
-                      tags$a(href = "mailto:as3gd@virginia.edu",
-                             icon("envelope"), " as3gd@virginia.edu", target = "_blank"),
+                      tags$a(href = "mailto:as3gd@virginia.edu", icon("envelope"), " as3gd@virginia.edu", target = "_blank"),
                       tags$br(),
                       tags$a(href = "https://scholar.google.com/citations?user=5SLvIw0AAAAJ&hl=en&inst=13751854044476728232",
                              icon("graduation-cap"), " Google Scholar", target = "_blank"))
                 ),
-
-                div(style = "margin: 15px 0;",
-                    p(style = "margin-bottom: 5px;",
-                      tags$b("Vlad Serbulea, PhD")),
+                div(style = "margin: 12px 0;",
+                    p(style = "margin-bottom: 4px;", tags$b("Vlad Serbulea, PhD")),
                     p(style = "font-size: 0.9em;",
-                      tags$a(href = "mailto:vs9ck@virginia.edu",
-                             icon("envelope"), " vs9ck@virginia.edu", target = "_blank"),
+                      tags$a(href = "mailto:vs9ck@virginia.edu", icon("envelope"), " vs9ck@virginia.edu", target = "_blank"),
                       tags$br(),
                       tags$a(href = "https://scholar.google.com/citations?user=Jb7HzpMAAAAJ&hl=en&inst=13751854044476728232",
                              icon("graduation-cap"), " Google Scholar", target = "_blank"))
@@ -1107,15 +2502,13 @@ ui <- dashboardPage(
               status = "primary",
               solidHeader = TRUE,
               width = 12,
-
-              div(class = "quickstart-box",
-                  tags$ol(
-                    tags$li("Navigate to ", tags$b("Upload & Analyze"), " tab"),
-                    tags$li("Upload your DE result file(s) in CSV format"),
-                    tags$li("Adjust analysis parameters in the sidebar"),
-                    tags$li("Click ", tags$b("Run Analysis"), " to process"),
-                    tags$li("Explore results via Heatmap, Lollipop, and Explorer tabs")
-                  )
+              tags$ol(
+                style = "padding-left: 20px; margin: 0;",
+                tags$li(style = "margin: 8px 0;", "Navigate to ", tags$b("Upload & Analyze"), " tab"),
+                tags$li(style = "margin: 8px 0;", "Upload your DE result file(s) in CSV format"),
+                tags$li(style = "margin: 8px 0;", "Adjust analysis parameters in the sidebar"),
+                tags$li(style = "margin: 8px 0;", "Click ", tags$b("Run Analysis"), " to process"),
+                tags$li(style = "margin: 8px 0;", "Explore results via Heatmap, Lollipop, and Explorer tabs")
               )
             ),
 
@@ -1126,7 +2519,6 @@ ui <- dashboardPage(
               width = 12,
               collapsible = TRUE,
               collapsed = TRUE,
-
               p("If you use this tool in your research, please cite:"),
               p(tags$em("[Citation information will be added upon publication]"))
             )
@@ -1140,40 +2532,87 @@ ui <- dashboardPage(
       tabItem(
         tabName = "upload",
 
+        # Step 1: Context — What is a DE file?
         fluidRow(
+          column(
+            width = 12,
+            div(
+              style = "margin-bottom: 24px;",
+              h3(style = "font-weight: 700; color: #0f172a; letter-spacing: -0.02em; margin-bottom: 4px;",
+                 icon("cloud-upload-alt", style = "color: #0f172a; margin-right: 8px;"),
+                 "Upload & Analyze"),
+              p(style = "color: #64748b; font-size: 14px; margin: 0;",
+                "Upload results from differential expression analysis (DESeq2, limma, edgeR, Seurat, etc.) to map genes onto Reactome pathway hierarchies.")
+            )
+          )
+        ),
+
+        fluidRow(
+          # Left: Upload + Run
           box(
-            title = "Upload Differential Expression Files",
-            status = "primary",
-            solidHeader = TRUE,
-            width = 6,
+            title = span(icon("file-csv"), " Upload DE Results"),
+            width = 5,
 
             fileInput(
               "de_files",
-              "Choose CSV/Excel File(s):",
+              "Choose file(s):",
               multiple = TRUE,
-              accept = c(".csv", ".xlsx", ".xls", ".txt", ".tsv")
-            ),
-
-            helpText(
-              "Upload one or more DE result files. Each file should contain:",
-              tags$ul(
-                tags$li("Gene column (gene, symbol, gene_symbol, etc.)"),
-                tags$li("Log2 fold change column (log2FC, avg_log2FC, etc.)"),
-                tags$li("Adjusted p-value column (padj, p_val_adj, FDR, etc.)")
-              )
+              accept = c(".csv", ".xlsx", ".xls", ".txt", ".tsv"),
+              placeholder = "CSV, Excel, or TSV"
             ),
 
             hr(),
 
             textInput(
               "group_names",
-              "Group names (comma-separated, optional):",
-              placeholder = "e.g., Treatment1, Treatment2, Control"
+              "Group labels (optional):",
+              placeholder = "e.g., PDGF_vs_Vehicle, TGFb_vs_Vehicle"
             ),
-
-            helpText("Leave empty to use file names as group names."),
+            helpText("Comma-separated. Leave empty to use file names."),
 
             hr(),
+
+            # Analysis settings (moved from sidebar)
+            fluidRow(
+              column(width = 6,
+                selectInput(
+                  "species",
+                  label = span(icon("paw"), " Species:"),
+                  choices = c("Mouse" = "mouse", "Human" = "human"),
+                  selected = "mouse"
+                )
+              ),
+              column(width = 6,
+                selectInput(
+                  "reactome_version",
+                  label = span(icon("database"), " Reactome Version:"),
+                  choices = c("V95 (Current)" = "V95", "V94" = "V94", "V93" = "V93", "V92" = "V92", "V91" = "V91"),
+                  selected = "V95"
+                )
+              )
+            ),
+
+            tags$details(
+              style = "margin-bottom: 14px;",
+              tags$summary(
+                style = "color: #64748b; font-size: 12px; font-weight: 500; cursor: pointer; margin-bottom: 10px;",
+                icon("sliders-h"), " Advanced Settings"
+              ),
+              fluidRow(
+                column(width = 6,
+                  numericInput("padj_threshold", label = "Adj. P-value threshold:",
+                               value = 0.05, min = 0.001, max = 0.1, step = 0.01),
+                  numericInput("min_effect_size", label = "Min Gene Ratio:",
+                               value = 0.2, min = 0.05, max = 0.5, step = 0.05)
+                ),
+                column(width = 6,
+                  numericInput("min_pathway_size", label = "Min Pathway Size:",
+                               value = 10, min = 5, max = 50, step = 5),
+                  numericInput("min_de_genes", label = "Min DE Genes:",
+                               value = 2, min = 1, max = 10, step = 1)
+                )
+              )
+            ),
 
             actionButton(
               "run_analysis",
@@ -1184,24 +2623,111 @@ ui <- dashboardPage(
             )
           ),
 
+          # Middle: What your file should look like
           box(
-            title = "Analysis Status",
-            status = "info",
-            solidHeader = TRUE,
-            width = 6,
+            title = span(icon("table"), " Expected File Format"),
+            width = 7,
 
-            verbatimTextOutput("analysis_log"),
+            p(style = "color: #64748b; font-size: 13px; margin-bottom: 14px;",
+              "Your file should be the output of a differential expression tool. Each row is a gene, with columns for gene name, fold change, and significance."),
 
-            hr(),
+            # Example table
+            div(
+              style = "overflow-x: auto; margin-bottom: 16px;",
+              HTML('
+                <table style="width: 100%; border-collapse: collapse; font-size: 12.5px; font-family: JetBrains Mono, monospace;">
+                  <thead>
+                    <tr style="border-bottom: 2px solid #e2e8f0;">
+                      <th style="padding: 8px 12px; text-align: left; color: #0f172a; font-weight: 600;">gene</th>
+                      <th style="padding: 8px 12px; text-align: right; color: #0f172a; font-weight: 600;">log2FC</th>
+                      <th style="padding: 8px 12px; text-align: right; color: #0f172a; font-weight: 600;">padj</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr style="border-bottom: 1px solid #f8fafc;">
+                      <td style="padding: 7px 12px; color: #0f172a;">Acta2</td>
+                      <td style="padding: 7px 12px; text-align: right; color: #e11d48;">2.45</td>
+                      <td style="padding: 7px 12px; text-align: right; color: #64748b;">0.0003</td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid #f8fafc;">
+                      <td style="padding: 7px 12px; color: #0f172a;">Myh11</td>
+                      <td style="padding: 7px 12px; text-align: right; color: #6366f1;">-1.82</td>
+                      <td style="padding: 7px 12px; text-align: right; color: #64748b;">0.0120</td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid #f8fafc;">
+                      <td style="padding: 7px 12px; color: #0f172a;">Fn1</td>
+                      <td style="padding: 7px 12px; text-align: right; color: #e11d48;">3.10</td>
+                      <td style="padding: 7px 12px; text-align: right; color: #64748b;">0.0001</td>
+                    </tr>
+                    <tr>
+                      <td style="padding: 7px 12px; color: #0f172a;">Lgals3</td>
+                      <td style="padding: 7px 12px; text-align: right; color: #e11d48;">1.67</td>
+                      <td style="padding: 7px 12px; text-align: right; color: #64748b;">0.0410</td>
+                    </tr>
+                  </tbody>
+                </table>
+              ')
+            ),
 
-            uiOutput("analysis_summary_boxes")
+            # Accepted column names
+            div(
+              style = "background: #f8fafc; border: none; border-radius: 10px; padding: 16px 20px;",
+              p(style = "font-weight: 600; color: #0f172a; font-size: 13px; margin-bottom: 10px;",
+                icon("check-circle", style = "color: #059669; margin-right: 4px;"),
+                "Accepted column names (auto-detected)"),
+              fluidRow(
+                column(width = 4,
+                  p(style = "font-size: 11.5px; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; font-weight: 600;", "Gene"),
+                  p(style = "font-size: 12.5px; color: #475569; font-family: 'JetBrains Mono', monospace; line-height: 1.8; margin: 0;",
+                    "gene, symbol, gene_symbol, Gene, SYMBOL, mgi_symbol, gene_name")
+                ),
+                column(width = 4,
+                  p(style = "font-size: 11.5px; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; font-weight: 600;", "Log2 Fold Change"),
+                  p(style = "font-size: 12.5px; color: #475569; font-family: 'JetBrains Mono', monospace; line-height: 1.8; margin: 0;",
+                    "log2FC, log2FoldChange, avg_log2FC, logFC, FC")
+                ),
+                column(width = 4,
+                  p(style = "font-size: 11.5px; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; font-weight: 600;", "Adjusted P-value"),
+                  p(style = "font-size: 12.5px; color: #475569; font-family: 'JetBrains Mono', monospace; line-height: 1.8; margin: 0;",
+                    "padj, p_val_adj, FDR, adj.P.Val, qvalue, p.adjust")
+                )
+              )
+            ),
+
+            div(
+              style = "margin-top: 14px; background: #f8fafc; border-left: 3px solid #0f172a; padding: 10px 14px; border-radius: 0 8px 8px 0;",
+              p(style = "color: #475569; font-size: 12.5px; margin: 0;",
+                icon("info-circle", style = "color: #0f172a; margin-right: 4px;"),
+                "Positive log2FC = upregulated, negative = downregulated. ",
+                "Adjusted p-value column is required \u2014 genes are filtered by padj < 0.05.")
+            )
           )
         ),
 
+        # Analysis status
         fluidRow(
           box(
-            title = "Uploaded Files Preview",
-            status = "primary",
+            title = span(icon("terminal"), " Analysis Log"),
+            width = 12,
+            collapsible = TRUE,
+
+            fluidRow(
+              column(
+                width = 8,
+                uiOutput("analysis_log")
+              ),
+              column(
+                width = 4,
+                uiOutput("analysis_summary_boxes")
+              )
+            )
+          )
+        ),
+
+        # Preview
+        fluidRow(
+          box(
+            title = span(icon("eye"), " File Preview"),
             width = 12,
             collapsible = TRUE,
             collapsed = TRUE,
@@ -1219,80 +2745,41 @@ ui <- dashboardPage(
       tabItem(
         tabName = "heatmap_level1",
 
-        # Common controls for all visualizations
+        # Primary controls
         fluidRow(
           box(
-            title = span(icon("sliders-h"), " Level 1 Analysis Options"),
+            title = span(icon("sliders-h"), " Super-Pathways Analysis Options"),
             status = "primary",
             solidHeader = TRUE,
             width = 12,
 
             fluidRow(
-              column(
-                width = 2,
-                selectInput(
-                  "l1_group",
-                  "Select Group:",
-                  choices = NULL
-                )
-              ),
-              column(
-                width = 2,
-                selectInput(
-                  "l1_direction_filter",
-                  "Direction:",
-                  choices = c("All" = "all", "UP only" = "up", "DOWN only" = "down")
-                )
-              ),
-              column(
-                width = 2,
-                sliderInput(
-                  "l1_min_pathways",
-                  "Min Pathways per Super-pathway:",
-                  min = 1, max = 10, value = 1, step = 1
-                )
-              ),
-              column(
-                width = 2,
-                sliderInput(
-                  "l1_max_pathways",
-                  "Max Pathways per Super-pathway:",
-                  min = 5, max = 50, value = 20, step = 5
-                )
-              ),
-              column(
-                width = 2,
-                checkboxInput("l1_show_values", "Show Values", value = TRUE)
-              )
+              column(width = 3, selectInput("l1_group", "Select Group:", choices = NULL)),
+              column(width = 3, selectInput("l1_direction_filter", "Direction:",
+                                            choices = c("All" = "all", "UP only" = "up", "DOWN only" = "down")))
             ),
-            fluidRow(
-              column(
-                width = 4,
-                spectrumInput(
-                  inputId = "l1_sp_color",
-                  label = "Super-pathway Color Palette:",
+            # Secondary controls (collapsible)
+            tags$details(
+              style = "margin-top: 10px;",
+              tags$summary(style = "color: #64748b; font-size: 13px; cursor: pointer; font-weight: 500;",
+                           icon("cog"), " Display settings"),
+              fluidRow(
+                style = "margin-top: 10px;",
+                column(width = 2, sliderInput("l1_min_pathways", "Min Pathways:", min = 1, max = 10, value = 1, step = 1)),
+                column(width = 2, sliderInput("l1_max_pathways", "Max Pathways:", min = 5, max = 50, value = 20, step = 5)),
+                column(width = 2, checkboxInput("l1_show_values", "Show Values", value = TRUE)),
+                column(width = 3, spectrumInput(
+                  inputId = "l1_sp_color", label = "Color Palette:",
                   choices = list(
-                    list("#66C2A5", "#FC8D62", "#8DA0CB", "#E78AC3",
-                         "#A6D854", "#FFD92F", "#E5C494", "#B3B3B3"),
-                    list("#E41A1C", "#377EB8", "#4DAF4A", "#984EA3",
-                         "#FF7F00", "#FFFF33", "#A65628", "#F781BF"),
-                    list("#1B9E77", "#D95F02", "#7570B3", "#E7298A",
-                         "#66A61E", "#E6AB02", "#A6761D", "#666666")
+                    list("#66C2A5", "#FC8D62", "#8DA0CB", "#E78AC3", "#A6D854", "#FFD92F", "#E5C494", "#B3B3B3"),
+                    list("#E41A1C", "#377EB8", "#4DAF4A", "#984EA3", "#FF7F00", "#FFFF33", "#A65628", "#F781BF"),
+                    list("#1B9E77", "#D95F02", "#7570B3", "#E7298A", "#66A61E", "#E6AB02", "#A6761D", "#666666")
                   ),
-                  selected = "#66C2A5",
-                  options = list(`toggle-palette-more-text` = "More colors")
-                )
-              ),
-              column(
-                width = 4,
-                div(
-                  style = "margin-top: 25px;",
-                  actionButton(
-                    "l1_customize_colors",
-                    label = span(icon("palette"), " Customize Individual Colors"),
-                    class = "btn-info"
-                  )
-                )
+                  selected = "#66C2A5", options = list(`toggle-palette-more-text` = "More colors")
+                )),
+                column(width = 3, div(style = "margin-top: 25px;",
+                  actionButton("l1_customize_colors", label = span(icon("palette"), " Custom Colors"), class = "btn-info")
+                ))
               )
             )
           )
@@ -1429,88 +2916,42 @@ ui <- dashboardPage(
       tabItem(
         tabName = "heatmap_level2",
 
-        # Common controls for all visualizations
+        # Primary controls
         fluidRow(
           box(
-            title = span(icon("sliders-h"), " Level 2 Analysis Options"),
+            title = span(icon("sliders-h"), " Sub-pathways Analysis Options"),
             status = "primary",
             solidHeader = TRUE,
             width = 12,
 
             fluidRow(
-              column(
-                width = 2,
-                selectInput(
-                  "l2_group",
-                  "Select Group:",
-                  choices = NULL
-                )
-              ),
-              column(
-                width = 2,
-                selectInput(
-                  "l2_superpathway",
-                  "Super-pathway:",
-                  choices = c("All" = "all")
-                )
-              ),
-              column(
-                width = 2,
-                selectInput(
-                  "l2_direction_filter",
-                  "Direction:",
-                  choices = c("All" = "all", "UP only" = "up", "DOWN only" = "down")
-                )
-              ),
-              column(
-                width = 2,
-                sliderInput(
-                  "l2_min_pathways",
-                  "Min Pathways per Sub-pathway:",
-                  min = 1, max = 10, value = 1, step = 1
-                )
-              ),
-              column(
-                width = 2,
-                sliderInput(
-                  "l2_max_pathways",
-                  "Max Pathways per Sub-pathway:",
-                  min = 5, max = 50, value = 20, step = 5
-                )
-              ),
-              column(
-                width = 2,
-                checkboxInput("l2_show_values", "Show Values", value = TRUE)
-              )
+              column(width = 3, selectInput("l2_group", "Select Group:", choices = NULL)),
+              column(width = 3, selectInput("l2_superpathway", "Super-pathway:", choices = c("All" = "all"))),
+              column(width = 3, selectInput("l2_direction_filter", "Direction:",
+                                            choices = c("All" = "all", "UP only" = "up", "DOWN only" = "down")))
             ),
-            fluidRow(
-              column(
-                width = 4,
-                spectrumInput(
-                  inputId = "l2_subp_color",
-                  label = "Sub-pathway Color Palette:",
+            # Secondary controls (collapsible)
+            tags$details(
+              style = "margin-top: 10px;",
+              tags$summary(style = "color: #64748b; font-size: 13px; cursor: pointer; font-weight: 500;",
+                           icon("cog"), " Display settings"),
+              fluidRow(
+                style = "margin-top: 10px;",
+                column(width = 2, sliderInput("l2_min_pathways", "Min Pathways:", min = 1, max = 10, value = 1, step = 1)),
+                column(width = 2, sliderInput("l2_max_pathways", "Max Pathways:", min = 5, max = 50, value = 20, step = 5)),
+                column(width = 2, checkboxInput("l2_show_values", "Show Values", value = TRUE)),
+                column(width = 3, spectrumInput(
+                  inputId = "l2_subp_color", label = "Color Palette:",
                   choices = list(
-                    list("#66C2A5", "#FC8D62", "#8DA0CB", "#E78AC3",
-                         "#A6D854", "#FFD92F", "#E5C494", "#B3B3B3"),
-                    list("#E41A1C", "#377EB8", "#4DAF4A", "#984EA3",
-                         "#FF7F00", "#FFFF33", "#A65628", "#F781BF"),
-                    list("#1B9E77", "#D95F02", "#7570B3", "#E7298A",
-                         "#66A61E", "#E6AB02", "#A6761D", "#666666")
+                    list("#66C2A5", "#FC8D62", "#8DA0CB", "#E78AC3", "#A6D854", "#FFD92F", "#E5C494", "#B3B3B3"),
+                    list("#E41A1C", "#377EB8", "#4DAF4A", "#984EA3", "#FF7F00", "#FFFF33", "#A65628", "#F781BF"),
+                    list("#1B9E77", "#D95F02", "#7570B3", "#E7298A", "#66A61E", "#E6AB02", "#A6761D", "#666666")
                   ),
-                  selected = "#66C2A5",
-                  options = list(`toggle-palette-more-text` = "More colors")
-                )
-              ),
-              column(
-                width = 4,
-                div(
-                  style = "margin-top: 25px;",
-                  actionButton(
-                    "l2_customize_colors",
-                    label = span(icon("palette"), " Customize Individual Colors"),
-                    class = "btn-info"
-                  )
-                )
+                  selected = "#66C2A5", options = list(`toggle-palette-more-text` = "More colors")
+                )),
+                column(width = 3, div(style = "margin-top: 25px;",
+                  actionButton("l2_customize_colors", label = span(icon("palette"), " Custom Colors"), class = "btn-info")
+                ))
               )
             )
           )
@@ -1615,7 +3056,7 @@ ui <- dashboardPage(
                   icon("info-circle"),
                   " Pathway counts per sub-pathway. Left = downregulated, ",
                   "Right = upregulated. Circle size indicates mean gene ratio.",
-                  style = "color: #666; font-size: 12px;"
+                  style = "color: #64748b; font-size: 12px;"
                 )
               ),
               plotlyOutput("l2_grouped_lollipop", height = "800px")
@@ -1666,7 +3107,7 @@ ui <- dashboardPage(
                   icon("info-circle"),
                   " Circular view with sub-pathways as segments. ",
                   "Bar height shows gene ratio magnitude, color shows direction.",
-                  style = "color: #666; font-size: 12px;"
+                  style = "color: #64748b; font-size: 12px;"
                 )
               ),
               plotlyOutput("l2_circular_plot", height = "700px")
@@ -1743,68 +3184,84 @@ ui <- dashboardPage(
       tabItem(
         tabName = "explorer",
 
+        # --- Pathway Browser (always available) ---
         fluidRow(
           box(
-            title = "Explore Pathways",
+            title = "Pathway Browser",
             status = "primary",
             solidHeader = TRUE,
             width = 12,
 
-            fluidRow(
-              column(
-                width = 4,
-                selectInput(
-                  "explorer_superpathway",
-                  "Super-pathway:",
-                  choices = c("All" = "all")
+            # Gene search bar
+            div(
+              class = "pb-search-bar",
+              div(
+                class = "pb-search-input-wrap",
+                tags$input(
+                  id = "pb_gene_search",
+                  type = "text",
+                  class = "pb-search-input",
+                  placeholder = "Search for a gene or pathway (e.g., Trp53, Apoptosis)..."
+                ),
+                tags$button(
+                  id = "pb_search_clear",
+                  class = "pb-search-clear-btn",
+                  style = "display:none;",
+                  icon("times")
                 )
               ),
-              column(
-                width = 4,
-                selectInput(
-                  "explorer_group",
-                  "Group:",
-                  choices = c("All" = "all")
-                )
+              div(id = "pb_search_results", class = "pb-search-results", style = "display:none;")
+            ),
+
+            # Stats bar
+            div(
+              class = "pb-stats-bar",
+              span(id = "pb_stat_p1", class = "pb-stat"),
+              span(id = "pb_stat_c1", class = "pb-stat"),
+              span(id = "pb_stat_call", class = "pb-stat"),
+              span(id = "pb_stat_genes", class = "pb-stat")
+            ),
+
+            # Enrichment overlay controls (hidden until analysis runs)
+            div(
+              id = "pb_enrichment_controls",
+              class = "pb-enrichment-controls",
+              style = "display:none;",
+              tags$label(class = "pb-enrichment-label", "Enrichment overlay:"),
+              tags$select(
+                id = "pb_enrichment_group",
+                class = "pb-enrichment-select"
               ),
-              column(
-                width = 4,
-                selectInput(
-                  "explorer_direction",
-                  "Direction:",
-                  choices = c("All" = "all", "UP" = "up", "DOWN" = "down")
-                )
+              tags$label(class = "pb-enrichment-toggle-label",
+                tags$input(id = "pb_enrichment_toggle", type = "checkbox", checked = "checked"),
+                "Show overlay"
               )
             ),
 
-            hr(),
+            # Tree container
+            div(id = "pb_tree_container", class = "pb-tree-container"),
 
-            DT::dataTableOutput("pathway_table")
+            # Detail panel (hidden until pathway click)
+            div(
+              id = "pb_detail_panel",
+              class = "pb-detail",
+              style = "display:none;",
+              div(class = "pb-detail-header",
+                span(id = "pb_detail_title", class = "pb-detail-title"),
+                span(id = "pb_detail_id", class = "pb-detail-id"),
+                tags$button(id = "pb_detail_close", class = "pb-detail-close", icon("times"))
+              ),
+              div(id = "pb_detail_path", class = "pb-detail-path"),
+              div(class = "pb-detail-gene-header",
+                span(id = "pb_detail_gene_count"),
+                span(id = "pb_detail_search_note", class = "pb-detail-search-note", style = "display:none;")
+              ),
+              div(id = "pb_detail_genes", class = "pb-gene-list")
+            )
           )
         ),
 
-        fluidRow(
-          box(
-            title = "Pathway Details (Click a row above)",
-            status = "info",
-            solidHeader = TRUE,
-            width = 12,
-            collapsible = TRUE,
-
-            fluidRow(
-              column(
-                width = 6,
-                h4("Pathway Information"),
-                verbatimTextOutput("pathway_details")
-              ),
-              column(
-                width = 6,
-                h4("Genes in Pathway"),
-                DT::dataTableOutput("pathway_genes")
-              )
-            )
-          )
-        )
+        # (Pathway Analysis Results removed — DE gene highlighting in browser replaces it)
       ),
 
       # ============================================================
@@ -1868,6 +3325,71 @@ ui <- dashboardPage(
 )
 
 # ============================================================
+# Helper: Build nested JSON tree from hierarchy + gmt_list
+# ============================================================
+build_browser_tree_json <- function(hierarchy, gmt_list) {
+  # Get unique P1s
+  p1s <- unique(hierarchy[, c("P1", "P1.Name", "P1.Pathway")])
+
+  tree <- lapply(seq_len(nrow(p1s)), function(i) {
+    p1_id <- p1s$P1[i]
+    p1_rows <- hierarchy[hierarchy$P1 == p1_id, ]
+    c1s <- unique(p1_rows[, c("C1", "C1.Name", "C1.Pathway")])
+
+    c1_children <- lapply(seq_len(nrow(c1s)), function(j) {
+      c1_id <- c1s$C1[j]
+      c1_rows <- p1_rows[p1_rows$C1 == c1_id, ]
+      calls <- unique(c1_rows[, c("CAll", "CAll.Name", "CAll.Pathway")])
+
+      call_children <- lapply(seq_len(nrow(calls)), function(k) {
+        pw_name <- calls$CAll.Pathway[k]
+        n_genes <- length(gmt_list[[pw_name]])
+        list(
+          id = calls$CAll[k],
+          name = pw_name,
+          nameUpper = toupper(pw_name),
+          genes = n_genes
+        )
+      })
+
+      # C1 gene count = sum of unique genes across its CAll children
+      c1_gene_names <- unique(unlist(
+        lapply(calls$CAll.Pathway, function(pw) gmt_list[[pw]])
+      ))
+
+      list(
+        id = c1s$C1[j],
+        name = c1s$C1.Pathway[j],
+        nameUpper = toupper(c1s$C1.Pathway[j]),
+        genes = length(c1_gene_names),
+        children = call_children
+      )
+    })
+
+    # P1 gene count = sum of unique genes across all CAll descendants
+    all_calls <- unique(p1_rows$CAll.Pathway)
+    p1_gene_names <- unique(unlist(
+      lapply(all_calls, function(pw) gmt_list[[pw]])
+    ))
+
+    list(
+      id = p1s$P1[i],
+      name = p1s$P1.Pathway[i],
+      nameUpper = toupper(p1s$P1.Pathway[i]),
+      genes = length(p1_gene_names),
+      nC1 = nrow(c1s),
+      nCAll = length(all_calls),
+      children = c1_children
+    )
+  })
+
+  # Sort P1 alphabetically by name
+  tree <- tree[order(sapply(tree, function(x) x$name))]
+
+  tree
+}
+
+# ============================================================
 # Server
 # ============================================================
 
@@ -1882,19 +3404,45 @@ server <- function(input, output, session) {
     groups = NULL,
     group_colors = NULL,
     analysis_complete = FALSE,
+    analysis_success = FALSE,
     log_messages = "",
     # Custom colors for individual pathways
     l1_custom_colors = NULL,
-    l2_custom_colors = NULL
+    l2_custom_colors = NULL,
+    # Pathway Browser data
+    browser_hierarchy = NULL,
+    browser_gmt = NULL,
+    browser_species = NULL,
+    browser_version = NULL
   )
 
   # ============================================================
-  # Dark Mode Toggle
+  # Pathway Browser: Load hierarchy on species/version change
   # ============================================================
 
-  observeEvent(input$dark_mode, {
-    session$sendCustomMessage('toggleDarkMode', input$dark_mode)
-  })
+  observeEvent(list(input$species, input$reactome_version), {
+    req(input$species, input$reactome_version)
+
+    sp <- input$species
+    ver <- input$reactome_version
+
+    # Skip if already loaded for this species+version
+    if (!is.null(rv$browser_species) && !is.null(rv$browser_version) &&
+        rv$browser_species == sp && rv$browser_version == ver) {
+      return()
+    }
+
+    prebuilt <- load_prebuilt_reactome(ver, sp)
+    if (is.null(prebuilt)) return()
+
+    rv$browser_hierarchy <- prebuilt$hierarchy
+    rv$browser_gmt <- prebuilt$gmt_list
+    rv$browser_species <- sp
+    rv$browser_version <- ver
+
+    tree <- build_browser_tree_json(prebuilt$hierarchy, prebuilt$gmt_list)
+    session$sendCustomMessage("updateBrowserTree", tree)
+  }, ignoreNULL = TRUE)
 
   # ============================================================
   # File Upload Handler
@@ -1975,6 +3523,7 @@ server <- function(input, output, session) {
 
     rv$log_messages <- ""
     rv$analysis_complete <- FALSE
+    rv$analysis_success <- FALSE
 
     # Create progress
     withProgress(message = "Running analysis...", value = 0, {
@@ -2019,7 +3568,7 @@ server <- function(input, output, session) {
 
         }, error = function(e) {
           rv$log_messages <- paste0(rv$log_messages, "\n  ERROR: ", e$message)
-          showNotification(paste("Error processing", group_name, ":", e$message), type = "error")
+          showNotification(e$message, type = "error", duration = 15)
         })
       }
 
@@ -2043,26 +3592,48 @@ server <- function(input, output, session) {
         "Total significant pathways: ", nrow(rv$combined_filtered), "\n",
         "Groups analyzed: ", paste(rv$groups, collapse = ", ")
       )
+      rv$analysis_success <- TRUE
     })
 
     # Update UI controls
     updateSelectInput(session, "lollipop_group", choices = rv$groups)
-    updateSelectInput(session, "explorer_group", choices = c("All" = "all", setNames(rv$groups, rv$groups)))
-
     superpathways <- unique(rv$combined_filtered$super_pathway)
     updateSelectInput(session, "lollipop_superpathway",
-                      choices = c("All" = "all", setNames(superpathways, superpathways)))
-    updateSelectInput(session, "explorer_superpathway",
                       choices = c("All" = "all", setNames(superpathways, superpathways)))
     updateSelectInput(session, "l2_superpathway",
                       choices = c("All" = "all", setNames(superpathways, superpathways)))
 
-    showNotification("Analysis complete!", type = "message")
+    showNotification(
+      div(style = "font-weight: 600;", icon("check-circle"), " Analysis complete!"),
+      type = "message",
+      duration = 8
+    )
   })
 
   # Analysis log output
-  output$analysis_log <- renderText({
-    rv$log_messages
+  output$analysis_log <- renderUI({
+    msg <- rv$log_messages
+    if (is.null(msg) || msg == "") return(NULL)
+
+    if (isTRUE(rv$analysis_success)) {
+      # Split at the success marker
+      parts <- strsplit(msg, "=== Analysis Complete ===", fixed = TRUE)[[1]]
+      tagList(
+        tags$pre(style = "background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px; font-size: 12px; white-space: pre-wrap; margin: 0;",
+                 parts[1]),
+        div(style = "background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; padding: 16px; margin-top: 8px;",
+          div(style = "display: flex; align-items: center; gap: 8px; margin-bottom: 6px;",
+            icon("check-circle", style = "color: #059669; font-size: 18px;"),
+            span(style = "color: #065f46; font-size: 14px; font-weight: 700;", "Analysis Complete")
+          ),
+          tags$pre(style = "background: transparent; border: none; padding: 0; margin: 0; font-size: 12px; color: #065f46; white-space: pre-wrap;",
+                   trimws(parts[2]))
+        )
+      )
+    } else {
+      tags$pre(style = "background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px; font-size: 12px; white-space: pre-wrap; margin: 0;",
+               msg)
+    }
   })
 
   # Summary boxes
@@ -2073,10 +3644,10 @@ server <- function(input, output, session) {
     n_groups <- length(rv$groups)
     n_superpathways <- length(unique(rv$combined_filtered$super_pathway))
 
-    fluidRow(
-      infoBox("Significant Pathways", n_pathways, icon = icon("chart-line"), color = "blue", width = 4),
-      infoBox("Groups", n_groups, icon = icon("layer-group"), color = "green", width = 4),
-      infoBox("Super-pathways", n_superpathways, icon = icon("sitemap"), color = "purple", width = 4)
+    tagList(
+      infoBox("Significant Pathways", n_pathways, icon = icon("chart-line"), color = "blue", width = 12),
+      infoBox("Groups", n_groups, icon = icon("layer-group"), color = "green", width = 12),
+      infoBox("Super-pathways", n_superpathways, icon = icon("sitemap"), color = "blue", width = 12)
     )
   })
 
@@ -2118,13 +3689,13 @@ server <- function(input, output, session) {
     # Color scale based on type
     if (color_scale == "diverging") {
       p <- p + scale_fill_gradient2(
-        low = "#2166AC", mid = "white", high = "#B2182B",
+        low = "#6366f1", mid = "white", high = "#e11d48",
         midpoint = 0, limits = c(-max_val, max_val),
         name = "Value"
       )
     } else if (color_scale == "up") {
       p <- p + scale_fill_gradient(
-        low = "white", high = "#B2182B",
+        low = "white", high = "#e11d48",
         limits = c(0, max_val),
         name = "Value"
       )
@@ -2616,13 +4187,13 @@ output$l1_net_heatmap <- renderPlotly({
 
     if (color_scale == "diverging") {
       p <- p + scale_fill_gradient2(
-        low = "#2166AC", mid = "white", high = "#B2182B",
+        low = "#6366f1", mid = "white", high = "#e11d48",
         midpoint = 0, limits = c(-max_val, max_val),
         name = "Value"
       )
     } else if (color_scale == "up") {
       p <- p + scale_fill_gradient(
-        low = "white", high = "#B2182B",
+        low = "white", high = "#e11d48",
         limits = c(0, max_val),
         name = "Value"
       )
@@ -2885,7 +4456,7 @@ output$l1_net_heatmap <- renderPlotly({
                    color = "grey60", linewidth = 0.5) +
       geom_point(aes(size = abs_ratio, color = direction), alpha = 0.8) +
       geom_vline(xintercept = 0, linetype = "dashed", color = "grey40") +
-      scale_color_manual(values = c("UP" = "#D73027", "DOWN" = "#4575B4")) +
+      scale_color_manual(values = c("UP" = "#e11d48", "DOWN" = "#6366f1")) +
       scale_size_continuous(range = c(3, 10)) +
       labs(
         title = paste("Pathway Gene Ratios:", input$lollipop_group),
@@ -3375,7 +4946,7 @@ output$l1_net_heatmap <- renderPlotly({
         r = plot_long$abs_ratio,
         theta = plot_long$theta,
         marker = list(
-          color = ifelse(plot_long$direction == "UP", "#D73027", "#4575B4"),
+          color = ifelse(plot_long$direction == "UP", "#e11d48", "#6366f1"),
           line = list(color = "white", width = 0.5)
         ),
         text = paste0(
@@ -3391,14 +4962,14 @@ output$l1_net_heatmap <- renderPlotly({
       add_trace(
         type = "barpolar",
         r = 0, theta = 0,
-        marker = list(color = "#D73027"),
+        marker = list(color = "#e11d48"),
         name = "UP",
         showlegend = TRUE
       ) %>%
       add_trace(
         type = "barpolar",
         r = 0, theta = 0,
-        marker = list(color = "#4575B4"),
+        marker = list(color = "#6366f1"),
         name = "DOWN",
         showlegend = TRUE
       ) %>%
@@ -3440,101 +5011,242 @@ output$l1_net_heatmap <- renderPlotly({
   })
 
   # ============================================================
-  # Pathway Explorer Tab
+  # Pathway Browser: Click handler → gene list
   # ============================================================
 
-  filtered_pathways <- reactive({
-    req(rv$combined_filtered)
+  observeEvent(input$pb_pathway_click, {
+    info <- input$pb_pathway_click
+    req(info$name)
+    req(rv$browser_gmt)
 
-    df <- rv$combined_filtered
+    genes <- rv$browser_gmt[[info$name]]
+    if (is.null(genes)) genes <- character(0)
+    genes <- sort(genes)
 
-    if (input$explorer_superpathway != "all") {
-      df <- df[df$super_pathway == input$explorer_superpathway, ]
+    path_str <- paste0(info$p1, " > ", info$c1)
+    search_gene <- if (!is.null(info$searchGene)) info$searchGene else NULL
+
+    # Look up DE genes if analysis is complete
+    de_up <- character(0)
+    de_down <- character(0)
+    enrichment_info <- NULL
+
+    if (isTRUE(rv$analysis_complete) && !is.null(rv$combined_filtered)) {
+      # Get selected enrichment group (or first group)
+      sel_group <- NULL
+      # Try all groups — show union across groups, or respect enrichment selector
+      df <- rv$combined_filtered[rv$combined_filtered$pathway == info$name, , drop = FALSE]
+
+      if (nrow(df) > 0) {
+        # Collect UP genes across all matching rows
+        up_raw <- df$overlapping_genes_up[!is.na(df$overlapping_genes_up)]
+        for (u in up_raw) {
+          cleaned <- gsub("^UP:", "", u)
+          if (nchar(cleaned) > 0) {
+            de_up <- unique(c(de_up, trimws(strsplit(cleaned, ",")[[1]])))
+          }
+        }
+        # Collect DOWN genes
+        down_raw <- df$overlapping_genes_down[!is.na(df$overlapping_genes_down)]
+        for (d in down_raw) {
+          cleaned <- gsub("^DOWN:", "", d)
+          if (nchar(cleaned) > 0) {
+            de_down <- unique(c(de_down, trimws(strsplit(cleaned, ",")[[1]])))
+          }
+        }
+
+        # Build enrichment summary for this pathway
+        gr_up <- df$gene_ratio_up[!is.na(df$gene_ratio_up)]
+        gr_down <- df$gene_ratio_down[!is.na(df$gene_ratio_down)]
+        enrichment_info <- list(
+          n_de_up = length(de_up),
+          n_de_down = length(de_down),
+          gr_up = if (length(gr_up) > 0) round(max(gr_up), 3) else NULL,
+          gr_down = if (length(gr_down) > 0) round(max(gr_down), 3) else NULL,
+          groups = unique(df$group)
+        )
+      }
     }
 
-    if (input$explorer_group != "all") {
-      df <- df[df$group == input$explorer_group, ]
+    session$sendCustomMessage("updateBrowserGeneList", list(
+      pathway = info$name,
+      id = info$id,
+      path = path_str,
+      genes = genes,
+      searchGene = search_gene,
+      deUp = de_up,
+      deDown = de_down,
+      enrichment = enrichment_info
+    ))
+  })
+
+  # ============================================================
+  # Pathway Browser: Gene/pathway search
+  # ============================================================
+
+  observeEvent(input$pb_gene_search_query, {
+    query <- input$pb_gene_search_query
+    req(nchar(query) >= 2)
+    req(rv$browser_gmt, rv$browser_hierarchy)
+
+    query_upper <- toupper(query)
+    gmt <- rv$browser_gmt
+    hier <- rv$browser_hierarchy
+    results <- list()
+
+    # Search genes in gmt_list
+    gene_matches <- list()
+    for (pw_name in names(gmt)) {
+      matching_genes <- gmt[[pw_name]][grepl(query_upper, toupper(gmt[[pw_name]]), fixed = TRUE)]
+      if (length(matching_genes) > 0) {
+        # Look up hierarchy path for this pathway
+        row <- hier[hier$CAll.Pathway == pw_name, , drop = FALSE]
+        if (nrow(row) > 0) {
+          row <- row[1, ]
+          for (g in matching_genes) {
+            gene_matches[[length(gene_matches) + 1]] <- list(
+              type = "gene",
+              gene = g,
+              pathway = pw_name,
+              p1 = row$P1.Pathway,
+              c1 = row$C1.Pathway
+            )
+          }
+        }
+      }
     }
 
-    if (input$explorer_direction == "up") {
-      df <- df[!is.na(df$gene_ratio_up), ]
-    } else if (input$explorer_direction == "down") {
-      df <- df[!is.na(df$gene_ratio_down), ]
+    # Search pathway names
+    pathway_matches <- list()
+    all_calls <- unique(hier[, c("CAll.Pathway", "P1.Pathway", "C1.Pathway")])
+    for (i in seq_len(nrow(all_calls))) {
+      if (grepl(query_upper, toupper(all_calls$CAll.Pathway[i]), fixed = TRUE)) {
+        pathway_matches[[length(pathway_matches) + 1]] <- list(
+          type = "pathway",
+          gene = "",
+          pathway = all_calls$CAll.Pathway[i],
+          p1 = all_calls$P1.Pathway[i],
+          c1 = all_calls$C1.Pathway[i]
+        )
+      }
     }
 
-    df
+    # Combine: pathway matches first, then gene matches
+    results <- c(pathway_matches, gene_matches)
+
+    # Deduplicate by pathway name (keep first occurrence)
+    seen <- character(0)
+    unique_results <- list()
+    for (r in results) {
+      key <- paste0(r$type, ":", r$pathway)
+      if (!(key %in% seen)) {
+        seen <- c(seen, key)
+        unique_results[[length(unique_results) + 1]] <- r
+      }
+    }
+
+    # Cap at 50
+    if (length(unique_results) > 50) {
+      unique_results <- unique_results[1:50]
+    }
+
+    session$sendCustomMessage("updateBrowserSearchResults", unique_results)
   })
 
-  output$pathway_table <- DT::renderDataTable({
-    req(filtered_pathways())
+  # ============================================================
+  # Pathway Browser: Enrichment overlay after analysis
+  # ============================================================
 
-    df <- filtered_pathways() %>%
-      dplyr::select(group, super_pathway, subcategory, pathway,
-             gene_ratio, gene_ratio_up, gene_ratio_down,
-             n_de_genes_total, n_pathway_genes) %>%
-      dplyr::mutate(dplyr::across(where(is.numeric), ~round(., 3)))
+  observe({
+    req(rv$analysis_complete, rv$combined_filtered, rv$browser_hierarchy)
+    req(rv$groups)
 
-    DT::datatable(
-      df,
-      selection = "single",
-      options = list(
-        scrollX = TRUE,
-        pageLength = 15,
-        order = list(list(4, "desc"))
-      ),
-      filter = "top"
-    )
+    # Populate group selector
+    group_choices <- rv$groups
+    session$sendCustomMessage("updateBrowserEnrichmentGroups", group_choices)
+
+    # Build enrichment for first group by default
+    send_enrichment_overlay(rv$combined_filtered, rv$browser_hierarchy, rv$groups[1])
   })
 
-  # Pathway details on row click
-  output$pathway_details <- renderText({
-    req(input$pathway_table_rows_selected)
-
-    df <- filtered_pathways()
-    selected_row <- df[input$pathway_table_rows_selected, ]
-
-    paste0(
-      "Pathway: ", selected_row$pathway, "\n",
-      "Super-pathway: ", selected_row$super_pathway, "\n",
-      "Sub-pathway: ", selected_row$subcategory, "\n",
-      "Group: ", selected_row$group, "\n\n",
-      "Net Gene Ratio: ", round(selected_row$gene_ratio, 3), "\n",
-      "GR-UP: ", ifelse(is.na(selected_row$gene_ratio_up), "NA", round(selected_row$gene_ratio_up, 3)), "\n",
-      "GR-DOWN: ", ifelse(is.na(selected_row$gene_ratio_down), "NA", round(selected_row$gene_ratio_down, 3)), "\n\n",
-      "DE Genes in Pathway: ", selected_row$n_de_genes_total, "\n",
-      "Total Pathway Size: ", selected_row$n_pathway_genes
-    )
+  observeEvent(input$pb_enrichment_request, {
+    req(rv$combined_filtered, rv$browser_hierarchy)
+    info <- input$pb_enrichment_request
+    group <- info$group
+    send_enrichment_overlay(rv$combined_filtered, rv$browser_hierarchy, group)
   })
 
-  output$pathway_genes <- DT::renderDataTable({
-    req(input$pathway_table_rows_selected)
+  send_enrichment_overlay <- function(filtered, hierarchy, group) {
+    df <- filtered[filtered$group == group, ]
+    if (nrow(df) == 0) {
+      session$sendCustomMessage("updateBrowserEnrichment", list())
+      return()
+    }
 
-    df <- filtered_pathways()
-    selected_row <- df[input$pathway_table_rows_selected, ]
+    enrichment <- list()
 
-    # Parse gene lists
-    up_genes <- if (!is.na(selected_row$overlapping_genes_up)) {
-      gsub("^UP:", "", selected_row$overlapping_genes_up)
-    } else { "" }
+    # CAll level
+    for (i in seq_len(nrow(df))) {
+      pw <- df$pathway[i]
+      dir <- if (!is.na(df$gene_ratio_up[i]) && !is.na(df$gene_ratio_down[i])) {
+        "mixed"
+      } else if (!is.na(df$gene_ratio_up[i])) {
+        "up"
+      } else {
+        "down"
+      }
+      gr <- round(df$gene_ratio[i], 3)
+      enrichment[[length(enrichment) + 1]] <- list(
+        name = pw, direction = dir, gene_ratio = gr, level = "CAll"
+      )
+    }
 
-    down_genes <- if (!is.na(selected_row$overlapping_genes_down)) {
-      gsub("^DOWN:", "", selected_row$overlapping_genes_down)
-    } else { "" }
+    # C1 level — aggregate from CAll children
+    c1_dirs <- list()
+    for (i in seq_len(nrow(df))) {
+      sub <- df$subcategory[i]
+      if (is.null(c1_dirs[[sub]])) c1_dirs[[sub]] <- character(0)
+      dir <- if (!is.na(df$gene_ratio_up[i]) && !is.na(df$gene_ratio_down[i])) {
+        "mixed"
+      } else if (!is.na(df$gene_ratio_up[i])) {
+        "up"
+      } else {
+        "down"
+      }
+      c1_dirs[[sub]] <- unique(c(c1_dirs[[sub]], dir))
+    }
+    for (sub in names(c1_dirs)) {
+      dirs <- c1_dirs[[sub]]
+      agg_dir <- if (length(dirs) > 1 || "mixed" %in% dirs) "mixed" else dirs[1]
+      enrichment[[length(enrichment) + 1]] <- list(
+        name = sub, direction = agg_dir, gene_ratio = NULL, level = "C1"
+      )
+    }
 
-    up_list <- if (nchar(up_genes) > 0) strsplit(up_genes, ",")[[1]] else character(0)
-    down_list <- if (nchar(down_genes) > 0) strsplit(down_genes, ",")[[1]] else character(0)
+    # P1 level — aggregate from C1
+    p1_dirs <- list()
+    for (i in seq_len(nrow(df))) {
+      sp <- df$super_pathway[i]
+      if (is.null(p1_dirs[[sp]])) p1_dirs[[sp]] <- character(0)
+      dir <- if (!is.na(df$gene_ratio_up[i]) && !is.na(df$gene_ratio_down[i])) {
+        "mixed"
+      } else if (!is.na(df$gene_ratio_up[i])) {
+        "up"
+      } else {
+        "down"
+      }
+      p1_dirs[[sp]] <- unique(c(p1_dirs[[sp]], dir))
+    }
+    for (sp in names(p1_dirs)) {
+      dirs <- p1_dirs[[sp]]
+      agg_dir <- if (length(dirs) > 1 || "mixed" %in% dirs) "mixed" else dirs[1]
+      enrichment[[length(enrichment) + 1]] <- list(
+        name = sp, direction = agg_dir, gene_ratio = NULL, level = "P1"
+      )
+    }
 
-    gene_df <- data.frame(
-      Gene = c(up_list, down_list),
-      Direction = c(rep("UP", length(up_list)), rep("DOWN", length(down_list))),
-      stringsAsFactors = FALSE
-    )
-
-    DT::datatable(
-      gene_df,
-      options = list(pageLength = 10, dom = "tp")
-    )
-  })
+    session$sendCustomMessage("updateBrowserEnrichment", enrichment)
+  }
 
   # ============================================================
   # Download Tab
@@ -3616,12 +5328,12 @@ output$l1_net_heatmap <- renderPlotly({
         geom_tile(color = "white") +
         geom_text(aes(label = round(mean_gr, 2)), size = 3) +
         scale_fill_gradient2(
-          low = "#2166AC", mid = "white", high = "#B2182B",
+          low = "#6366f1", mid = "white", high = "#e11d48",
           midpoint = 0, limits = c(-max_val, max_val)
         ) +
         theme_minimal() +
         theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
-        labs(title = "Level 1: Super-pathway Net Gene Ratios",
+        labs(title = "Super-Pathways: Net Gene Ratios",
              x = "Group", y = "Super-pathway")
 
       ggsave(file, p, width = 10, height = 12)
@@ -3654,13 +5366,13 @@ output$l1_net_heatmap <- renderPlotly({
         geom_tile(color = "white") +
         geom_text(aes(label = round(mean_gr, 2)), size = 2.5) +
         scale_fill_gradient2(
-          low = "#2166AC", mid = "white", high = "#B2182B",
+          low = "#6366f1", mid = "white", high = "#e11d48",
           midpoint = 0, limits = c(-max_val, max_val)
         ) +
         theme_minimal() +
         theme(axis.text.x = element_text(angle = 45, hjust = 1),
               axis.text.y = element_text(size = 8)) +
-        labs(title = "Level 2: Sub-pathway Net Gene Ratios",
+        labs(title = "Sub-pathways: Net Gene Ratios",
              x = "Group", y = "Sub-pathway")
 
       ggsave(file, p, width = 10, height = 14)
@@ -3690,7 +5402,7 @@ output$l1_net_heatmap <- renderPlotly({
                      color = "grey60") +
         geom_point(aes(size = abs(gene_ratio), color = direction), alpha = 0.8) +
         geom_vline(xintercept = 0, linetype = "dashed") +
-        scale_color_manual(values = c("UP" = "#D73027", "DOWN" = "#4575B4")) +
+        scale_color_manual(values = c("UP" = "#e11d48", "DOWN" = "#6366f1")) +
         facet_grid(super_pathway ~ ., scales = "free_y", space = "free_y") +
         theme_minimal() +
         labs(title = paste("Pathway Gene Ratios:", input$lollipop_group))

@@ -81,21 +81,17 @@ detect_fc_column <- function(df) {
 }
 
 
-#' Calculate Gene Ratio with Filtering
+#' Calculate Gene Ratio
 #'
-#' Calculates the gene ratio (proportion of pathway genes that are DE) with
-#' adaptive quality filtering.
+#' Calculates the gene ratio (proportion of pathway genes that are DE).
+#' Returns NULL only if zero DE genes overlap the pathway.
+#' All significance filtering is handled downstream by \code{filter_pathways()}.
 #'
 #' @param de_genes Data frame of differentially expressed genes
 #' @param pathway_genes Character vector of genes in the pathway
 #' @param gene_column Name of the gene column in de_genes
-#' @return List with gene_ratio, n_de_genes, n_pathway_genes, and de_genes, or NULL if filtered out
+#' @return List with gene_ratio, n_de_genes, n_pathway_genes, and de_genes, or NULL if no overlap
 #' @export
-#' @details
-#' Uses a 3-tier adaptive filtering system:
-#' - >= 3 DE genes: Always included (strong evidence)
-#' - 2 DE genes: Included if ratio > 8% (moderate evidence)
-#' - 1 DE gene: Included if ratio > 10% (weak but specific evidence)
 calculate_gene_ratio_filtered <- function(de_genes, pathway_genes, gene_column = "gene") {
   # Get DE genes in this pathway (case-insensitive matching)
   de_gene_list <- de_genes[[gene_column]]
@@ -109,15 +105,6 @@ calculate_gene_ratio_filtered <- function(de_genes, pathway_genes, gene_column =
   }
 
   gene_ratio <- n_de_genes / n_pathway_genes
-
-  # Apply 3-tier filtering criteria
-  keep_pathway <- (n_de_genes >= 3) ||                     # Strong evidence
-                  (n_de_genes == 2 && gene_ratio > 0.08) || # Moderate evidence
-                  (n_de_genes == 1 && gene_ratio > 0.1)     # Weak but specific
-
-  if (!keep_pathway) {
-    return(NULL)
-  }
 
   return(list(
     gene_ratio = gene_ratio,

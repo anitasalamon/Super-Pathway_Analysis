@@ -98,13 +98,15 @@ create_pathway_summary <- function(all_pathways_raw, full_pathway_table) {
 
 #' Filter Pathways
 #'
-#' Applies significance filters to pathway results based on three criteria:
+#' Applies significance filters to pathway results based on four criteria:
 #' 1. Minimum pathway size (gene set size)
-#' 2. Minimum number of DE genes within pathway
-#' 3. Minimum gene ratio in either direction (UP or DOWN)
+#' 2. Maximum pathway size (gene set size)
+#' 3. Minimum number of DE genes within pathway
+#' 4. Minimum gene ratio in either direction (UP or DOWN)
 #'
 #' @param pathway_level Data frame with pathway-level summaries
 #' @param min_pathway_size Minimum number of genes in pathway (default: 10)
+#' @param max_pathway_size Maximum number of genes in pathway (default: NULL, no limit)
 #' @param min_de_genes Minimum number of DE genes within pathway (default: 2)
 #' @param min_effect_size Minimum gene ratio threshold (default: 0.2).
 #'   A pathway passes if GR-UP >= threshold OR |GR-DOWN| >= threshold.
@@ -116,6 +118,7 @@ create_pathway_summary <- function(all_pathways_raw, full_pathway_table) {
 #' Pathways are considered significantly changed if ALL of the following are met:
 #' \itemize{
 #'   \item Pathway size >= min_pathway_size (default: 10 genes)
+#'   \item Pathway size <= max_pathway_size (default: no limit)
 #'   \item At least min_de_genes DE genes in pathway (default: 2 genes)
 #'   \item GR-UP >= min_effect_size OR |GR-DOWN| >= min_effect_size (default: 0.2)
 #' }
@@ -130,14 +133,18 @@ create_pathway_summary <- function(all_pathways_raw, full_pathway_table) {
 #' }
 filter_pathways <- function(pathway_level,
                            min_pathway_size = 10,
+                           max_pathway_size = NULL,
                            min_de_genes = 2,
                            min_effect_size = 0.2,
                            group_order = NULL) {
 
   message("Applying pathway significance filters:")
   message("  1. Pathway size >= ", min_pathway_size, " genes")
-  message("  2. DE genes in pathway >= ", min_de_genes)
-  message("  3. GR-UP >= ", min_effect_size, " OR |GR-DOWN| >= ", min_effect_size)
+  if (!is.null(max_pathway_size)) {
+    message("  2. Pathway size <= ", max_pathway_size, " genes")
+  }
+  message("  ", ifelse(is.null(max_pathway_size), "2", "3"), ". DE genes in pathway >= ", min_de_genes)
+  message("  ", ifelse(is.null(max_pathway_size), "3", "4"), ". GR-UP >= ", min_effect_size, " OR |GR-DOWN| >= ", min_effect_size)
   message("  Note: UP and DOWN ratios filtered independently")
 
   # First apply independent filtering to UP and DOWN ratios
@@ -185,9 +192,11 @@ filter_pathways <- function(pathway_level,
     dplyr::filter(
       # Criterion 1: Minimum pathway size
       n_pathway_genes >= min_pathway_size,
-      # Criterion 2: Minimum DE genes in pathway (use original total, checked before NA conversion)
+      # Criterion 2: Maximum pathway size (if specified)
+      if (!is.null(max_pathway_size)) n_pathway_genes <= max_pathway_size else TRUE,
+      # Criterion 3: Minimum DE genes in pathway (use original total, checked before NA conversion)
       n_de_genes_total >= min_de_genes,
-      # Criterion 3: At least one direction has significant ratio (not NA after filtering)
+      # Criterion 4: At least one direction has significant ratio (not NA after filtering)
       !is.na(gene_ratio_up) | !is.na(gene_ratio_down)
     )
 
