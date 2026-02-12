@@ -394,7 +394,26 @@ Scroll animations triggered by **Intersection Observer** (threshold: 0.12, rootM
 | Sub-pathways | Step 3 | Heatmap at subcategory (C1) level within selected P1 |
 | Lollipop Plots | Step 4 | Lollipop charts for individual pathway gene ratios |
 | Pathway Explorer | Step 5 | Interactive tree browser with search + enrichment overlay |
-| Download | Step 6 | Export filtered/raw results as CSV |
+| Download | Step 6 | Export filtered/raw CSV, summary CSV, and all plots as ZIP |
+
+### Download Tab (Step 6)
+
+**Conditional visibility:** Uses `conditionalPanel(condition = "output.analysis_done")` — before analysis, shows a "No Results Yet" message with a link back to Upload. After analysis, shows download buttons and analysis summary.
+
+**Data Files (CSV):**
+| Button ID | Content | Guard |
+|-----------|---------|-------|
+| `download_filtered_csv` | Pathways passing all significance thresholds | `req(rv$combined_filtered)` |
+| `download_all_csv` | Every pathway with DE gene overlap, no filters | `req(rv$combined_all)` |
+| `download_summary_csv` | Per-group summary (pathway counts, mean GR) | `req(rv$combined_filtered)` |
+
+**All Plots (ZIP) — `download_all_plots`:**
+- Super-pathway heatmap (PDF) — mean gene ratios across groups
+- Sub-pathway heatmap (PDF) — subcategory-level detail
+- Per-group lollipop plots (PDF each) — UP/DOWN gene ratios by pathway
+- All wrapped in `tryCatch()` for resilience; bundled via `zip()`
+
+**Analysis Summary panel** (`download_summary_info` renderUI): Species, Reactome version, groups analyzed, filtered/all pathway counts, super-pathway count, thresholds, timestamp.
 
 ### Pathway Browser (Step 5)
 
@@ -625,6 +644,13 @@ AnnotationDbi, org.Mm.eg.db (mouse), org.Hs.eg.db (human)
 - [x] **Stacking context fix** — removed `transform` from `.box:hover` and `fadeInUp` animation to prevent dropdown clipping
 - [x] **Enrichment group selector fix** — JS array-safety check for single-group edge case
 - [x] **Pathway Browser** — interactive tree with search, enrichment overlay, gene detail panel
+- [x] **Download tab fix** — all download buttons now functional:
+  - `conditionalPanel` shows "No Results Yet" before analysis, download content after
+  - `req()` guards on all download handlers prevent silent failures
+  - `download_all_csv` handler exports all unfiltered pathway results
+  - `download_summary_csv` handler exports per-group summary statistics
+  - `download_all_plots` handler generates super-pathway heatmap PDF, sub-pathway heatmap PDF, and per-group lollipop PDFs bundled into a ZIP
+  - `download_summary_info` renderUI shows analysis metadata (species, version, gene counts, thresholds, timestamp)
 
 ### Known CSS Considerations
 - `.box` must NOT have `transform` in base state or hover — creates stacking context that traps dropdown z-index
@@ -639,4 +665,3 @@ AnnotationDbi, org.Mm.eg.db (mouse), org.Hs.eg.db (human)
 - [ ] Dynamic version discovery from Reactome API
 - [ ] Multi-group comparison visualizations
 - [ ] PDF/HTML report export
-- [ ] the download analysis results doesnt work

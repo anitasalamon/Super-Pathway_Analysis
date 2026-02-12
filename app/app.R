@@ -3270,53 +3270,77 @@ ui <- dashboardPage(
       tabItem(
         tabName = "download",
 
-        fluidRow(
-          box(
-            title = "Download Analysis Results",
-            status = "primary",
-            solidHeader = TRUE,
-            width = 6,
+        # Message shown before analysis
+        conditionalPanel(
+          condition = "!output.analysis_done",
+          div(style = "text-align: center; padding: 60px 20px;",
+            icon("file-download", style = "font-size: 48px; color: #cbd5e1; margin-bottom: 16px;"),
+            h3(style = "color: #0f172a; font-weight: 700; margin-bottom: 8px;", "No Results Yet"),
+            p(style = "color: #64748b; font-size: 14px; max-width: 400px; margin: 0 auto 24px;",
+              "Run an analysis first to download your results. Go to Upload & Analyze to get started."),
+            tags$a(href = "#", onclick = "switchToTab('upload'); return false;",
+              class = "btn btn-success", icon("arrow-left"), " Go to Upload & Analyze")
+          )
+        ),
 
-            h4("Data Files"),
+        # Download content shown after analysis
+        conditionalPanel(
+          condition = "output.analysis_done",
+          fluidRow(
+            box(
+              title = span(icon("table"), " Data Files"),
+              width = 6,
 
-            downloadButton(
-              "download_filtered_csv",
-              "Download Filtered Results (CSV)",
-              class = "btn-primary btn-block",
-              style = "margin-bottom: 10px;"
+              p(style = "color: #64748b; font-size: 12px; margin-bottom: 16px;",
+                "Download your analysis results as CSV files."),
+
+              downloadButton(
+                "download_filtered_csv",
+                span(icon("filter"), " Filtered Results (CSV)"),
+                class = "btn-success btn-block",
+                style = "margin-bottom: 10px;"
+              ),
+              p(style = "color: #94a3b8; font-size: 11px; margin: -4px 0 12px 0;",
+                "Pathways passing all significance thresholds"),
+
+              downloadButton(
+                "download_all_csv",
+                span(icon("database"), " All Pathway Results (CSV)"),
+                class = "btn-info btn-block",
+                style = "margin-bottom: 10px;"
+              ),
+              p(style = "color: #94a3b8; font-size: 11px; margin: -4px 0 12px 0;",
+                "Every pathway with DE gene overlap, no filters applied"),
+
+              downloadButton(
+                "download_summary_csv",
+                span(icon("chart-pie"), " Summary Statistics (CSV)"),
+                class = "btn-info btn-block"
+              ),
+              p(style = "color: #94a3b8; font-size: 11px; margin: -4px 0 12px 0;",
+                "Per-group summary with pathway counts and mean gene ratios"),
+
+              hr(),
+
+              p(style = "color: #64748b; font-size: 12px; margin-bottom: 16px;",
+                "Download plots generated during analysis."),
+
+              downloadButton(
+                "download_all_plots",
+                span(icon("images"), " All Plots (ZIP)"),
+                class = "btn-success btn-block",
+                style = "margin-bottom: 10px;"
+              ),
+              p(style = "color: #94a3b8; font-size: 11px; margin: -4px 0 0 0;",
+                "Super-pathway heatmap, sub-pathway heatmap, and lollipop plots as PDF")
             ),
 
-            downloadButton(
-              "download_all_csv",
-              "Download All Pathway Results (CSV)",
-              class = "btn-info btn-block",
-              style = "margin-bottom: 10px;"
-            ),
+            box(
+              title = span(icon("clipboard-list"), " Analysis Summary"),
+              width = 6,
 
-            downloadButton(
-              "download_summary_csv",
-              "Download Summary Statistics (CSV)",
-              class = "btn-info btn-block"
-            ),
-
-            hr(),
-
-            h4("Plots"),
-
-            downloadButton(
-              "download_all_plots",
-              "Download All Plots (ZIP)",
-              class = "btn-success btn-block"
+              uiOutput("download_summary_info")
             )
-          ),
-
-          box(
-            title = "Analysis Summary",
-            status = "info",
-            solidHeader = TRUE,
-            width = 6,
-
-            tableOutput("download_summary_table")
           )
         )
       )
@@ -5252,30 +5276,52 @@ output$l1_net_heatmap <- renderPlotly({
   # Download Tab
   # ============================================================
 
-  output$download_summary_table <- renderTable({
-    req(rv$analysis_complete)
+  # Flag for conditionalPanel: is analysis done?
+  output$analysis_done <- reactive({ isTRUE(rv$analysis_complete) })
+  outputOptions(output, "analysis_done", suspendWhenHidden = FALSE)
 
-    summary_df <- data.frame(
-      Metric = c("Total Groups", "Total Significant Pathways",
-                 "Super-pathways", "Species", "P-value Threshold", "Min Gene Ratio"),
-      Value = c(
-        length(rv$groups),
-        nrow(rv$combined_filtered),
-        length(unique(rv$combined_filtered$super_pathway)),
-        input$species,
-        input$padj_threshold,
-        input$min_effect_size
+  # Download summary info panel
+  output$download_summary_info <- renderUI({
+    req(rv$analysis_complete, rv$combined_filtered)
+
+    n_groups <- length(rv$groups)
+    n_filtered <- nrow(rv$combined_filtered)
+    n_all <- if (!is.null(rv$combined_all)) nrow(rv$combined_all) else 0
+    n_sp <- length(unique(rv$combined_filtered$super_pathway))
+
+    make_row <- function(label, value) {
+      div(style = "display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #f1f5f9;",
+        span(style = "color: #64748b; font-size: 13px;", label),
+        span(style = "color: #0f172a; font-size: 13px; font-weight: 600;", value)
+      )
+    }
+
+    tagList(
+      make_row("Species", input$species),
+      make_row("Reactome Version", input$reactome_version),
+      make_row("Groups Analyzed", n_groups),
+      make_row("Filtered Pathways", n_filtered),
+      make_row("All Pathways (raw)", n_all),
+      make_row("Super-Pathways", n_sp),
+      make_row("P-adj Threshold", input$padj_threshold),
+      make_row("Min Gene Ratio", input$min_effect_size),
+      make_row("Min Pathway Size", input$min_pathway_size),
+      make_row("Min DE Genes", input$min_de_genes),
+      div(style = "padding-top: 12px;",
+        p(style = "color: #94a3b8; font-size: 11px; margin: 0;",
+          icon("clock"), paste(" Analysis completed", format(Sys.time(), "%b %d, %Y at %I:%M %p")))
       )
     )
-
-    summary_df
   })
+
+  # --- CSV Downloads ---
 
   output$download_filtered_csv <- downloadHandler(
     filename = function() {
       paste0("SuperPathway_Filtered_Results_", Sys.Date(), ".csv")
     },
     content = function(file) {
+      req(rv$combined_filtered)
       write.csv(rv$combined_filtered, file, row.names = FALSE)
     }
   )
@@ -5285,6 +5331,7 @@ output$l1_net_heatmap <- renderPlotly({
       paste0("SuperPathway_All_Results_", Sys.Date(), ".csv")
     },
     content = function(file) {
+      req(rv$combined_all)
       write.csv(rv$combined_all, file, row.names = FALSE)
     }
   )
@@ -5294,6 +5341,7 @@ output$l1_net_heatmap <- renderPlotly({
       paste0("SuperPathway_Summary_", Sys.Date(), ".csv")
     },
     content = function(file) {
+      req(rv$combined_filtered)
       summary_df <- rv$combined_filtered %>%
         dplyr::group_by(group) %>%
         dplyr::summarise(
@@ -5416,14 +5464,90 @@ output$l1_net_heatmap <- renderPlotly({
       paste0("SuperPathway_Plots_", Sys.Date(), ".zip")
     },
     content = function(file) {
-      temp_dir <- tempdir()
+      req(rv$combined_filtered)
+      temp_dir <- file.path(tempdir(), paste0("plots_", format(Sys.time(), "%Y%m%d%H%M%S")))
+      dir.create(temp_dir, showWarnings = FALSE, recursive = TRUE)
       plot_files <- c()
 
-      # Generate all plots
-      # ... (simplified for now)
+      # 1. Super-pathway heatmap
+      tryCatch({
+        sp_summary <- rv$combined_filtered %>%
+          dplyr::group_by(super_pathway, group) %>%
+          dplyr::summarise(mean_gr = mean(gene_ratio, na.rm = TRUE), .groups = "drop")
+        max_val <- max(abs(sp_summary$mean_gr), na.rm = TRUE)
+        if (max_val == 0) max_val <- 1
+
+        p1 <- ggplot(sp_summary, aes(x = group, y = super_pathway, fill = mean_gr)) +
+          geom_tile(color = "white") +
+          geom_text(aes(label = round(mean_gr, 2)), size = 3) +
+          scale_fill_gradient2(low = "#6366f1", mid = "white", high = "#e11d48",
+                               midpoint = 0, limits = c(-max_val, max_val)) +
+          theme_minimal() +
+          theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+          labs(title = "Super-Pathways: Net Gene Ratios", x = "Group", y = "Super-pathway", fill = "Gene Ratio")
+
+        f1 <- file.path(temp_dir, "01_SuperPathway_Heatmap.pdf")
+        ggsave(f1, p1, width = 10, height = 12)
+        plot_files <- c(plot_files, f1)
+      }, error = function(e) message("Skipping super-pathway heatmap: ", e$message))
+
+      # 2. Sub-pathway heatmap
+      tryCatch({
+        subcat_summary <- rv$combined_filtered %>%
+          dplyr::group_by(subcategory, group) %>%
+          dplyr::summarise(mean_gr = mean(gene_ratio, na.rm = TRUE), .groups = "drop")
+        max_val2 <- max(abs(subcat_summary$mean_gr), na.rm = TRUE)
+        if (max_val2 == 0) max_val2 <- 1
+
+        p2 <- ggplot(subcat_summary, aes(x = group, y = subcategory, fill = mean_gr)) +
+          geom_tile(color = "white") +
+          geom_text(aes(label = round(mean_gr, 2)), size = 2.5) +
+          scale_fill_gradient2(low = "#6366f1", mid = "white", high = "#e11d48",
+                               midpoint = 0, limits = c(-max_val2, max_val2)) +
+          theme_minimal() +
+          theme(axis.text.x = element_text(angle = 45, hjust = 1),
+                axis.text.y = element_text(size = 7)) +
+          labs(title = "Sub-pathways: Net Gene Ratios", x = "Group", y = "Sub-pathway", fill = "Gene Ratio")
+
+        f2 <- file.path(temp_dir, "02_SubPathway_Heatmap.pdf")
+        ggsave(f2, p2, width = 10, height = max(10, length(unique(subcat_summary$subcategory)) * 0.2))
+        plot_files <- c(plot_files, f2)
+      }, error = function(e) message("Skipping sub-pathway heatmap: ", e$message))
+
+      # 3. Lollipop plots (one per group)
+      for (grp in rv$groups) {
+        tryCatch({
+          plot_data <- rv$combined_filtered[rv$combined_filtered$group == grp, ]
+          plot_long <- plot_data %>%
+            dplyr::select(super_pathway, pathway, gene_ratio_up, gene_ratio_down) %>%
+            tidyr::pivot_longer(cols = c(gene_ratio_up, gene_ratio_down),
+                                names_to = "direction", values_to = "gene_ratio") %>%
+            dplyr::filter(!is.na(gene_ratio)) %>%
+            dplyr::mutate(direction = ifelse(direction == "gene_ratio_up", "UP", "DOWN"))
+
+          if (nrow(plot_long) == 0) next
+
+          p3 <- ggplot(plot_long, aes(x = gene_ratio, y = reorder(pathway, gene_ratio))) +
+            geom_segment(aes(x = 0, xend = gene_ratio, yend = reorder(pathway, gene_ratio)),
+                         color = "grey60") +
+            geom_point(aes(size = abs(gene_ratio), color = direction), alpha = 0.8) +
+            geom_vline(xintercept = 0, linetype = "dashed") +
+            scale_color_manual(values = c("UP" = "#e11d48", "DOWN" = "#6366f1")) +
+            facet_grid(super_pathway ~ ., scales = "free_y", space = "free_y") +
+            theme_minimal() +
+            labs(title = paste("Pathway Gene Ratios:", grp), x = "Gene Ratio", y = NULL)
+
+          safe_name <- gsub("[^A-Za-z0-9_-]", "_", grp)
+          f3 <- file.path(temp_dir, paste0("03_Lollipop_", safe_name, ".pdf"))
+          ggsave(f3, p3, width = 12, height = max(8, nrow(plot_long) * 0.18))
+          plot_files <- c(plot_files, f3)
+        }, error = function(e) message("Skipping lollipop for ", grp, ": ", e$message))
+      }
 
       # Create zip
-      zip(file, plot_files, flags = "-j")
+      if (length(plot_files) > 0) {
+        zip(file, plot_files, flags = "-j")
+      }
     }
   )
 }
