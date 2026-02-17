@@ -3647,7 +3647,7 @@ ui <- dashboardPage(
             condition = "input.afc_select_mode == 'top_pct'",
             div(class = "afc-selection-row",
               div(style = "min-width: 220px;",
-                sliderInput("afc_top_pct", "Top % by Combined Score:",
+                sliderInput("afc_top_pct", "Top % by PIS (Impact Score):",
                             min = 1, max = 100, value = 10, step = 1)
               ),
               span(style = "font-size: 12px; color: #64748b;",
@@ -3720,10 +3720,7 @@ ui <- dashboardPage(
 
           div(class = "afc-plot-footnote",
             icon("info-circle", style = "opacity: 0.5;"),
-            " Each point is a terminal pathway (unfiltered). X = Range of Change (total gene ratio). ",
-            "Y = Magnitude of Change (mean |log2FC|). ",
-            "Top-right pathways have both broad and strong regulation. ",
-            "Point size = DE gene count. Hover for details."
+            " Each point is a terminal pathway (unfiltered). Point size reflects DE gene count. Hover for details. See Methodology (Eq. 6\u20138) for definitions."
           ),
 
           # Selected Pathways Table
@@ -5949,8 +5946,8 @@ output$l1_net_heatmap <- renderPlotly({
                               breaks = scales::breaks_pretty(n = 4)) +
         labs(
           title = paste("Pathway Change:", input$afc_group),
-          x = "Range of Change (Gene Ratio)",
-          y = "Magnitude of Change (Average |log2FC|)",
+          x = "Range (Absolute GR)",
+          y = "Magnitude (Average |log2FC|)",
           color = "Super-pathway"
         ) +
         guides(
@@ -7130,8 +7127,8 @@ output$l1_net_heatmap <- renderPlotly({
         scale_size_continuous(range = c(2, 10), name = "#DE Genes") +
         labs(
           title = paste("Pathway Change:", input$afc_group),
-          x = "Range of Change (Gene Ratio)",
-          y = "Magnitude of Change (Average |log2FC|)",
+          x = "Range (Absolute GR)",
+          y = "Magnitude (Average |log2FC|)",
           color = "Super-pathway"
         ) +
         guides(
@@ -7208,8 +7205,8 @@ output$l1_net_heatmap <- renderPlotly({
               scale_size_continuous(range = c(2, 10)) +
               theme_minimal() +
               labs(title = paste("Pathway Change:", grp),
-                   x = "Range of Change (Gene Ratio)",
-                   y = "Magnitude of Change (Average |log2FC|)")
+                   x = "Range (Absolute GR)",
+                   y = "Magnitude (Average |log2FC|)")
 
             safe_name <- gsub("[^A-Za-z0-9_-]", "_", grp)
             f2 <- file.path(temp_dir, paste0("02_Pathway_Change_", safe_name, ".pdf"))
