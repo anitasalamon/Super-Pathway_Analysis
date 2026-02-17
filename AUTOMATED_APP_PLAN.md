@@ -223,6 +223,21 @@ Aggregates the raw UP/DOWN rows into pathway-level summaries:
 - Separate gene lists for UP and DOWN overlapping genes
 - Pathway name cleanup via hierarchy lookup tables (P1.Pathway, C1.Pathway, CAll.Pathway)
 
+### Step 7b: Pathway Impact Score (PIS)
+
+A composite metric combining range and magnitude:
+
+```
+PIS_X = AGR_X × AFC_X
+```
+
+Where `AGR_X = GR-UP_X + |GR-DOWN_X|` (Aggregate Gene Ratio, i.e., range/breadth) and `AFC_X` is the average fold change magnitude. PIS ranks pathways by both how broadly and how intensely they are affected. Used for:
+- Default ranking in the selected pathways table
+- "Top %" selection mode cutoff on the Pathway Change scatter
+- Displayed as "PIS" in table headers and "Impact (PIS)" in hover text
+
+Internally stored as `combined_score = breadth * afc` in the reactive data.
+
 ### Step 8: Filter Pathways (`R/summarize.R:filter_pathways`)
 
 **This is the ONLY filtering step.** All pathway size and significance thresholds are applied here with user-configurable parameters.
@@ -234,7 +249,7 @@ Four criteria — a pathway must meet ALL of them:
 | 1 | Pathway size ≥ minimum | 10 genes | `min_pathway_size` |
 | 2 | Pathway size ≤ maximum | No limit | `max_pathway_size` |
 | 3 | DE genes in pathway ≥ minimum | 2 genes | `min_de_genes` |
-| 4 | GR-UP ≥ threshold OR \|GR-DOWN\| ≥ threshold | 0.2 (20%) | `min_effect_size` |
+| 4 | GR-UP ≥ threshold OR \|GR-DOWN\| ≥ threshold (equivalently, AGR ≥ threshold in at least one direction) | 0.2 (20%) | `min_effect_size` |
 
 **Independent directional filtering:** UP and DOWN are evaluated separately. A pathway can pass in one direction but not the other. Directions that don't meet the `min_effect_size` threshold have their gene ratio, gene count, and gene list set to `NA`. This means:
 - A pathway with GR-UP = 0.25 and GR-DOWN = -0.05 passes as UP-only (DOWN set to NA)
@@ -393,7 +408,7 @@ Scroll animations triggered by **Intersection Observer** (threshold: 0.12, rootM
 | Super-Pathways | Step 2 | Heatmap at super-pathway (P1) level — MGR and SGR |
 | Sub-pathways | Step 3 | Heatmap at subcategory (C1) level within selected P1 |
 | Lollipop Plots | Step 4 | Lollipop charts for individual pathway gene ratios |
-| Pathway Explorer | Step 5 | Interactive tree browser with search + enrichment overlay |
+| Pathway Explorer | Step 5 | Tree browser + Pathway Change scatter (AGR vs AFC with quadrants, centroids, PIS) |
 | Download | Step 6 | Export filtered/raw CSV, summary CSV, and all plots as ZIP |
 
 ### Download Tab (Step 6)
@@ -424,6 +439,43 @@ Full client-side tree browser with:
 - **Enrichment overlay** — After analysis, overlay gene ratios on the tree with UP/DOWN/MIXED badges
 - **Stats bar** — Shows count of super-pathways, sub-pathways, terminal pathways
 - **Enrichment group selector** — Native `<select>` with array-safety fix (handles single-group edge case where R sends a string instead of array)
+
+### Pathway Change Scatter (within Pathway Explorer)
+
+Plots all ~2,000 terminal pathways for a selected group on a 2D scatter: **AGR** (Range, X-axis) vs **AFC** (Magnitude, Y-axis). Points are colored by super-pathway and sized by DE gene count.
+
+**Toolbar controls:**
+- Group selector dropdown
+- Selection mode: None / Threshold / Top %
+- "Explore Selected" button (visible when selection active)
+- **Quadrants** checkbox — toggles median-based quadrant lines + corner annotations
+- **Centroids** checkbox — toggles super-pathway centroid overlay
+- Customize Colors button (colourpicker per super-pathway)
+- Plot (PDF) and CSV download buttons
+
+**Selection modes:**
+- **None** — all points colored by super-pathway
+- **Threshold** — sliders for min AGR and min AFC; selected points highlighted, rest muted
+- **Top %** — slider for top N% by PIS (`combined_score`); cutoff via `quantile()`
+
+**Quadrant annotations** (toggle: `afc_show_quadrants`):
+- Median-based dividing lines (dotted, `#cbd5e1`) — adapts to each dataset
+- Four corner labels: "High Range / High Magnitude", "Low Range / High Magnitude", etc.
+- Muted italic text (`#94a3b8`, size 2.8) — won't interfere with threshold dashed lines
+
+**Super-pathway centroid overlay** (toggle: `afc_show_centroids`):
+- Computes mean AGR and mean AFC per super-pathway
+- Displayed as filled diamonds (shape 18, size 6) colored by super-pathway palette
+- Labels via `ggrepel::geom_text_repel()` with `max.overlaps = 29`
+- Hover text shows: super-pathway name, "centroid", mean AGR, mean AFC, pathway count
+- Provides a 30,000-foot view of where each super-pathway cluster sits
+
+**Selected pathways table** (below scatter):
+- Columns displayed as: Pathway, Super-pathway, Sub-pathway, AGR, AFC, #DE Genes, PIS
+- Default sorted by PIS descending
+- Only shown when selection mode is active and pathways are selected
+
+**PDF download** mirrors all interactive features (selection highlighting, quadrant annotations, centroids) based on current toggle states.
 
 ---
 
@@ -601,7 +653,7 @@ shiny, shinydashboard, shinyWidgets, colourpicker
 dplyr, tidyr, readr
 
 # Visualization
-ggplot2, plotly, RColorBrewer, scales, DT
+ggplot2, plotly, RColorBrewer, scales, DT, ggrepel
 
 # Bioinformatics
 AnnotationDbi, org.Mm.eg.db (mouse), org.Hs.eg.db (human)
@@ -651,6 +703,11 @@ AnnotationDbi, org.Mm.eg.db (mouse), org.Hs.eg.db (human)
   - `download_summary_csv` handler exports per-group summary statistics
   - `download_all_plots` handler generates super-pathway heatmap PDF, sub-pathway heatmap PDF, and per-group lollipop PDFs bundled into a ZIP
   - `download_summary_info` renderUI shows analysis metadata (species, version, gene counts, thresholds, timestamp)
+
+- [x] **Pathway Impact Score (PIS)** — composite metric `AGR × AFC` (Eq. 8 in methodology); displayed in hover text ("Impact (PIS)") and table headers; used for Top % selection and default table ranking
+- [x] **Quadrant annotations** — toggle checkbox adds median-based dotted lines + 4 corner labels (High/Low Range × High/Low Magnitude) to Pathway Change scatter; mirrored in PDF download
+- [x] **Super-pathway centroid overlay** — toggle checkbox displays mean AGR/AFC per super-pathway as filled diamonds (shape 18) with ggrepel labels; hover shows centroid stats; mirrored in PDF download
+- [x] **Selected pathways table renamed** — columns display as AGR, AFC, PIS (internal names unchanged)
 
 ### Known CSS Considerations
 - `.box` must NOT have `transform` in base state or hover — creates stacking context that traps dropdown z-index

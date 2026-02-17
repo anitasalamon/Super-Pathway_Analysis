@@ -91,10 +91,10 @@ ui <- dashboardPage(
 
       menuItem("Home", tabName = "about", icon = icon("home")),
       menuItem("Upload & Analyze", tabName = "upload", icon = icon("cloud-upload-alt")),
+      menuItem("Pathway Change", tabName = "afc_scatter", icon = icon("crosshairs")),
       menuItem("Super-Pathways", tabName = "heatmap_level1", icon = icon("th")),
       menuItem("Sub-pathways", tabName = "heatmap_level2", icon = icon("th-large")),
       menuItem("Lollipop Plots", tabName = "lollipop", icon = icon("chart-bar")),
-      menuItem("Pathway Explorer", tabName = "explorer", icon = icon("microscope")),
       menuItem("Download Results", tabName = "download", icon = icon("file-download"))
       # (Settings moved to Upload tab; sidebar hidden but kept for Shiny tab tracking)
     )
@@ -518,26 +518,26 @@ ui <- dashboardPage(
         /* tier-card styles removed — replaced by inline SVG diagram */
 
         .developer-card {
-          background: #0f172a;
-          color: #e4e4e7;
+          background: #ffffff;
+          color: #0f172a;
           border-radius: 16px;
           padding: 28px;
           margin: 10px 0;
-          border: 1px solid rgba(255,255,255,0.06);
+          border: 1px solid #e2e8f0;
         }
         .developer-card h4, .developer-card h5 {
-          color: #f1f5f9;
+          color: #0f172a;
           font-weight: 600;
           letter-spacing: -0.01em;
         }
         .developer-card a {
-          color: #60a5fa;
+          color: #2563eb;
           text-decoration: none;
           transition: color 0.15s ease;
         }
-        .developer-card a:hover { color: #f1f5f9; }
-        .developer-card hr { border-color: rgba(255,255,255,0.08); margin: 16px 0; }
-        .developer-card .fa, .developer-card .fas { color: #60a5fa; }
+        .developer-card a:hover { color: #1d4ed8; }
+        .developer-card hr { border-color: #e2e8f0; margin: 16px 0; }
+        .developer-card .fa, .developer-card .fas { color: #2563eb; }
 
         /* --- Inputs (shadcn) --- */
         .selectize-input {
@@ -1008,36 +1008,52 @@ ui <- dashboardPage(
           font-size: 12px; color: #52525b; cursor: pointer; margin: 0;
         }
 
+        /* Side-by-side layout */
+        .pb-split-container {
+          display: flex; gap: 16px; min-height: 500px;
+        }
+        .pb-split-left { flex: 3; min-width: 0; overflow: hidden; }
+        .pb-split-right { flex: 2; min-width: 0; }
+        @media (max-width: 992px) {
+          .pb-split-container { flex-direction: column; }
+        }
+
         /* Tree container */
         .pb-tree-container {
-          max-height: 600px; overflow-y: auto;
-          border: none; border-radius: 16px;
+          height: 100%; max-height: calc(100vh - 320px);
+          overflow-y: auto;
+          border: none; border-radius: 8px;
           padding: 4px;
           background: #f8fafc;
         }
 
-        /* P1 nodes */
-        .pb-p1 { margin-bottom: 2px; }
+        /* P1 nodes (super-pathways) */
+        .pb-p1 {
+          margin-bottom: 6px; padding-bottom: 6px;
+          border-bottom: 1px solid #e2e8f0;
+        }
+        .pb-p1:last-child { border-bottom: none; margin-bottom: 0; }
         .pb-p1-header {
           display: flex; align-items: center; gap: 8px;
-          padding: 10px 14px; cursor: pointer;
-          border-radius: 6px; font-size: 14px; font-weight: 600;
-          color: #0f172a; background: #ffffff; border: 1px solid transparent;
-          transition: all 0.15s;
+          padding: 11px 14px; cursor: pointer;
+          border-radius: 8px; font-size: 14px; font-weight: 700;
+          color: #0f172a; background: #ffffff; border: 1px solid #e2e8f0;
+          transition: all 0.15s; letter-spacing: -0.01em;
         }
-        .pb-p1-header:hover { background: #f1f5f9; border-color: #e2e8f0; }
+        .pb-p1-header:hover { background: #f1f5f9; border-color: #cbd5e1; }
         .pb-p1.expanded > .pb-p1-header {
-          background: #f8fafc; border-color: #e2e8f0; color: #0f172a;
+          background: #eef2ff; border-color: #c7d2fe; color: #0f172a;
         }
 
         /* C1 nodes */
         .pb-c1-list {
           max-height: 0; overflow: hidden;
           transition: max-height 0.35s cubic-bezier(0.4, 0, 0.2, 1);
-          padding-left: 20px;
+          padding-left: 8px; padding-top: 4px;
+          border-left: 1px solid #e2e8f0; margin-left: 18px;
         }
         .pb-p1.expanded > .pb-c1-list { max-height: 5000px; }
-        .pb-c1 { margin-top: 2px; }
+        .pb-c1 { margin-top: 3px; }
         .pb-c1-header {
           display: flex; align-items: center; gap: 8px;
           padding: 7px 12px; cursor: pointer;
@@ -1054,12 +1070,13 @@ ui <- dashboardPage(
         .pb-call-list {
           max-height: 0; overflow: hidden;
           transition: max-height 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-          padding-left: 20px;
+          padding-left: 6px;
+          border-left: 1px solid #f1f5f9; margin-left: 14px;
         }
         .pb-c1.expanded > .pb-call-list { max-height: 5000px; }
         .pb-call {
-          padding: 5px 12px; cursor: pointer;
-          border-radius: 6px; font-size: 12px;
+          padding: 4px 10px; cursor: pointer;
+          border-radius: 6px; font-size: 11.5px;
           color: #52525b; border: 1px solid transparent;
           transition: all 0.12s;
         }
@@ -1094,16 +1111,23 @@ ui <- dashboardPage(
 
         /* Detail panel */
         .pb-detail {
-          margin-top: 16px; padding: 16px 20px;
-          border: none; border-radius: 16px;
+          margin-top: 0; padding: 16px 20px;
+          border: none; border-radius: 8px;
           background: #f8fafc;
-          animation: pbSlideIn 0.2s ease-out;
+          border-left: 1px solid #e2e8f0;
+          height: 100%; max-height: calc(100vh - 320px);
+          overflow-y: auto;
+          display: flex; flex-direction: column;
         }
-        @keyframes pbSlideIn {
-          from { opacity: 0; transform: translateY(-8px); }
-          to { opacity: 1; transform: translateY(0); }
+        .pb-detail-empty {
+          display: flex; flex-direction: column; align-items: center;
+          justify-content: center; height: 100%; color: #94a3b8;
+          text-align: center; padding: 40px 20px;
         }
         .pb-detail-header {
+          position: sticky; top: 0; z-index: 1;
+          background: #f8fafc; padding-bottom: 8px;
+          border-bottom: 1px solid #e2e8f0;
           display: flex; align-items: center; gap: 10px; margin-bottom: 8px;
         }
         .pb-detail-title { font-size: 15px; font-weight: 600; color: #0f172a; }
@@ -1116,16 +1140,42 @@ ui <- dashboardPage(
         .pb-detail-path {
           font-size: 12px; color: #64748b; margin-bottom: 12px;
         }
+        .pb-detail-path .pb-path-p1 {
+          font-weight: 700; margin-right: 2px;
+        }
+        .pb-detail-path .pb-path-sep {
+          margin: 0 4px; color: #cbd5e1;
+        }
+        /* Empty state hierarchy diagram */
+        .pb-empty-hierarchy {
+          display: flex; flex-direction: column; gap: 4px; margin-bottom: 16px;
+        }
+        .pb-empty-level {
+          display: flex; align-items: center; gap: 6px; font-size: 11px; color: #94a3b8;
+        }
+        .pb-empty-block {
+          width: 32px; height: 8px; border-radius: 3px;
+        }
+        .pb-empty-level-1 .pb-empty-block { background: #2563eb; width: 40px; height: 10px; }
+        .pb-empty-level-2 .pb-empty-block { background: #60a5fa; width: 28px; }
+        .pb-empty-level-3 .pb-empty-block { background: #bfdbfe; width: 20px; }
         .pb-detail-gene-header {
           font-size: 12px; color: #52525b; margin-bottom: 8px;
         }
         .pb-detail-search-note {
           margin-left: 8px; color: #0f172a; font-weight: 500;
         }
+        .pb-detail-enrichment-info {
+          font-size: 11px; color: #64748b; padding: 6px 10px;
+          background: #f1f5f9; border-radius: 6px; margin-bottom: 8px;
+          font-family: 'SF Mono', 'Fira Code', monospace;
+        }
+        .pb-detail-enrichment-info .enrich-label { font-weight: 600; color: #475569; }
+        .pb-detail-enrichment-info .enrich-na { color: #94a3b8; font-style: italic; }
         .pb-gene-list {
           display: flex; flex-wrap: wrap; gap: 5px;
-          max-height: 400px; overflow-y: auto;
-          padding: 4px 0;
+          max-height: 250px; overflow-y: auto;
+          padding: 4px 0; flex: 0 1 auto;
         }
         .pb-gene-chip {
           display: inline-block; padding: 3px 8px;
@@ -1157,6 +1207,262 @@ ui <- dashboardPage(
         .pb-de-legend-up { background: #fff1f2; color: #e11d48; }
         .pb-de-legend-down { background: #eef2ff; color: #6366f1; }
 
+        /* Gene FC on chips */
+        .pb-gene-fc {
+          font-size: 9px; opacity: 0.75; margin-left: 3px;
+          font-weight: 400;
+        }
+        /* FC intensity levels — UP (rose) */
+        .pb-gene-chip.de-up.de-intensity-1 { background: rgba(225,29,72,0.08); }
+        .pb-gene-chip.de-up.de-intensity-2 { background: rgba(225,29,72,0.16); }
+        .pb-gene-chip.de-up.de-intensity-3 { background: rgba(225,29,72,0.24); }
+        .pb-gene-chip.de-up.de-intensity-4 { background: rgba(225,29,72,0.35); }
+        /* FC intensity levels — DOWN (indigo) */
+        .pb-gene-chip.de-down.de-intensity-1 { background: rgba(99,102,241,0.08); }
+        .pb-gene-chip.de-down.de-intensity-2 { background: rgba(99,102,241,0.16); }
+        .pb-gene-chip.de-down.de-intensity-3 { background: rgba(99,102,241,0.24); }
+        .pb-gene-chip.de-down.de-intensity-4 { background: rgba(99,102,241,0.35); }
+
+        /* Gene FC table */
+        .pb-gene-table-wrap {
+          margin-top: 12px; border-top: 1px solid #e2e8f0; padding-top: 12px;
+        }
+        .pb-gene-table-header {
+          display: flex; align-items: center; gap: 10px; margin-bottom: 8px;
+        }
+        .pb-gene-table-header label {
+          font-size: 12px; font-weight: 600; color: #334155; margin: 0;
+        }
+        .pb-gene-table-group-select {
+          font-size: 11px !important; padding: 2px 8px !important;
+          border: 1px solid #cbd5e1 !important;
+          border-radius: 6px !important; background: #fff !important;
+          color: #334155 !important;
+          min-width: 200px !important; max-width: 400px;
+          width: auto !important; height: auto !important;
+        }
+        .pb-gene-table {
+          width: 100%; border-collapse: collapse; font-size: 11px;
+          font-family: 'SF Mono', 'Fira Code', monospace;
+        }
+        .pb-gene-table th {
+          text-align: left; padding: 5px 8px; font-weight: 600;
+          color: #64748b; border-bottom: 2px solid #e2e8f0;
+          cursor: pointer; user-select: none; white-space: nowrap;
+          font-size: 10px; text-transform: uppercase; letter-spacing: 0.03em;
+        }
+        .pb-gene-table th:hover { color: #0f172a; }
+        .pb-gene-table th .sort-arrow { margin-left: 3px; font-size: 9px; }
+        .pb-gene-table td {
+          padding: 4px 8px; border-bottom: 1px solid #f1f5f9;
+        }
+        .pb-gene-table tr:hover td { background: #f8fafc; }
+        .pb-gene-table .fc-up { color: #e11d48; font-weight: 600; }
+        .pb-gene-table .fc-down { color: #6366f1; font-weight: 600; }
+        .pb-gene-table .padj-val { color: #64748b; }
+        .pb-gene-table .dir-badge {
+          font-size: 9px; font-weight: 700; padding: 1px 6px;
+          border-radius: 9999px; text-transform: uppercase;
+        }
+        .pb-gene-table .dir-badge.dir-up { background: #fff1f2; color: #e11d48; }
+        .pb-gene-table .dir-badge.dir-down { background: #eef2ff; color: #6366f1; }
+        .pb-gene-table-scroll {
+          max-height: 300px; overflow-y: auto; flex: 0 1 auto;
+        }
+
+        /* Scatter-selected tree nodes — uses --sp-color custom property */
+        .pb-call.scatter-selected {
+          border-left: 3px solid var(--sp-color, #f59e0b) !important;
+          background: var(--sp-bg, #fffbeb) !important;
+        }
+        .pb-call.scatter-selected::before {
+          content: '\\2605'; margin-right: 4px; color: var(--sp-color, #f59e0b); font-size: 11px;
+        }
+        /* Selected count badges on P1/C1 */
+        .pb-selected-count {
+          font-size: 10px; font-weight: 700; padding: 1px 7px;
+          border-radius: 9999px; background: #fef3c7; color: #92400e;
+          margin-left: 4px; flex-shrink: 0;
+        }
+        /* Selected pathways summary panel in browser */
+        .pb-sel-summary {
+          margin-bottom: 14px; padding: 14px 16px;
+          background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+          border: 1px solid #fde68a; border-radius: 10px;
+        }
+        .pb-sel-summary-header {
+          display: flex; align-items: center; justify-content: space-between;
+          margin-bottom: 10px;
+        }
+        .pb-sel-summary-title {
+          font-size: 13px; font-weight: 700; color: #78350f;
+        }
+        .pb-sel-summary-toggle {
+          font-size: 11px; color: #92400e; cursor: pointer; border: none;
+          background: #fff7ed; padding: 3px 10px; border-radius: 6px;
+          font-weight: 600;
+        }
+        .pb-sel-summary-toggle:hover { background: #ffedd5; }
+        .pb-sel-group {
+          margin-bottom: 8px;
+        }
+        .pb-sel-group:last-child { margin-bottom: 0; }
+        .pb-sel-group-header {
+          display: flex; align-items: center; gap: 6px;
+          font-size: 12px; font-weight: 700; margin-bottom: 4px; padding: 2px 0;
+        }
+        .pb-sel-group-dot {
+          width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+        }
+        .pb-sel-group-name { color: #0f172a; }
+        .pb-sel-group-count { font-size: 10px; color: #92400e; font-weight: 500; }
+        .pb-sel-group-items {
+          display: flex; flex-wrap: wrap; gap: 4px; padding-left: 16px;
+        }
+        .pb-sel-chip {
+          font-size: 11px; padding: 2px 8px; border-radius: 4px;
+          background: rgba(255,255,255,0.7); color: #44403c;
+          cursor: pointer; transition: all 0.12s;
+          border: 1px solid rgba(0,0,0,0.06); max-width: 260px;
+          overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .pb-sel-chip:hover { background: #fff; border-color: #f59e0b; color: #0f172a; }
+        /* Selection filter bar */
+        .pb-selected-filter-wrap {
+          display: flex; align-items: center; gap: 10px;
+          padding: 8px 14px; margin-bottom: 10px;
+          background: #fffbeb; border: 1px solid #fde68a;
+          border-radius: 10px; font-size: 12px;
+        }
+        .pb-selected-filter-badge {
+          font-weight: 700; color: #92400e;
+          background: #fef3c7; padding: 2px 8px; border-radius: 9999px;
+        }
+        .pb-selected-filter-label {
+          color: #78350f; font-weight: 500;
+        }
+        .pb-selected-filter-wrap label {
+          display: flex; align-items: center; gap: 4px;
+          font-size: 12px; color: #92400e; cursor: pointer; margin: 0;
+        }
+        .pb-selected-filter-wrap label input { margin: 0; }
+        .pb-selected-filter-clear {
+          margin-left: auto; border: 1px solid #fde68a;
+          background: #fff; color: #92400e; padding: 3px 10px;
+          border-radius: 6px; cursor: pointer; font-size: 11px; font-weight: 600;
+        }
+        .pb-selected-filter-clear:hover { background: #fef3c7; }
+
+        /* Pathway Change toolbar */
+        .afc-toolbar {
+          display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+          padding: 10px 16px; background: #fff; border: 1px solid #e2e8f0;
+          border-radius: 10px; margin-bottom: 12px;
+        }
+        .afc-toolbar .form-group { margin-bottom: 0; }
+        .afc-toolbar .control-label { font-size: 11px; color: #64748b; font-weight: 500; }
+        .afc-toolbar .selectize-input { min-height: 34px; }
+        .afc-toolbar-sep { width: 1px; height: 28px; background: #e2e8f0; flex-shrink: 0; }
+        .afc-toolbar-actions {
+          display: flex; align-items: center; gap: 8px; margin-left: auto;
+        }
+        .afc-toolbar .btn-sm { padding: 5px 10px; font-size: 12px; }
+        .afc-toolbar .checkbox { margin: 0; }
+        .afc-toolbar .checkbox label { font-size: 12px; color: #64748b; font-weight: 500; padding-left: 20px; }
+        .afc-explore-btn {
+          display: inline-flex; align-items: center; gap: 6px;
+          background: #f59e0b; color: #fff; border: none; padding: 6px 14px;
+          border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;
+          transition: background 0.15s;
+        }
+        .afc-explore-btn:hover { background: #d97706; }
+        .afc-explore-btn .fa, .afc-explore-btn .fas { font-size: 11px; }
+        .afc-action-count { font-size: 11px; color: #64748b; white-space: nowrap; }
+
+        /* Selection controls row */
+        .afc-selection-row {
+          display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+          padding: 8px 16px; background: #f8fafc; border: 1px solid #e2e8f0;
+          border-radius: 8px; margin-bottom: 12px;
+        }
+        .afc-selection-row .radio { margin: 0; }
+        .afc-selection-row .radio label { font-size: 12px; }
+        .afc-selection-row .form-group { margin-bottom: 0; }
+        .afc-selection-row .irs { width: 180px; }
+
+        /* Color panel — two-mode (palette / highlight) */
+        .afc-color-panel-wrap {
+          padding: 16px; background: #f8fafc; border: 1px solid #e2e8f0;
+          border-radius: 8px; margin-bottom: 12px;
+        }
+        .afc-color-mode-toggle {
+          display: flex; gap: 0; margin-bottom: 14px;
+          border: 1px solid #e2e8f0; border-radius: 6px; overflow: hidden;
+          width: fit-content;
+        }
+        .afc-mode-btn {
+          padding: 6px 18px; font-size: 12px; font-weight: 600;
+          border: none; background: #fff; color: #64748b; cursor: pointer;
+          transition: all 0.15s; border-right: 1px solid #e2e8f0;
+        }
+        .afc-mode-btn:last-child { border-right: none; }
+        .afc-mode-btn:hover { background: #f1f5f9; }
+        .afc-mode-btn.afc-mode-active {
+          background: #2563eb; color: #fff;
+        }
+        /* Palette swatches row */
+        .afc-palette-section { }
+        .afc-palette-row {
+          display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;
+        }
+        .afc-palette-swatch {
+          display: flex; flex-direction: column; align-items: center; gap: 4px;
+          padding: 8px 10px 6px; border: 2px solid #e2e8f0; border-radius: 8px;
+          background: #fff; cursor: pointer; transition: all 0.15s;
+          min-width: 64px;
+        }
+        .afc-palette-swatch:hover { border-color: #94a3b8; }
+        .afc-palette-swatch.active { border-color: #2563eb; box-shadow: 0 0 0 2px rgba(37,99,235,0.2); }
+        .afc-swatch-dots {
+          display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; max-width: 48px;
+        }
+        .afc-swatch-dot {
+          width: 8px; height: 8px; border-radius: 50%;
+        }
+        .afc-swatch-label {
+          font-size: 10px; font-weight: 600; color: #475569; white-space: nowrap;
+        }
+        /* Preview grid (shows color-to-pathway mapping) */
+        .afc-preview-grid {
+          display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 4px 0;
+        }
+        .afc-preview-item {
+          display: flex; align-items: center; gap: 5px; font-size: 11px; color: #475569;
+        }
+        .afc-preview-dot {
+          width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+        }
+        /* Highlight mode */
+        .afc-highlight-section { display: none; }
+        .afc-highlight-row {
+          display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px;
+        }
+        .afc-highlight-row > label {
+          font-size: 11px; font-weight: 600; color: #475569; margin: 0;
+        }
+        .afc-highlight-row .form-group { margin-bottom: 0; }
+        .afc-highlight-row .colourpicker-input-container { width: 60px; }
+        .afc-highlight-row select {
+          padding: 5px 8px; border: 1px solid #d4d4d8; border-radius: 6px;
+          font-size: 12px; background: #fff; min-width: 180px;
+        }
+
+        /* Plot footnote */
+        .afc-plot-footnote {
+          font-size: 11px; color: #94a3b8; padding: 8px 4px 0;
+          border-top: 1px solid #f1f5f9; margin-top: 4px;
+        }
+
         /* Enrichment overlay classes */
         .pb-enriched-up { border-left: 3px solid #e11d48 !important; }
         .pb-enriched-down { border-left: 3px solid #6366f1 !important; }
@@ -1179,19 +1485,16 @@ ui <- dashboardPage(
       # Tab switching — horizontal top nav + hidden sidebar sync
       tags$script(HTML("
         function switchToTab(tabName) {
-          // Activate tab content
-          $('.tab-pane').removeClass('active in');
-          $('#shiny-tab-' + tabName).addClass('active in');
+          // Click the hidden sidebar link to trigger Shiny's native tab mechanism
+          // This fires Bootstrap tab events that Shiny uses to unsuspend outputs
+          var sidebarLink = $('.sidebar-menu a[data-value=\"' + tabName + '\"]');
+          if (sidebarLink.length) {
+            sidebarLink.click();
+          }
           // Update top nav active state
           $('.top-nav-item').removeClass('active');
           $('.top-nav-item[data-tab=\"' + tabName + '\"]').addClass('active');
-          // Sync hidden sidebar (for Shiny's tab tracking)
-          $('.sidebar-menu li').removeClass('active');
-          var sidebarLink = $('.sidebar-menu a[data-value=\"' + tabName + '\"]');
-          if (sidebarLink.length) {
-            sidebarLink.closest('li').addClass('active');
-          }
-          // Tell Shiny which tab is active
+          // Tell Shiny which tab is active (backup)
           Shiny.setInputValue('sidebar', tabName, {priority: 'event'});
           // Scroll to top
           window.scrollTo(0, 0);
@@ -1251,6 +1554,14 @@ ui <- dashboardPage(
           var pbEnrichment = {}; // Enrichment overlay map
           var pbSearchGene = null; // Currently searched gene (for highlighting)
           var pbDebounceTimer = null;
+          var pbStoredGeneFcData = []; // Stored for group-switching in gene table
+          var pbStoredGroups = [];
+          var pbGeneTableSort = {col: 'absFC', dir: 'desc'}; // Default sort
+          var pbGeneTableGroup = null; // Currently selected group for gene table
+          var pbSelectedPathways = {}; // Scatter-selected pathway names
+          var pbFilterToSelected = false; // Whether to filter tree to selected only
+          var pbSpColors = {}; // Super-pathway color map (name -> hex)
+          var pbGroupingData = null; // Stored grouping data for summary panel live updates
 
           // ------ Custom message handlers ------
 
@@ -1262,14 +1573,18 @@ ui <- dashboardPage(
             // Hide enrichment controls on reload
             var ctrl = document.getElementById('pb_enrichment_controls');
             if (ctrl) ctrl.style.display = 'none';
+            // Reset detail panel to empty state
+            resetDetailToEmpty();
           });
 
           Shiny.addCustomMessageHandler('updateBrowserGeneList', function(data) {
             var genes = Array.isArray(data.genes) ? data.genes : (data.genes ? [data.genes] : []);
             var deUp = Array.isArray(data.deUp) ? data.deUp : (data.deUp ? [data.deUp] : []);
             var deDown = Array.isArray(data.deDown) ? data.deDown : (data.deDown ? [data.deDown] : []);
+            var geneFcData = data.geneFcData || [];
+            var groups = data.groups || [];
             renderDetailPanel(data.pathway, data.id, data.path, genes,
-              data.searchGene, deUp, deDown, data.enrichment);
+              data.searchGene, deUp, deDown, data.enrichment, geneFcData, groups);
           });
 
           Shiny.addCustomMessageHandler('updateBrowserSearchResults', function(data) {
@@ -1350,6 +1665,28 @@ ui <- dashboardPage(
             return d.innerHTML;
           }
 
+          function countSelectedInChildren(children) {
+            var count = 0;
+            if (!children) return 0;
+            for (var i = 0; i < children.length; i++) {
+              if (children[i].children) {
+                for (var j = 0; j < children[i].children.length; j++) {
+                  if (pbSelectedPathways[children[i].children[j].name]) count++;
+                }
+              }
+            }
+            return count;
+          }
+
+          function countSelectedInCAll(children) {
+            var count = 0;
+            if (!children) return 0;
+            for (var i = 0; i < children.length; i++) {
+              if (pbSelectedPathways[children[i].name]) count++;
+            }
+            return count;
+          }
+
           function renderTree() {
             var container = document.getElementById('pb_tree_container');
             if (!container) return;
@@ -1359,14 +1696,29 @@ ui <- dashboardPage(
               return;
             }
 
+            var hasSelection = Object.keys(pbSelectedPathways).length > 0;
+
             var html = '';
             for (var i = 0; i < pbTree.length; i++) {
               var p1 = pbTree[i];
+              var p1SelCount = hasSelection ? countSelectedInChildren(p1.children) : 0;
+
+              // Filter: skip P1 nodes with no selected descendants
+              if (pbFilterToSelected && hasSelection && p1SelCount === 0) continue;
+
               html += '<div class=\"pb-p1' + enrichClass(p1.name) + '\" data-p1=\"' + i + '\">';
-              html += '<div class=\"pb-p1-header\">';
+              var p1Color = pbSpColors[p1.name] || '';
+              var p1Style = '';
+              if (p1Color) {
+                p1Style = 'border-left:4px solid ' + p1Color + ';background:linear-gradient(90deg,' + hexToRgba(p1Color, 0.06) + ',transparent 60%);';
+              }
+              html += '<div class=\"pb-p1-header\"' + (p1Style ? ' style=\"' + p1Style + '\"' : '') + '>';
               html += '<span class=\"pb-chevron\">&#9654;</span>';
               html += '<span>' + esc(p1.name) + '</span>';
               html += enrichBadge(p1.name);
+              if (hasSelection && p1SelCount > 0) {
+                html += '<span class=\"pb-selected-count\">' + p1SelCount + ' selected</span>';
+              }
               html += '<span class=\"pb-badge\">' + (p1.nC1 || 0) + ' sub</span>';
               html += '<span class=\"pb-badge-genes\">' + (p1.genes || 0) + ' genes</span>';
               html += '</div>';
@@ -1375,11 +1727,19 @@ ui <- dashboardPage(
               if (p1.children) {
                 for (var j = 0; j < p1.children.length; j++) {
                   var c1 = p1.children[j];
+                  var c1SelCount = hasSelection ? countSelectedInCAll(c1.children) : 0;
+
+                  // Filter: skip C1 nodes with no selected descendants
+                  if (pbFilterToSelected && hasSelection && c1SelCount === 0) continue;
+
                   html += '<div class=\"pb-c1' + enrichClass(c1.name) + '\" data-c1=\"' + j + '\">';
                   html += '<div class=\"pb-c1-header\">';
                   html += '<span class=\"pb-chevron\">&#9654;</span>';
                   html += '<span>' + esc(c1.name) + '</span>';
                   html += enrichBadge(c1.name);
+                  if (hasSelection && c1SelCount > 0) {
+                    html += '<span class=\"pb-selected-count\">' + c1SelCount + ' selected</span>';
+                  }
                   var nCAll = c1.children ? c1.children.length : 0;
                   html += '<span class=\"pb-badge\">' + nCAll + ' pathways</span>';
                   html += '<span class=\"pb-badge-genes\">' + (c1.genes || 0) + ' genes</span>';
@@ -1389,7 +1749,20 @@ ui <- dashboardPage(
                   if (c1.children) {
                     for (var k = 0; k < c1.children.length; k++) {
                       var ca = c1.children[k];
-                      html += '<div class=\"pb-call' + enrichClass(ca.name) + '\" data-call=\"' + k + '\" data-name=\"' + esc(ca.name) + '\" data-id=\"' + esc(ca.id) + '\">';
+                      var isSelected = pbSelectedPathways[ca.name];
+
+                      // Filter: skip non-selected CAll pathways
+                      if (pbFilterToSelected && hasSelection && !isSelected) continue;
+
+                      var callCls = 'pb-call' + enrichClass(ca.name);
+                      var callStyle = '';
+                      if (isSelected) {
+                        callCls += ' scatter-selected';
+                        if (p1Color) {
+                          callStyle = '--sp-color:' + p1Color + ';--sp-bg:' + hexToRgba(p1Color, 0.08) + ';';
+                        }
+                      }
+                      html += '<div class=\"' + callCls + '\"' + (callStyle ? ' style=\"' + callStyle + '\"' : '') + ' data-call=\"' + k + '\" data-name=\"' + esc(ca.name) + '\" data-id=\"' + esc(ca.id) + '\">';
                       html += '<span>' + esc(ca.name) + '</span>';
                       html += enrichBadge(ca.name);
                       html += '<span class=\"pb-badge-genes\">' + (ca.genes || 0) + ' genes</span>';
@@ -1433,14 +1806,48 @@ ui <- dashboardPage(
 
           // ------ Detail panel ------
 
-          function renderDetailPanel(name, id, path, genes, searchGene, deUp, deDown, enrichment) {
+          function resetDetailToEmpty() {
+            var empty = document.getElementById('pb_detail_empty');
+            var content = document.getElementById('pb_detail_content');
+            if (empty) empty.style.display = 'flex';
+            if (content) content.style.display = 'none';
+          }
+
+          function renderDetailPanel(name, id, path, genes, searchGene, deUp, deDown, enrichment, geneFcData, groups) {
             var panel = document.getElementById('pb_detail_panel');
             if (!panel) return;
-            panel.style.display = 'block';
+            // Hide empty state, show content
+            var empty = document.getElementById('pb_detail_empty');
+            var content = document.getElementById('pb_detail_content');
+            if (empty) empty.style.display = 'none';
+            if (content) content.style.display = 'flex';
+
+            // Store for group switching
+            geneFcData = geneFcData || [];
+            groups = groups || [];
+            pbStoredGeneFcData = geneFcData;
+            pbStoredGroups = groups;
+            if (groups.length > 0 && !pbGeneTableGroup) pbGeneTableGroup = groups[0];
 
             document.getElementById('pb_detail_title').textContent = name;
             document.getElementById('pb_detail_id').textContent = id || '';
-            document.getElementById('pb_detail_path').innerHTML = path ? esc(path) : '';
+            // Colored breadcrumb: first segment (P1) gets super-pathway color
+            if (path) {
+              var segs = path.split(' > ');
+              var pathHtml = '';
+              for (var si = 0; si < segs.length; si++) {
+                if (si > 0) pathHtml += '<span class=\"pb-path-sep\">&#8250;</span>';
+                if (si === 0) {
+                  var pColor = pbSpColors[segs[si]] || '#0f172a';
+                  pathHtml += '<span class=\"pb-path-p1\" style=\"color:' + pColor + ';\">' + esc(segs[si]) + '</span>';
+                } else {
+                  pathHtml += esc(segs[si]);
+                }
+              }
+              document.getElementById('pb_detail_path').innerHTML = pathHtml;
+            } else {
+              document.getElementById('pb_detail_path').innerHTML = '';
+            }
 
             // Gene count + DE summary
             var countHtml = '<b>' + genes.length + '</b> genes in this pathway';
@@ -1451,21 +1858,41 @@ ui <- dashboardPage(
             }
             document.getElementById('pb_detail_gene_count').innerHTML = countHtml;
 
-            // Enrichment info line
+            // Enrichment info line (separate element)
+            var enrichInfoEl = document.getElementById('pb_detail_enrichment_info');
             var searchNote = document.getElementById('pb_detail_search_note');
+            var enrichOverlayActive = Object.keys(pbEnrichment).length > 0;
+
             if (enrichment && enrichment.groups) {
-              var parts = [];
-              if (enrichment.gr_up !== null) parts.push('GR-UP: ' + enrichment.gr_up);
-              if (enrichment.gr_down !== null) parts.push('GR-DOWN: ' + enrichment.gr_down);
+              var grUpVal = (enrichment.gr_up !== null && enrichment.gr_up !== undefined) ? enrichment.gr_up : '&mdash;';
+              var grDownVal = (enrichment.gr_down !== null && enrichment.gr_down !== undefined) ? enrichment.gr_down : '&mdash;';
               var grps = Array.isArray(enrichment.groups) ? enrichment.groups : [enrichment.groups];
-              parts.push('Groups: ' + grps.join(', '));
-              searchNote.textContent = parts.join(' | ');
-              searchNote.style.display = 'inline';
-            } else if (searchGene) {
+              enrichInfoEl.innerHTML = '<span class=\"enrich-label\">GR-UP:</span> ' + grUpVal +
+                ' &nbsp;&middot;&nbsp; <span class=\"enrich-label\">GR-DOWN:</span> ' + grDownVal +
+                ' &nbsp;&middot;&nbsp; <span class=\"enrich-label\">Group:</span> ' + esc(grps.join(', '));
+              enrichInfoEl.style.display = 'block';
+            } else if (enrichOverlayActive) {
+              enrichInfoEl.innerHTML = '<span class=\"enrich-na\">Not enriched in selected group</span>';
+              enrichInfoEl.style.display = 'block';
+            } else {
+              enrichInfoEl.style.display = 'none';
+            }
+
+            // Search highlight note
+            if (searchGene) {
               searchNote.textContent = '(highlighting: ' + searchGene + ')';
               searchNote.style.display = 'inline';
             } else {
               searchNote.style.display = 'none';
+            }
+
+            // Build FC lookup map: geneUpper -> {log2FC, padj, direction, group}
+            var fcMap = {};
+            for (var f = 0; f < geneFcData.length; f++) {
+              var fc = geneFcData[f];
+              var key = fc.gene.toUpperCase();
+              if (!fcMap[key]) fcMap[key] = [];
+              fcMap[key].push(fc);
             }
 
             // Build lookup sets for DE genes
@@ -1479,16 +1906,144 @@ ui <- dashboardPage(
             for (var i = 0; i < genes.length; i++) {
               var gUpper = genes[i].toUpperCase();
               var cls = 'pb-gene-chip';
-              if (upSet[gUpper]) cls += ' de-up';
-              else if (downSet[gUpper]) cls += ' de-down';
+              var isUp = upSet[gUpper];
+              var isDown = downSet[gUpper];
+              var tooltip = '';
+              var fcLabel = '';
+
+              if (isUp) cls += ' de-up';
+              else if (isDown) cls += ' de-down';
+
+              // Add FC intensity + label if available
+              if ((isUp || isDown) && fcMap[gUpper]) {
+                var best = fcMap[gUpper][0]; // first match
+                var absFC = Math.abs(best.log2FC);
+                var intensity = Math.min(4, Math.max(1, Math.ceil(absFC / 0.75)));
+                cls += ' de-intensity-' + intensity;
+                fcLabel = '<span class=\"pb-gene-fc\">' + (best.log2FC > 0 ? '+' : '') + best.log2FC.toFixed(2) + '</span>';
+                tooltip = 'log2FC: ' + best.log2FC.toFixed(3);
+                if (best.padj !== null && best.padj !== undefined) {
+                  tooltip += ' | padj: ' + best.padj.toExponential(1);
+                }
+                if (best.group) tooltip += ' | ' + best.group;
+              }
+
               if (sg && gUpper.indexOf(sg) !== -1) cls += ' highlighted';
-              geneHtml += '<span class=\"' + cls + '\">' + esc(genes[i]) + '</span>';
+              geneHtml += '<span class=\"' + cls + '\"' + (tooltip ? ' title=\"' + tooltip + '\"' : '') + '>' + esc(genes[i]) + fcLabel + '</span>';
             }
             document.getElementById('pb_detail_genes').innerHTML = geneHtml;
+
+            // Build gene FC table
+            var tableWrap = document.getElementById('pb_detail_gene_table');
+            if (!tableWrap) return;
+
+            if (geneFcData.length === 0) {
+              tableWrap.style.display = 'none';
+              return;
+            }
+
+            tableWrap.style.display = 'block';
+            renderGeneTable(tableWrap, geneFcData, groups);
           }
 
+          function renderGeneTable(container, fcData, groups) {
+            // Filter by selected group
+            var filtered = fcData;
+            if (pbGeneTableGroup && groups.length > 1) {
+              filtered = fcData.filter(function(d) { return d.group === pbGeneTableGroup; });
+            }
+
+            // Hide table if no DE genes after filtering
+            if (filtered.length === 0) {
+              container.style.display = 'none';
+              return;
+            }
+            container.style.display = 'block';
+
+            // Sort
+            var sortCol = pbGeneTableSort.col;
+            var sortDir = pbGeneTableSort.dir;
+            filtered.sort(function(a, b) {
+              var va, vb;
+              if (sortCol === 'gene') { va = a.gene.toUpperCase(); vb = b.gene.toUpperCase(); }
+              else if (sortCol === 'log2FC') { va = a.log2FC; vb = b.log2FC; }
+              else if (sortCol === 'padj') { va = a.padj || 1; vb = b.padj || 1; }
+              else if (sortCol === 'absFC') { va = Math.abs(a.log2FC); vb = Math.abs(b.log2FC); }
+              else if (sortCol === 'direction') { va = a.direction; vb = b.direction; }
+              else { va = Math.abs(a.log2FC); vb = Math.abs(b.log2FC); }
+              if (va < vb) return sortDir === 'asc' ? -1 : 1;
+              if (va > vb) return sortDir === 'asc' ? 1 : -1;
+              return 0;
+            });
+
+            var html = '<div class=\"pb-gene-table-header\">';
+            html += '<label>DE Genes</label>';
+            if (groups.length > 1) {
+              html += '<select class=\"pb-gene-table-group-select\" id=\"pb_gene_table_group\">';
+              for (var g = 0; g < groups.length; g++) {
+                var sel = (groups[g] === pbGeneTableGroup) ? ' selected' : '';
+                html += '<option value=\"' + esc(groups[g]) + '\"' + sel + '>' + esc(groups[g]) + '</option>';
+              }
+              html += '</select>';
+            }
+            html += '<span style=\"margin-left:auto;font-size:11px;color:#64748b;\">' + filtered.length + ' genes</span>';
+            html += '</div>';
+
+            function sortArrow(col) {
+              if (sortCol === col) return '<span class=\"sort-arrow\">' + (sortDir === 'asc' ? '&#9650;' : '&#9660;') + '</span>';
+              return '<span class=\"sort-arrow\" style=\"opacity:0.3;\">&#9650;</span>';
+            }
+
+            html += '<div class=\"pb-gene-table-scroll\"><table class=\"pb-gene-table\">';
+            html += '<thead><tr>';
+            html += '<th data-sort=\"gene\">Gene' + sortArrow('gene') + '</th>';
+            html += '<th data-sort=\"log2FC\">log2FC' + sortArrow('log2FC') + '</th>';
+            html += '<th data-sort=\"padj\">padj' + sortArrow('padj') + '</th>';
+            html += '<th data-sort=\"direction\">Direction' + sortArrow('direction') + '</th>';
+            html += '</tr></thead><tbody>';
+
+            for (var i = 0; i < filtered.length; i++) {
+              var d = filtered[i];
+              var fcCls = d.log2FC > 0 ? 'fc-up' : 'fc-down';
+              var dirCls = d.direction === 'UP' ? 'dir-up' : 'dir-down';
+              html += '<tr>';
+              html += '<td>' + esc(d.gene) + '</td>';
+              html += '<td class=\"' + fcCls + '\">' + (d.log2FC > 0 ? '+' : '') + d.log2FC.toFixed(3) + '</td>';
+              html += '<td class=\"padj-val\">' + (d.padj !== null && d.padj !== undefined ? d.padj.toExponential(1) : 'N/A') + '</td>';
+              html += '<td><span class=\"dir-badge ' + dirCls + '\">' + d.direction + '</span></td>';
+              html += '</tr>';
+            }
+
+            html += '</tbody></table></div>';
+            container.innerHTML = html;
+          }
+
+          // Gene table sort click handler
+          $(document).on('click', '.pb-gene-table th[data-sort]', function() {
+            var col = $(this).data('sort');
+            if (pbGeneTableSort.col === col) {
+              pbGeneTableSort.dir = pbGeneTableSort.dir === 'asc' ? 'desc' : 'asc';
+            } else {
+              pbGeneTableSort.col = col;
+              pbGeneTableSort.dir = (col === 'gene' || col === 'direction') ? 'asc' : 'desc';
+            }
+            var wrap = document.getElementById('pb_detail_gene_table');
+            if (wrap && pbStoredGeneFcData.length > 0) {
+              renderGeneTable(wrap, pbStoredGeneFcData, pbStoredGroups);
+            }
+          });
+
+          // Gene table group switcher
+          $(document).on('change', '#pb_gene_table_group', function() {
+            pbGeneTableGroup = this.value;
+            var wrap = document.getElementById('pb_detail_gene_table');
+            if (wrap && pbStoredGeneFcData.length > 0) {
+              renderGeneTable(wrap, pbStoredGeneFcData, pbStoredGroups);
+            }
+          });
+
           $(document).on('click', '#pb_detail_close', function() {
-            document.getElementById('pb_detail_panel').style.display = 'none';
+            resetDetailToEmpty();
             $('#pb_tree_container .pb-call.selected').removeClass('selected');
           });
 
@@ -1607,6 +2162,255 @@ ui <- dashboardPage(
             }
           }
 
+          // ------ Color helpers ------
+
+          function hexToRgba(hex, alpha) {
+            hex = hex.replace('#', '');
+            if (hex.length === 3) hex = hex[0]+hex[0]+hex[1]+hex[1]+hex[2]+hex[2];
+            var r = parseInt(hex.substring(0,2), 16);
+            var g = parseInt(hex.substring(2,4), 16);
+            var b = parseInt(hex.substring(4,6), 16);
+            return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
+          }
+
+          // ------ Color panel message handlers ------
+
+          Shiny.addCustomMessageHandler('initPaletteSwatches', function(data) {
+            // data = {palettes: [{name:'Set2', colors:['#66c2a5',...]}, ...], active: 'Set2'}
+            var palettes = data.palettes || [];
+            for (var i = 0; i < palettes.length; i++) {
+              var pal = palettes[i];
+              var el = document.getElementById('afc_swatch_' + pal.name);
+              if (!el) continue;
+              var dotsEl = el.querySelector('.afc-swatch-dots');
+              if (!dotsEl) continue;
+              var dotsHtml = '';
+              var nDots = Math.min(pal.colors.length, 8);
+              for (var d = 0; d < nDots; d++) {
+                dotsHtml += '<span class=\"afc-swatch-dot\" style=\"background:' + pal.colors[d] + ';\"></span>';
+              }
+              dotsEl.innerHTML = dotsHtml;
+            }
+            // Mark active
+            var swatches = document.querySelectorAll('.afc-palette-swatch');
+            for (var s = 0; s < swatches.length; s++) {
+              swatches[s].classList.toggle('active', swatches[s].id === 'afc_swatch_' + data.active);
+            }
+          });
+
+          Shiny.addCustomMessageHandler('afcActivePalette', function(data) {
+            var swatches = document.querySelectorAll('.afc-palette-swatch');
+            for (var s = 0; s < swatches.length; s++) {
+              swatches[s].classList.toggle('active', swatches[s].id === 'afc_swatch_' + data.name);
+            }
+          });
+
+          Shiny.addCustomMessageHandler('afcColorModeSwitch', function(data) {
+            var mode = data.mode; // 'palette' or 'highlight'
+            var palBtn = document.getElementById('afc_mode_palette');
+            var hlBtn = document.getElementById('afc_mode_highlight');
+            var palSec = document.getElementById('afc_palette_section');
+            var hlSec = document.getElementById('afc_highlight_section');
+            if (palBtn) palBtn.classList.toggle('afc-mode-active', mode === 'palette');
+            if (hlBtn) hlBtn.classList.toggle('afc-mode-active', mode === 'highlight');
+            if (palSec) palSec.style.display = mode === 'palette' ? 'block' : 'none';
+            if (hlSec) hlSec.style.display = mode === 'highlight' ? 'block' : 'none';
+          });
+
+          Shiny.addCustomMessageHandler('afcUpdatePreview', function(data) {
+            // data = {colors: {name: hex, ...}}
+            var grid = document.getElementById('afc_preview_grid');
+            if (!grid) return;
+            var html = '';
+            var colors = data.colors || {};
+            var names = Object.keys(colors);
+            for (var i = 0; i < names.length; i++) {
+              html += '<span class=\"afc-preview-item\">';
+              html += '<span class=\"afc-preview-dot\" style=\"background:' + colors[names[i]] + ';\"></span>';
+              html += esc(names[i]);
+              html += '</span>';
+            }
+            grid.innerHTML = html;
+          });
+
+          Shiny.addCustomMessageHandler('updateBrowserColors', function(data) {
+            // data = {colors: {name: hex, ...}}
+            pbSpColors = data.colors || {};
+            renderTree();
+            // Update summary panel dots if visible
+            if (pbGroupingData) {
+              var dots = document.querySelectorAll('.pb-sel-group-dot');
+              var headers = document.querySelectorAll('.pb-sel-group-header');
+              for (var i = 0; i < headers.length; i++) {
+                var nameEl = headers[i].querySelector('.pb-sel-group-name');
+                if (nameEl && pbSpColors[nameEl.textContent]) {
+                  var dot = headers[i].querySelector('.pb-sel-group-dot');
+                  if (dot) dot.style.background = pbSpColors[nameEl.textContent];
+                }
+              }
+            }
+          });
+
+
+          // ------ Scatter selection → Explorer ------
+
+          Shiny.addCustomMessageHandler('updateExplorerSelectedPathways', function(data) {
+            pbSelectedPathways = {};
+            var pathways = Array.isArray(data.pathways) ? data.pathways : [];
+            for (var i = 0; i < pathways.length; i++) {
+              pbSelectedPathways[pathways[i]] = true;
+            }
+            var count = pathways.length;
+
+            // Store grouping data for live color updates
+            pbGroupingData = (data.grouping && data.grouping.length > 0) ? data.grouping : null;
+
+            // Update filter bar
+            var bar = document.getElementById('pb_selected_filter_bar');
+            var badge = document.getElementById('pb_selected_filter_badge');
+            if (bar) bar.style.display = count > 0 ? 'flex' : 'none';
+            if (badge) badge.textContent = count;
+
+            // Build summary panel grouped by super-pathway
+            var sumPanel = document.getElementById('pb_sel_summary');
+            if (sumPanel) {
+              if (count > 0 && data.grouping && data.grouping.length > 0) {
+                var h = '<div class=\"pb-sel-summary-header\">';
+                h += '<span class=\"pb-sel-summary-title\">&#9733; ' + count + ' Selected Pathways</span>';
+                h += '<button class=\"pb-sel-summary-toggle\" onclick=\"var b=this.parentElement.nextElementSibling;b.style.display=b.style.display===\\x27none\\x27?\\x27block\\x27:\\x27none\\x27;this.textContent=b.style.display===\\x27none\\x27?\\x27Show\\x27:\\x27Hide\\x27;\">Hide</button>';
+                h += '</div>';
+                h += '<div class=\"pb-sel-summary-body\">';
+                var groups = Array.isArray(data.grouping) ? data.grouping : [data.grouping];
+                for (var g = 0; g < groups.length; g++) {
+                  var grp = groups[g];
+                  h += '<div class=\"pb-sel-group\">';
+                  h += '<div class=\"pb-sel-group-header\">';
+                  h += '<span class=\"pb-sel-group-dot\" style=\"background:' + (grp.color || '#94a3b8') + ';\"></span>';
+                  h += '<span class=\"pb-sel-group-name\">' + esc(grp.name) + '</span>';
+                  h += '<span class=\"pb-sel-group-count\">(' + grp.pathways.length + ')</span>';
+                  h += '</div>';
+                  h += '<div class=\"pb-sel-group-items\">';
+                  var pw = Array.isArray(grp.pathways) ? grp.pathways : [grp.pathways];
+                  for (var p = 0; p < pw.length; p++) {
+                    h += '<span class=\"pb-sel-chip\" data-pw=\"' + esc(pw[p]) + '\" title=\"' + esc(pw[p]) + '\">' + esc(pw[p]) + '</span>';
+                  }
+                  h += '</div></div>';
+                }
+                h += '</div>';
+                sumPanel.innerHTML = h;
+                sumPanel.style.display = 'block';
+              } else {
+                sumPanel.style.display = 'none';
+                sumPanel.innerHTML = '';
+              }
+            }
+
+            // Reset filter toggle
+            var toggle = document.getElementById('pb_selected_filter_toggle');
+            if (toggle) toggle.checked = false;
+            pbFilterToSelected = false;
+
+            // Re-render tree with selection markers
+            renderTree();
+
+            // Auto-expand P1/C1 nodes containing selected pathways (if <= 50)
+            if (count > 0 && count <= 50) {
+              autoExpandSelected();
+            }
+          });
+
+          // Clicking a chip in summary panel navigates to that pathway in tree
+          $(document).on('click', '.pb-sel-chip', function() {
+            var pwName = $(this).attr('data-pw');
+            if (!pwName) return;
+            // Find the pathway in tree and click it
+            var container = document.getElementById('pb_tree_container');
+            if (!container) return;
+            var callEls = container.querySelectorAll('.pb-call');
+            for (var i = 0; i < callEls.length; i++) {
+              if (callEls[i].getAttribute('data-name') === pwName) {
+                // Expand parent P1 and C1
+                var c1 = callEls[i].closest('.pb-c1');
+                var p1 = callEls[i].closest('.pb-p1');
+                if (p1) p1.classList.add('expanded');
+                if (c1) c1.classList.add('expanded');
+                // Select and scroll
+                $('#pb_tree_container .pb-call.selected').removeClass('selected');
+                callEls[i].classList.add('selected');
+                setTimeout(function() {
+                  callEls[i].scrollIntoView({behavior: 'smooth', block: 'center'});
+                }, 100);
+                // Trigger detail panel load
+                var c1Name = c1 ? c1.querySelector('.pb-c1-header span:nth-child(2)').textContent : '';
+                var p1Name = p1 ? p1.querySelector('.pb-p1-header span:nth-child(2)').textContent : '';
+                Shiny.setInputValue('pb_pathway_click', {
+                  name: pwName,
+                  id: callEls[i].getAttribute('data-id'),
+                  c1: c1Name,
+                  p1: p1Name,
+                  searchGene: null
+                }, {priority: 'event'});
+                return;
+              }
+            }
+          });
+
+          // Show/hide action bar below scatter plot
+          Shiny.addCustomMessageHandler('afcToggleActionBar', function(data) {
+            var bar = document.getElementById('afc_plot_actions');
+            var countEl = document.getElementById('afc_action_count');
+            if (bar) {
+              bar.style.display = data.show ? 'inline-flex' : 'none';
+              bar.style.alignItems = 'center';
+              bar.style.gap = '6px';
+            }
+            if (countEl && data.count !== undefined) {
+              countEl.textContent = data.count + ' pathway' + (data.count !== 1 ? 's' : '') + ' selected';
+            }
+          });
+
+          Shiny.addCustomMessageHandler('switchToExplorerTab', function(data) {
+            if (typeof switchToTab === 'function') switchToTab('afc_scatter');
+          });
+
+          function autoExpandSelected() {
+            var container = document.getElementById('pb_tree_container');
+            if (!container) return;
+            var p1Els = container.querySelectorAll('.pb-p1');
+            for (var i = 0; i < p1Els.length; i++) {
+              var hasSelected = p1Els[i].querySelector('.pb-call.scatter-selected');
+              if (hasSelected) {
+                p1Els[i].classList.add('expanded');
+                var c1Els = p1Els[i].querySelectorAll('.pb-c1');
+                for (var j = 0; j < c1Els.length; j++) {
+                  if (c1Els[j].querySelector('.pb-call.scatter-selected')) {
+                    c1Els[j].classList.add('expanded');
+                  }
+                }
+              }
+            }
+          }
+
+          // Filter bar toggle
+          $(document).on('change', '#pb_selected_filter_toggle', function() {
+            pbFilterToSelected = this.checked;
+            renderTree();
+            if (pbFilterToSelected) autoExpandSelected();
+          });
+
+          // Filter bar clear
+          $(document).on('click', '#pb_selected_filter_clear', function() {
+            pbSelectedPathways = {};
+            pbFilterToSelected = false;
+            var bar = document.getElementById('pb_selected_filter_bar');
+            if (bar) bar.style.display = 'none';
+            var toggle = document.getElementById('pb_selected_filter_toggle');
+            if (toggle) toggle.checked = false;
+            var sumPanel = document.getElementById('pb_sel_summary');
+            if (sumPanel) { sumPanel.style.display = 'none'; sumPanel.innerHTML = ''; }
+            renderTree();
+          });
+
           // ------ Enrichment toggle ------
 
           $(document).on('change', '#pb_enrichment_toggle', function() {
@@ -1641,18 +2445,18 @@ ui <- dashboardPage(
         tags$a(href = "#", onclick = "switchToTab('upload'); return false;",
                class = "top-nav-item", `data-tab` = "upload",
                span(class = "top-nav-step", "Step 1"), "Upload & Analyze"),
+        tags$a(href = "#", onclick = "switchToTab('afc_scatter'); return false;",
+               class = "top-nav-item", `data-tab` = "afc_scatter",
+               span(class = "top-nav-step", "Step 2"), "Pathway Change"),
         tags$a(href = "#", onclick = "switchToTab('heatmap_level1'); return false;",
                class = "top-nav-item", `data-tab` = "heatmap_level1",
-               span(class = "top-nav-step", "Step 2"), "Super-Pathways"),
+               span(class = "top-nav-step", "Step 3"), "Super-Pathways"),
         tags$a(href = "#", onclick = "switchToTab('heatmap_level2'); return false;",
                class = "top-nav-item", `data-tab` = "heatmap_level2",
-               span(class = "top-nav-step", "Step 3"), "Sub-pathways"),
+               span(class = "top-nav-step", "Step 4"), "Sub-pathways"),
         tags$a(href = "#", onclick = "switchToTab('lollipop'); return false;",
                class = "top-nav-item", `data-tab` = "lollipop",
-               span(class = "top-nav-step", "Step 4"), "Lollipop Plots"),
-        tags$a(href = "#", onclick = "switchToTab('explorer'); return false;",
-               class = "top-nav-item", `data-tab` = "explorer",
-               span(class = "top-nav-step", "Step 5"), "Pathway Explorer"),
+               span(class = "top-nav-step", "Step 5"), "Lollipop Plots"),
         tags$a(href = "#", onclick = "switchToTab('download'); return false;",
                class = "top-nav-item", `data-tab` = "download",
                span(class = "top-nav-step", "Step 6"), "Download")
@@ -1869,7 +2673,7 @@ ui <- dashboardPage(
               span(style = "color: #2563eb; font-size: 20px; font-weight: 800;", "3")),
             h3(style = "color: #0f172a; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 8px;", "Map to Reactome Pathways"),
             p(style = "color: #64748b; font-size: 15px; line-height: 1.7; margin: 0;",
-              "Each gene is mapped onto ~2,000 terminal pathways in the Reactome database. Gene Ratios quantify how much of each pathway is affected: the fraction of pathway genes that are differentially expressed.")
+              "Each gene is mapped onto ~2,000 terminal pathways in the Reactome database. For every pathway, we calculate the Range of Change \u2014 what fraction of its genes are differentially expressed \u2014 and the Magnitude of Change \u2014 the average fold-change intensity among DE genes.")
           ),
           div(style = "flex: 1; min-width: 280px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 28px; text-align: center;",
             div(style = "font-family: 'JetBrains Mono', monospace; font-size: 14px; color: #0f172a; background: #f8fafc; padding: 16px; border-radius: 10px; margin-bottom: 12px;",
@@ -1884,18 +2688,18 @@ ui <- dashboardPage(
             HTML(paste0(
               "<div style='padding: 20px;'>",
               "<div style='display: flex; justify-content: center; gap: 4px; margin-bottom: 6px;'>",
-              "<div style='background: #2563eb; color: #fff; padding: 8px 20px; border-radius: 10px; font-size: 13px; font-weight: 600;'>P1 Super-Pathway</div></div>",
+              "<div style='background: #2563eb; color: #fff; padding: 8px 20px; border-radius: 10px; font-size: 13px; font-weight: 600;'>Tier 1: Super-Pathway</div></div>",
               "<div style='width: 2px; height: 20px; background: #e2e8f0; margin: 0 auto;'></div>",
               "<div style='display: flex; justify-content: center; gap: 4px; margin-bottom: 6px;'>",
-              "<div style='background: #dbeafe; color: #1e40af; padding: 6px 14px; border-radius: 8px; font-size: 11px; font-weight: 500;'>C1</div>",
-              "<div style='background: #dbeafe; color: #1e40af; padding: 6px 14px; border-radius: 8px; font-size: 11px; font-weight: 500;'>C1</div>",
-              "<div style='background: #dbeafe; color: #1e40af; padding: 6px 14px; border-radius: 8px; font-size: 11px; font-weight: 500;'>C1</div></div>",
+              "<div style='background: #dbeafe; color: #1e40af; padding: 6px 14px; border-radius: 8px; font-size: 11px; font-weight: 500;'>Tier 2</div>",
+              "<div style='background: #dbeafe; color: #1e40af; padding: 6px 14px; border-radius: 8px; font-size: 11px; font-weight: 500;'>Tier 2</div>",
+              "<div style='background: #dbeafe; color: #1e40af; padding: 6px 14px; border-radius: 8px; font-size: 11px; font-weight: 500;'>Tier 2</div></div>",
               "<div style='display: flex; justify-content: center; gap: 2px; margin-top: 6px;'>",
-              "<div style='background: #f1f5f9; color: #64748b; padding: 4px 8px; border-radius: 6px; font-size: 9px;'>CAll</div>",
-              "<div style='background: #f1f5f9; color: #64748b; padding: 4px 8px; border-radius: 6px; font-size: 9px;'>CAll</div>",
-              "<div style='background: #f1f5f9; color: #64748b; padding: 4px 8px; border-radius: 6px; font-size: 9px;'>CAll</div>",
-              "<div style='background: #f1f5f9; color: #64748b; padding: 4px 8px; border-radius: 6px; font-size: 9px;'>CAll</div>",
-              "<div style='background: #f1f5f9; color: #64748b; padding: 4px 8px; border-radius: 6px; font-size: 9px;'>CAll</div>",
+              "<div style='background: #f1f5f9; color: #64748b; padding: 4px 8px; border-radius: 6px; font-size: 9px;'>Tier 3</div>",
+              "<div style='background: #f1f5f9; color: #64748b; padding: 4px 8px; border-radius: 6px; font-size: 9px;'>Tier 3</div>",
+              "<div style='background: #f1f5f9; color: #64748b; padding: 4px 8px; border-radius: 6px; font-size: 9px;'>Tier 3</div>",
+              "<div style='background: #f1f5f9; color: #64748b; padding: 4px 8px; border-radius: 6px; font-size: 9px;'>Tier 3</div>",
+              "<div style='background: #f1f5f9; color: #64748b; padding: 4px 8px; border-radius: 6px; font-size: 9px;'>Tier 3</div>",
               "</div></div>"))
           ),
           div(style = "flex: 1; min-width: 280px;",
@@ -1903,7 +2707,7 @@ ui <- dashboardPage(
               span(style = "color: #2563eb; font-size: 20px; font-weight: 800;", "4")),
             h3(style = "color: #0f172a; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 8px;", "3-Tier Hierarchy"),
             p(style = "color: #64748b; font-size: 15px; line-height: 1.7; margin: 0;",
-              "Terminal pathways roll up into 186 sub-pathways, which aggregate into 29 super-pathways. Gene ratios propagate upward, so every level carries quantitative directional information.")
+              "~2,000 terminal pathways (Tier 3) roll up into 186 sub-pathways (Tier 2), which aggregate into 29 super-pathways (Tier 1). Gene ratios propagate upward, so every level carries quantitative directional information.")
           )
         ),
 
@@ -2069,13 +2873,13 @@ ui <- dashboardPage(
                   <text x="300" y="233" text-anchor="middle" fill="#64748b" font-size="9.5">padj &lt; 0.05</text>
 
                   <text x="460" y="218" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="600">Terminal Pathways</text>
-                  <text x="460" y="233" text-anchor="middle" fill="#64748b" font-size="9.5">Reactome CAll</text>
+                  <text x="460" y="233" text-anchor="middle" fill="#64748b" font-size="9.5">Tier 3</text>
 
                   <text x="575" y="218" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="600">Sub-pathways</text>
-                  <text x="575" y="233" text-anchor="middle" fill="#64748b" font-size="9.5">Reactome C1</text>
+                  <text x="575" y="233" text-anchor="middle" fill="#64748b" font-size="9.5">Tier 2</text>
 
                   <text x="660" y="218" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="600">Super-pathways</text>
-                  <text x="660" y="233" text-anchor="middle" fill="#64748b" font-size="9.5">Reactome P1</text>
+                  <text x="660" y="233" text-anchor="middle" fill="#64748b" font-size="9.5">Tier 1</text>
                 </g>
 
                 <!-- Step labels between circles (above connectors) -->
@@ -2362,7 +3166,7 @@ ui <- dashboardPage(
                         "<div class=\\"sp-expand-inner\\">" +
                           "<div class=\\"sp-expand-header\\">" +
                             "<div><span class=\\"sp-expand-title\\">" + info.name + "</span> " +
-                            "<span class=\\"sp-expand-badge\\">P1 \\u2192 " + info.children.length + " C1 sub-pathways</span></div>" +
+                            "<span class=\\"sp-expand-badge\\">Tier 1 \\u2192 " + info.children.length + " Tier 2 sub-pathways</span></div>" +
                             "<button class=\\"sp-expand-close\\" onclick=\\"document.getElementById(\'sp-expand\').classList.remove(\'open\'); document.querySelector(\'.sp-node.active\').classList.remove(\'active\');\\">&times;</button>" +
                           "</div>" +
                           "<div class=\\"sp-children\\">" + childrenHtml + "</div>" +
@@ -2439,12 +3243,39 @@ ui <- dashboardPage(
                 HTML("SGR<sub>X</sub> = &Sigma; GR<sub>Y</sub> &nbsp;&nbsp; where {Y<sub>1</sub>, ..., Y<sub>n</sub>} &isin; X")
             ),
 
+            div(class = "section-header", icon("arrows-alt-h"), "Pathway Change Metrics"),
+            p("These metrics are plotted on the Pathway Change scatter:"),
+
+            h5(icon("ruler-horizontal", style = "color: #0f172a;"), " 6. Range of Change"),
+            div(class = "equation-box",
+                span(class = "equation-label", "Eq. 6"),
+                HTML("AGR<sub>X</sub> = GR-UP<sub>X</sub> + |GR-DOWN<sub>X</sub>| = DE genes<sub>X</sub> / PathwaySize<sub>X</sub>")
+            ),
+            p(style = "font-size: 12px; color: #64748b; margin-top: -4px;",
+              "Quantifies how broadly a pathway is affected (X-axis in Pathway Change scatter)."),
+
+            h5(icon("weight-hanging", style = "color: #0f172a;"), " 7. Magnitude of Change"),
+            div(class = "equation-box",
+                span(class = "equation-label", "Eq. 7"),
+                HTML("AFC<sub>X</sub> = (&Sigma;|log2FC<sub>i</sub>|) / n<sub>DE</sub>")
+            ),
+            p(style = "font-size: 12px; color: #64748b; margin-top: -4px;",
+              "Quantifies average intensity of regulation among DE genes (Y-axis)."),
+
+            h5(icon("star", style = "color: #0f172a;"), " 8. Pathway Impact Score"),
+            div(class = "equation-box",
+                span(class = "equation-label", "Eq. 8"),
+                HTML("PIS<sub>X</sub> = AGR<sub>X</sub> &times; AFC<sub>X</sub>")
+            ),
+            p(style = "font-size: 12px; color: #64748b; margin-top: -4px;",
+              "Composite metric ranking pathways by both breadth and intensity of change. Used for default ranking in tables."),
+
             div(class = "section-header", icon("filter"), "Filtering Criteria"),
             p("Pathways are considered significantly changed if:"),
             tags$ol(
               tags$li("Pathway size >= minimum pathway size (default: 10 genes)"),
               tags$li("At least minimum DE genes present (default: 2)"),
-              tags$li("GR-UP >= threshold OR |GR-DOWN| >= threshold (default: 0.2)")
+              tags$li("GR-UP >= threshold OR |GR-DOWN| >= threshold (default: 0.2) \u2014 equivalently, AGR >= threshold in at least one direction")
             ),
             div(
               style = "background: #fef2f2; border-left: 3px solid #e11d48; padding: 12px 15px; border-radius: 0 6px 6px 0; margin-top: 12px;",
@@ -2493,23 +3324,6 @@ ui <- dashboardPage(
                       tags$a(href = "https://scholar.google.com/citations?user=Jb7HzpMAAAAJ&hl=en&inst=13751854044476728232",
                              icon("graduation-cap"), " Google Scholar", target = "_blank"))
                 )
-            ),
-
-            br(),
-
-            box(
-              title = span(icon("rocket"), " Quick Start"),
-              status = "primary",
-              solidHeader = TRUE,
-              width = 12,
-              tags$ol(
-                style = "padding-left: 20px; margin: 0;",
-                tags$li(style = "margin: 8px 0;", "Navigate to ", tags$b("Upload & Analyze"), " tab"),
-                tags$li(style = "margin: 8px 0;", "Upload your DE result file(s) in CSV format"),
-                tags$li(style = "margin: 8px 0;", "Adjust analysis parameters in the sidebar"),
-                tags$li(style = "margin: 8px 0;", "Click ", tags$b("Run Analysis"), " to process"),
-                tags$li(style = "margin: 8px 0;", "Explore results via Heatmap, Lollipop, and Explorer tabs")
-              )
             ),
 
             box(
@@ -2684,7 +3498,7 @@ ui <- dashboardPage(
                 column(width = 4,
                   p(style = "font-size: 11.5px; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; font-weight: 600;", "Log2 Fold Change"),
                   p(style = "font-size: 12.5px; color: #475569; font-family: 'JetBrains Mono', monospace; line-height: 1.8; margin: 0;",
-                    "log2FC, log2FoldChange, avg_log2FC, logFC, FC")
+                    "log2FC, log2FoldChange, avg_log2FC, logFC, FC*")
                 ),
                 column(width = 4,
                   p(style = "font-size: 11.5px; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; font-weight: 600;", "Adjusted P-value"),
@@ -2699,7 +3513,9 @@ ui <- dashboardPage(
               p(style = "color: #475569; font-size: 12.5px; margin: 0;",
                 icon("info-circle", style = "color: #0f172a; margin-right: 4px;"),
                 "Positive log2FC = upregulated, negative = downregulated. ",
-                "Adjusted p-value column is required \u2014 genes are filtered by padj < 0.05.")
+                "Adjusted p-value column is required \u2014 genes are filtered by padj < 0.05."),
+              p(style = "color: #64748b; font-size: 11.5px; margin: 6px 0 0 0; font-style: italic;",
+                "*FC and foldchange columns are automatically converted to log2 scale.")
             )
           )
         ),
@@ -2738,7 +3554,317 @@ ui <- dashboardPage(
       ),
 
       # ============================================================
-      # Tab 2: Heatmap
+      # Tab 2: Pathway Change (AFC Scatter)
+      # ============================================================
+      tabItem(
+        tabName = "afc_scatter",
+
+        # Message shown before analysis
+        conditionalPanel(
+          condition = "!output.analysis_done",
+          div(style = "text-align: center; padding: 60px 20px;",
+            icon("crosshairs", style = "font-size: 48px; color: #cbd5e1; margin-bottom: 16px;"),
+            h3(style = "color: #0f172a; font-weight: 700; margin-bottom: 8px;", "No Results Yet"),
+            p(style = "color: #64748b; font-size: 14px; max-width: 400px; margin: 0 auto 24px;",
+              "Run an analysis first to view the Pathway Change overview."),
+            tags$a(href = "#", onclick = "switchToTab('upload'); return false;",
+              class = "btn btn-success", icon("arrow-left"), " Go to Upload & Analyze")
+          )
+        ),
+
+        conditionalPanel(
+          condition = "output.analysis_done",
+
+          tabsetPanel(
+            id = "afc_subtabs",
+            type = "pills",
+
+            tabPanel(
+              title = "Pathway Change",
+              icon = icon("crosshairs"),
+
+          # --- Toolbar row: group + actions ---
+          div(class = "afc-toolbar",
+            div(style = "min-width: 180px;",
+              selectInput("afc_group", NULL, choices = NULL, width = "100%")
+            ),
+            div(class = "afc-toolbar-sep"),
+            radioButtons(
+              "afc_select_mode", NULL,
+              choices = c("None" = "none", "Threshold" = "threshold", "Top %" = "top_pct"),
+              selected = "none", inline = TRUE
+            ),
+            # Explore Selected (visible when selection active)
+            div(id = "afc_plot_actions", style = "display:none;",
+              tags$button(
+                id = "afc_explore_selected",
+                class = "afc-explore-btn action-button",
+                icon("microscope"), "Explore Selected"
+              ),
+              span(id = "afc_action_count", class = "afc-action-count",
+                   style = "margin-left: 4px;")
+            ),
+            div(class = "afc-toolbar-actions",
+              checkboxInput("afc_show_quadrants", "Quadrants", value = FALSE),
+              checkboxInput("afc_show_centroids", "Centroids", value = FALSE),
+              div(class = "afc-toolbar-sep"),
+              tags$button(
+                id = "afc_toggle_colors",
+                class = "btn btn-default btn-sm",
+                onclick = "document.getElementById('afc_color_panel').style.display = document.getElementById('afc_color_panel').style.display === 'none' ? 'block' : 'none';",
+                icon("palette"), "Customize Colors"
+              ),
+              downloadButton("download_afc_scatter", "Plot",
+                            class = "btn-primary btn-sm"),
+              downloadButton("download_afc_selected_csv", "CSV",
+                            class = "btn-default btn-sm")
+            )
+          ),
+
+          # --- Selection controls (shown when mode != none) ---
+          conditionalPanel(
+            condition = "input.afc_select_mode == 'threshold'",
+            div(class = "afc-selection-row",
+              div(style = "min-width: 200px;",
+                sliderInput("afc_min_breadth", "Min Range:",
+                            min = 0, max = 1, value = 0, step = 0.01)
+              ),
+              div(style = "min-width: 200px;",
+                sliderInput("afc_min_magnitude", "Min Magnitude:",
+                            min = 0, max = 1, value = 0, step = 0.1)
+              ),
+              span(id = "afc_sel_count_threshold", style = "font-size: 12px; color: #64748b;",
+                textOutput("afc_selected_count", inline = TRUE)
+              )
+            )
+          ),
+          conditionalPanel(
+            condition = "input.afc_select_mode == 'top_pct'",
+            div(class = "afc-selection-row",
+              div(style = "min-width: 220px;",
+                sliderInput("afc_top_pct", "Top % by Combined Score:",
+                            min = 1, max = 100, value = 10, step = 1)
+              ),
+              span(style = "font-size: 12px; color: #64748b;",
+                textOutput("afc_selected_count_pct", inline = TRUE)
+              )
+            )
+          ),
+
+          # --- Color customization panel (hidden by default) ---
+          div(id = "afc_color_panel", class = "afc-color-panel-wrap",
+              style = "display:none;",
+
+              # Mode toggle: Palette / Highlight
+              div(class = "afc-color-mode-toggle",
+                tags$button(id = "afc_mode_palette", class = "afc-mode-btn afc-mode-active action-button",
+                  "Palette"),
+                tags$button(id = "afc_mode_highlight", class = "afc-mode-btn action-button",
+                  "Highlight")
+              ),
+
+              # Palette mode section
+              div(id = "afc_palette_section", class = "afc-palette-section",
+                div(class = "afc-palette-row",
+                  tags$button(id = "afc_swatch_Set2", class = "afc-palette-swatch active action-button",
+                    div(class = "afc-swatch-dots"), span(class = "afc-swatch-label", "Set2")),
+                  tags$button(id = "afc_swatch_Paired", class = "afc-palette-swatch action-button",
+                    div(class = "afc-swatch-dots"), span(class = "afc-swatch-label", "Paired")),
+                  tags$button(id = "afc_swatch_Dark2", class = "afc-palette-swatch action-button",
+                    div(class = "afc-swatch-dots"), span(class = "afc-swatch-label", "Dark2")),
+                  tags$button(id = "afc_swatch_Set1", class = "afc-palette-swatch action-button",
+                    div(class = "afc-swatch-dots"), span(class = "afc-swatch-label", "Set1")),
+                  tags$button(id = "afc_swatch_Set3", class = "afc-palette-swatch action-button",
+                    div(class = "afc-swatch-dots"), span(class = "afc-swatch-label", "Set3")),
+                  tags$button(id = "afc_swatch_Pastel1", class = "afc-palette-swatch action-button",
+                    div(class = "afc-swatch-dots"), span(class = "afc-swatch-label", "Pastel1"))
+                ),
+                # Preview grid showing color-to-pathway mapping
+                div(id = "afc_preview_grid", class = "afc-preview-grid")
+              ),
+
+              # Highlight mode section (hidden by default)
+              div(id = "afc_highlight_section", class = "afc-highlight-section",
+                div(class = "afc-highlight-row",
+                  tags$label("Base color:"),
+                  colourpicker::colourInput("afc_base_color", NULL, value = "#cbd5e1",
+                    showColour = "background", palette = "limited"),
+                  tags$label("Highlight:"),
+                  selectInput("afc_highlight_sp", NULL, choices = NULL, width = "180px"),
+                  tags$label("Color:"),
+                  colourpicker::colourInput("afc_highlight_color", NULL, value = "#2563eb",
+                    showColour = "background", palette = "limited")
+                ),
+                # Preview grid for highlight mode
+                div(id = "afc_highlight_preview_grid", class = "afc-preview-grid")
+              )
+          ),
+
+          # --- Scatter plot ---
+          plotlyOutput("afc_scatter_plot", height = "700px"),
+          div(class = "afc-plot-footnote",
+            icon("info-circle", style = "opacity: 0.5;"),
+            " Each point is a terminal pathway (unfiltered). X = Range of Change (total gene ratio). ",
+            "Y = Magnitude of Change (mean |log2FC|). ",
+            "Top-right pathways have both broad and strong regulation. ",
+            "Point size = DE gene count. Hover for details."
+          ),
+
+          # Selected Pathways Table
+          conditionalPanel(
+            condition = "input.afc_select_mode != 'none'",
+            fluidRow(
+              box(
+                title = "Selected Pathways",
+                status = "primary",
+                solidHeader = TRUE,
+                width = 12,
+                DT::dataTableOutput("afc_selected_table")
+              )
+            )
+          )
+
+            ), # end tabPanel("Pathway Change")
+
+            tabPanel(
+              title = "Pathway & Gene Browser",
+              icon = icon("microscope"),
+
+              # --- Pathway Browser (moved from explorer tab) ---
+              fluidRow(
+                box(
+                  title = "Pathway & Gene Browser",
+                  status = "primary",
+                  solidHeader = TRUE,
+                  width = 12,
+
+                  # Gene search bar
+                  div(
+                    class = "pb-search-bar",
+                    div(
+                      class = "pb-search-input-wrap",
+                      tags$input(
+                        id = "pb_gene_search",
+                        type = "text",
+                        class = "pb-search-input",
+                        placeholder = "Search for a gene or pathway (e.g., Trp53, Apoptosis)..."
+                      ),
+                      tags$button(
+                        id = "pb_search_clear",
+                        class = "pb-search-clear-btn",
+                        style = "display:none;",
+                        icon("times")
+                      )
+                    ),
+                    div(id = "pb_search_results", class = "pb-search-results", style = "display:none;")
+                  ),
+
+                  # Stats bar
+                  div(
+                    class = "pb-stats-bar",
+                    span(id = "pb_stat_p1", class = "pb-stat"),
+                    span(id = "pb_stat_c1", class = "pb-stat"),
+                    span(id = "pb_stat_call", class = "pb-stat"),
+                    span(id = "pb_stat_genes", class = "pb-stat")
+                  ),
+
+                  # Enrichment overlay controls (hidden until analysis runs)
+                  div(
+                    id = "pb_enrichment_controls",
+                    class = "pb-enrichment-controls",
+                    style = "display:none;",
+                    tags$label(class = "pb-enrichment-label", "Enrichment overlay:"),
+                    tags$select(
+                      id = "pb_enrichment_group",
+                      class = "pb-enrichment-select"
+                    ),
+                    tags$label(class = "pb-enrichment-toggle-label",
+                      tags$input(id = "pb_enrichment_toggle", type = "checkbox", checked = "checked"),
+                      "Show overlay"
+                    )
+                  ),
+
+                  # Selected pathways filter bar (hidden until scatter selection)
+                  div(
+                    id = "pb_selected_filter_bar",
+                    class = "pb-selected-filter-wrap",
+                    style = "display:none;",
+                    span(id = "pb_selected_filter_badge", class = "pb-selected-filter-badge", "0"),
+                    span(class = "pb-selected-filter-label", "selected from Pathway Change"),
+                    tags$label(
+                      tags$input(id = "pb_selected_filter_toggle", type = "checkbox"),
+                      "Show only selected"
+                    ),
+                    tags$button(id = "pb_selected_filter_clear", class = "pb-selected-filter-clear", "Clear")
+                  ),
+
+                  # Selected pathways summary (grouped by super-pathway)
+                  div(id = "pb_sel_summary", class = "pb-sel-summary",
+                      style = "display:none;"),
+
+                  # Side-by-side: tree + detail panel
+                  div(class = "pb-split-container",
+                    # Left: Tree
+                    div(class = "pb-split-left",
+                      div(id = "pb_tree_container", class = "pb-tree-container")
+                    ),
+                    # Right: Detail panel (always visible, starts with empty state)
+                    div(class = "pb-split-right",
+                      div(
+                        id = "pb_detail_panel",
+                        class = "pb-detail",
+                        style = "display: flex;",
+                        # Empty state (shown by default)
+                        div(id = "pb_detail_empty", class = "pb-detail-empty",
+                          # Mini hierarchy diagram
+                          div(class = "pb-empty-hierarchy",
+                            div(class = "pb-empty-level pb-empty-level-1",
+                              span(class = "pb-empty-block"), span("Tier 1: Super-Pathway")
+                            ),
+                            div(class = "pb-empty-level pb-empty-level-2",
+                              span(style = "width: 16px;"),
+                              span(class = "pb-empty-block"), span("Tier 2: Sub-Pathway")
+                            ),
+                            div(class = "pb-empty-level pb-empty-level-3",
+                              span(style = "width: 32px;"),
+                              span(class = "pb-empty-block"), span("Tier 3: Terminal Pathway")
+                            )
+                          ),
+                          p(style = "font-weight: 600; font-size: 14px; color: #64748b; margin-bottom: 4px;",
+                            "Select a pathway"),
+                          p(style = "font-size: 12px; color: #94a3b8; max-width: 240px;",
+                            "Click any terminal pathway in the tree to see its genes, fold changes, and enrichment details.")
+                        ),
+                        # Content (hidden by default)
+                        div(id = "pb_detail_content", style = "display:none; flex-direction: column; flex: 1;",
+                          div(class = "pb-detail-header",
+                            span(id = "pb_detail_title", class = "pb-detail-title"),
+                            span(id = "pb_detail_id", class = "pb-detail-id"),
+                            tags$button(id = "pb_detail_close", class = "pb-detail-close", icon("times"))
+                          ),
+                          div(id = "pb_detail_path", class = "pb-detail-path"),
+                          div(class = "pb-detail-gene-header",
+                            span(id = "pb_detail_gene_count"),
+                            span(id = "pb_detail_search_note", class = "pb-detail-search-note", style = "display:none;")
+                          ),
+                          div(id = "pb_detail_enrichment_info", class = "pb-detail-enrichment-info", style = "display:none;"),
+                          div(id = "pb_detail_genes", class = "pb-gene-list"),
+                          div(id = "pb_detail_gene_table", class = "pb-gene-table-wrap", style = "display:none;")
+                        )
+                      )
+                    )
+                  )
+                )
+              )
+
+            ) # end tabPanel("Pathway & Gene Browser")
+
+          ) # end tabsetPanel
+        )
+      ),
+
+      # ============================================================
+      # Tab 3: Heatmap
       # ============================================================
       # Level 1 Analysis Tab (Super-pathways)
       # ============================================================
@@ -3179,93 +4305,7 @@ ui <- dashboardPage(
       ),
 
       # ============================================================
-      # Tab 4: Pathway Explorer
-      # ============================================================
-      tabItem(
-        tabName = "explorer",
-
-        # --- Pathway Browser (always available) ---
-        fluidRow(
-          box(
-            title = "Pathway Browser",
-            status = "primary",
-            solidHeader = TRUE,
-            width = 12,
-
-            # Gene search bar
-            div(
-              class = "pb-search-bar",
-              div(
-                class = "pb-search-input-wrap",
-                tags$input(
-                  id = "pb_gene_search",
-                  type = "text",
-                  class = "pb-search-input",
-                  placeholder = "Search for a gene or pathway (e.g., Trp53, Apoptosis)..."
-                ),
-                tags$button(
-                  id = "pb_search_clear",
-                  class = "pb-search-clear-btn",
-                  style = "display:none;",
-                  icon("times")
-                )
-              ),
-              div(id = "pb_search_results", class = "pb-search-results", style = "display:none;")
-            ),
-
-            # Stats bar
-            div(
-              class = "pb-stats-bar",
-              span(id = "pb_stat_p1", class = "pb-stat"),
-              span(id = "pb_stat_c1", class = "pb-stat"),
-              span(id = "pb_stat_call", class = "pb-stat"),
-              span(id = "pb_stat_genes", class = "pb-stat")
-            ),
-
-            # Enrichment overlay controls (hidden until analysis runs)
-            div(
-              id = "pb_enrichment_controls",
-              class = "pb-enrichment-controls",
-              style = "display:none;",
-              tags$label(class = "pb-enrichment-label", "Enrichment overlay:"),
-              tags$select(
-                id = "pb_enrichment_group",
-                class = "pb-enrichment-select"
-              ),
-              tags$label(class = "pb-enrichment-toggle-label",
-                tags$input(id = "pb_enrichment_toggle", type = "checkbox", checked = "checked"),
-                "Show overlay"
-              )
-            ),
-
-            # Tree container
-            div(id = "pb_tree_container", class = "pb-tree-container"),
-
-            # Detail panel (hidden until pathway click)
-            div(
-              id = "pb_detail_panel",
-              class = "pb-detail",
-              style = "display:none;",
-              div(class = "pb-detail-header",
-                span(id = "pb_detail_title", class = "pb-detail-title"),
-                span(id = "pb_detail_id", class = "pb-detail-id"),
-                tags$button(id = "pb_detail_close", class = "pb-detail-close", icon("times"))
-              ),
-              div(id = "pb_detail_path", class = "pb-detail-path"),
-              div(class = "pb-detail-gene-header",
-                span(id = "pb_detail_gene_count"),
-                span(id = "pb_detail_search_note", class = "pb-detail-search-note", style = "display:none;")
-              ),
-              div(id = "pb_detail_genes", class = "pb-gene-list")
-            )
-          )
-        ),
-
-        # (Pathway Analysis Results removed — DE gene highlighting in browser replaces it)
-      ),
-
-      # ============================================================
-      # Tab 5: Download Results
+      # Tab 6: Download Results
       # ============================================================
       tabItem(
         tabName = "download",
@@ -3437,7 +4477,14 @@ server <- function(input, output, session) {
     browser_hierarchy = NULL,
     browser_gmt = NULL,
     browser_species = NULL,
-    browser_version = NULL
+    browser_version = NULL,
+    # Standardized DE data (gene, log2FC, padj per group)
+    de_data_std = NULL,
+    # Explorer selected pathways (from Pathway Change scatter)
+    explorer_selected_pathways = NULL,
+    # Color customization mode
+    afc_color_mode = "palette",
+    afc_palette_name = "Set2"
   )
 
   # ============================================================
@@ -3554,6 +4601,7 @@ server <- function(input, output, session) {
 
       all_filtered <- list()
       all_results <- list()
+      std_de_list <- list()
 
       n_groups <- length(rv$de_data)
 
@@ -3581,6 +4629,15 @@ server <- function(input, output, session) {
 
           all_results[[group_name]] <- results
 
+          # Store standardized DE data for gene-level drill-down
+          tryCatch({
+            std_result <- process_de_dataframe(de_data,
+              padj_threshold = input$padj_threshold, group_name = group_name)
+            std_de_list[[group_name]] <- std_result[[group_name]]
+          }, error = function(e) {
+            message("Note: Could not standardize DE data for ", group_name, ": ", e$message)
+          })
+
           filtered <- results$pathway_results_filtered
           filtered$group <- group_name
           all_filtered[[group_name]] <- filtered
@@ -3599,6 +4656,7 @@ server <- function(input, output, session) {
       # Combine results
       rv$results <- all_results
       rv$combined_filtered <- do.call(rbind, all_filtered)
+      rv$de_data_std <- if (length(std_de_list) > 0) std_de_list else NULL
 
       # Combine all pathway results
       all_pathway_level <- lapply(names(all_results), function(g) {
@@ -3621,6 +4679,7 @@ server <- function(input, output, session) {
 
     # Update UI controls
     updateSelectInput(session, "lollipop_group", choices = rv$groups)
+    updateSelectInput(session, "afc_group", choices = rv$groups)
     superpathways <- unique(rv$combined_filtered$super_pathway)
     updateSelectInput(session, "lollipop_superpathway",
                       choices = c("All" = "all", setNames(superpathways, superpathways)))
@@ -3632,6 +4691,19 @@ server <- function(input, output, session) {
       type = "message",
       duration = 8
     )
+
+    # Update AFC selection slider ranges based on data
+    if (!is.null(rv$combined_all) && "afc" %in% colnames(rv$combined_all)) {
+      all_data <- rv$combined_all %>%
+        dplyr::mutate(breadth = gene_ratio_up + abs(gene_ratio_down)) %>%
+        dplyr::filter(!is.na(afc), !is.na(breadth), breadth > 0)
+      if (nrow(all_data) > 0) {
+        max_breadth <- ceiling(max(all_data$breadth, na.rm = TRUE) * 100) / 100
+        max_afc <- ceiling(max(all_data$afc, na.rm = TRUE) * 10) / 10
+        updateSliderInput(session, "afc_min_breadth", max = max_breadth)
+        updateSliderInput(session, "afc_min_magnitude", max = max_afc)
+      }
+    }
   })
 
   # Analysis log output
@@ -3652,6 +4724,16 @@ server <- function(input, output, session) {
           ),
           tags$pre(style = "background: transparent; border: none; padding: 0; margin: 0; font-size: 12px; color: #065f46; white-space: pre-wrap;",
                    trimws(parts[2]))
+        ),
+        div(style = "margin-top: 12px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 16px; display: flex; align-items: center; justify-content: space-between; cursor: pointer;",
+            onclick = "switchToTab('afc_scatter');",
+            div(
+              span(style = "font-weight: 700; color: #1e40af;", "Next: Pathway Change"),
+              tags$br(),
+              span(style = "font-size: 12px; color: #3b82f6;",
+                   "Explore range and magnitude of change across all pathways")
+            ),
+            icon("arrow-right", style = "font-size: 20px; color: #2563eb;")
         )
       )
     } else {
@@ -3871,13 +4953,17 @@ output$l1_net_heatmap <- renderPlotly({
     # Reshape to long format for UP/DOWN
     plot_long <- df %>%
       dplyr::select(super_pathway, pathway,
-                    gene_ratio_up, gene_ratio_down, n_de_genes_total) %>%
+                    gene_ratio_up, gene_ratio_down, n_de_genes_total,
+                    significant_up, significant_down) %>%
       tidyr::pivot_longer(
         cols = c(gene_ratio_up, gene_ratio_down),
         names_to = "direction",
         values_to = "gene_ratio"
       ) %>%
-      dplyr::filter(!is.na(gene_ratio)) %>%
+      dplyr::filter(
+        (direction == "gene_ratio_up" & significant_up) |
+        (direction == "gene_ratio_down" & significant_down)
+      ) %>%
       dplyr::mutate(
         direction = ifelse(direction == "gene_ratio_up", "UP", "DOWN"),
         abs_ratio = abs(gene_ratio)
@@ -4439,13 +5525,17 @@ output$l1_net_heatmap <- renderPlotly({
 
     # Reshape to long format for UP/DOWN
     plot_long <- plot_data %>%
-      dplyr::select(super_pathway, pathway, gene_ratio_up, gene_ratio_down) %>%
+      dplyr::select(super_pathway, pathway, gene_ratio_up, gene_ratio_down,
+                    significant_up, significant_down) %>%
       tidyr::pivot_longer(
         cols = c(gene_ratio_up, gene_ratio_down),
         names_to = "direction",
         values_to = "gene_ratio"
       ) %>%
-      dplyr::filter(!is.na(gene_ratio)) %>%
+      dplyr::filter(
+        (direction == "gene_ratio_up" & significant_up) |
+        (direction == "gene_ratio_down" & significant_down)
+      ) %>%
       dplyr::mutate(
         direction = ifelse(direction == "gene_ratio_up", "UP", "DOWN"),
         abs_ratio = abs(gene_ratio)
@@ -4498,6 +5588,386 @@ output$l1_net_heatmap <- renderPlotly({
   })
 
   # ============================================================
+  # Pathway Change (AFC Scatter) Plot
+  # ============================================================
+
+  # Reactive: base plot data for current group
+  afc_plot_data <- reactive({
+    req(rv$combined_all, input$afc_group)
+    req("afc" %in% colnames(rv$combined_all))
+    rv$combined_all %>%
+      dplyr::filter(as.character(group) == input$afc_group) %>%
+      dplyr::mutate(breadth = gene_ratio_up + abs(gene_ratio_down)) %>%
+      dplyr::filter(!is.na(afc), !is.na(breadth), breadth > 0) %>%
+      dplyr::mutate(combined_score = breadth * afc)
+  })
+
+  # Reactive: selected pathways based on selection mode
+  afc_selected_data <- reactive({
+    pd <- afc_plot_data()
+    req(nrow(pd) > 0)
+    mode <- input$afc_select_mode
+    if (is.null(mode) || mode == "none") return(pd[0, ])
+
+    if (mode == "threshold") {
+      min_b <- if (is.null(input$afc_min_breadth)) 0 else input$afc_min_breadth
+      min_m <- if (is.null(input$afc_min_magnitude)) 0 else input$afc_min_magnitude
+      pd %>% dplyr::filter(breadth >= min_b, afc >= min_m)
+    } else if (mode == "top_pct") {
+      pct <- if (is.null(input$afc_top_pct)) 10 else input$afc_top_pct
+      cutoff <- stats::quantile(pd$combined_score, probs = 1 - pct / 100, na.rm = TRUE)
+      pd %>% dplyr::filter(combined_score >= cutoff)
+    } else {
+      pd[0, ]
+    }
+  })
+
+  # Selected count text
+  output$afc_selected_count <- renderText({
+    mode <- input$afc_select_mode
+    if (is.null(mode) || mode == "none") return("")
+    pd <- afc_plot_data()
+    sel <- afc_selected_data()
+    paste0(nrow(sel), " of ", nrow(pd), " pathways selected")
+  })
+
+  output$afc_selected_count_pct <- renderText({
+    mode <- input$afc_select_mode
+    if (is.null(mode) || mode == "none") return("")
+    pd <- afc_plot_data()
+    sel <- afc_selected_data()
+    paste0(nrow(sel), " of ", nrow(pd), " pathways selected")
+  })
+
+  # Selected pathways table
+  output$afc_selected_table <- DT::renderDataTable({
+    sel <- afc_selected_data()
+    req(nrow(sel) > 0)
+    display_cols <- intersect(
+      c("pathway", "super_pathway", "subcategory", "breadth", "afc",
+        "n_de_genes_total", "combined_score"),
+      colnames(sel)
+    )
+    tbl <- sel[, display_cols, drop = FALSE] %>%
+      dplyr::mutate(
+        breadth = round(breadth, 3),
+        afc = round(afc, 3),
+        combined_score = round(combined_score, 3)
+      ) %>%
+      dplyr::arrange(dplyr::desc(combined_score))
+    DT::datatable(tbl,
+      colnames = c("Pathway", "Super-pathway", "Sub-pathway", "AGR", "AFC", "#DE Genes", "PIS"),
+      options = list(scrollX = TRUE, pageLength = 15,
+                     order = list(list(which(display_cols == "combined_score") - 1, "desc"))),
+      rownames = FALSE
+    )
+  })
+
+  # Download selected pathways CSV
+  output$download_afc_selected_csv <- downloadHandler(
+    filename = function() {
+      paste0("Selected_Pathways_", input$afc_group, "_", Sys.Date(), ".csv")
+    },
+    content = function(file) {
+      sel <- afc_selected_data()
+      req(nrow(sel) > 0)
+      write.csv(sel, file, row.names = FALSE)
+    }
+  )
+
+  # "Explore Selected in Browser" — send selected pathways to Explorer tree
+  observeEvent(input$afc_explore_selected, {
+    sel <- afc_selected_data()
+    req(nrow(sel) > 0)
+    pathway_names <- unique(as.character(sel$pathway))
+    rv$explorer_selected_pathways <- pathway_names
+
+    # Build super-pathway grouping for the summary panel
+    sp_groups <- sel %>%
+      dplyr::select(pathway, super_pathway) %>%
+      dplyr::distinct() %>%
+      dplyr::group_by(super_pathway) %>%
+      dplyr::summarise(pathways = list(pathway), .groups = "drop")
+    sp_colors <- sp_colors_reactive()
+    grouping <- lapply(seq_len(nrow(sp_groups)), function(i) {
+      sp <- as.character(sp_groups$super_pathway[i])
+      list(
+        name = sp,
+        color = unname(sp_colors[sp]),
+        pathways = as.character(sp_groups$pathways[[i]])
+      )
+    })
+
+    session$sendCustomMessage("updateExplorerSelectedPathways", list(
+      pathways = pathway_names,
+      count = length(pathway_names),
+      group = input$afc_group,
+      grouping = grouping
+    ))
+    updateTabsetPanel(session, "afc_subtabs", selected = "Pathway & Gene Browser")
+    session$sendCustomMessage("switchToExplorerTab", TRUE)
+  })
+
+  # --- Color customization: Palette + Highlight modes ---
+
+  # Available palette names
+  afc_palette_names <- c("Set2", "Paired", "Dark2", "Set1", "Set3", "Pastel1")
+
+  # Reactive: compute current super-pathway colors based on mode
+  sp_colors_reactive <- reactive({
+    sp_names <- if (!is.null(rv$combined_all)) {
+      sort(unique(rv$combined_all$super_pathway))
+    } else {
+      character(0)
+    }
+    if (length(sp_names) == 0) return(character(0))
+
+    if (rv$afc_color_mode == "highlight") {
+      base <- if (!is.null(input$afc_base_color)) input$afc_base_color else "#cbd5e1"
+      hl_sp <- if (!is.null(input$afc_highlight_sp)) input$afc_highlight_sp else sp_names[1]
+      hl_color <- if (!is.null(input$afc_highlight_color)) input$afc_highlight_color else "#2563eb"
+      colors <- stats::setNames(rep(base, length(sp_names)), sp_names)
+      if (hl_sp %in% sp_names) colors[hl_sp] <- hl_color
+      colors
+    } else {
+      auto_generate_colors(sp_names, palette = rv$afc_palette_name)
+    }
+  })
+
+  # Initialize palette swatches when data is available
+  observe({
+    req(rv$combined_all)
+    sp_names <- sort(unique(rv$combined_all$super_pathway))
+    palettes <- lapply(afc_palette_names, function(pal) {
+      cols <- auto_generate_colors(sp_names, palette = pal)
+      list(name = pal, colors = unname(cols))
+    })
+    session$sendCustomMessage("initPaletteSwatches",
+      list(palettes = palettes, active = rv$afc_palette_name))
+    # Also send initial preview
+    colors <- sp_colors_reactive()
+    session$sendCustomMessage("afcUpdatePreview", list(colors = as.list(colors)))
+    # Populate highlight dropdown
+    updateSelectInput(session, "afc_highlight_sp", choices = sp_names)
+  })
+
+  # Palette swatch button handlers
+  lapply(afc_palette_names, function(pal) {
+    observeEvent(input[[paste0("afc_swatch_", pal)]], {
+      rv$afc_palette_name <- pal
+      session$sendCustomMessage("afcActivePalette", list(name = pal))
+    })
+  })
+
+  # Mode toggle handlers
+  observeEvent(input$afc_mode_palette, {
+    rv$afc_color_mode <- "palette"
+    session$sendCustomMessage("afcColorModeSwitch", list(mode = "palette"))
+  })
+
+  observeEvent(input$afc_mode_highlight, {
+    rv$afc_color_mode <- "highlight"
+    session$sendCustomMessage("afcColorModeSwitch", list(mode = "highlight"))
+    # Populate highlight dropdown with current super-pathway names
+    sp_names <- if (!is.null(rv$combined_all)) {
+      sort(unique(rv$combined_all$super_pathway))
+    } else { character(0) }
+    updateSelectInput(session, "afc_highlight_sp", choices = sp_names)
+  })
+
+  # Push color updates to preview grid + browser tree
+  observe({
+    colors <- sp_colors_reactive()
+    if (length(colors) == 0) return()
+    session$sendCustomMessage("afcUpdatePreview", list(colors = as.list(colors)))
+    session$sendCustomMessage("updateBrowserColors", list(colors = as.list(colors)))
+  })
+
+  # Show/hide action bar based on selection state
+  observe({
+    mode <- input$afc_select_mode
+    sel_count <- 0
+    if (!is.null(mode) && mode != "none") {
+      tryCatch({
+        sel <- afc_selected_data()
+        if (!is.null(sel)) sel_count <- nrow(sel)
+      }, error = function(e) {})
+    }
+    show <- !is.null(mode) && mode != "none" && sel_count > 0
+    session$sendCustomMessage("afcToggleActionBar", list(show = show, count = sel_count))
+  })
+
+  output$afc_scatter_plot <- renderPlotly({
+    req(rv$combined_all)
+    req(input$afc_group)
+
+    message("[Pathway Change] Group=", input$afc_group,
+            " | has_afc=", "afc" %in% colnames(rv$combined_all))
+
+    validate(
+      need("afc" %in% colnames(rv$combined_all),
+           "AFC column not found. Please re-run the analysis to calculate AFC values.")
+    )
+
+    tryCatch({
+      plot_data <- afc_plot_data()
+      validate(need(nrow(plot_data) > 0,
+                    "No pathways with data for this group."))
+
+      message("[Pathway Change] Rows: ", nrow(plot_data))
+
+      # Determine selection state
+      mode <- input$afc_select_mode
+      has_selection <- !is.null(mode) && mode != "none"
+      sel <- if (has_selection) afc_selected_data() else plot_data[0, ]
+      selected_pathways <- sel$pathway
+
+      # Mark selected
+      plot_data <- plot_data %>%
+        dplyr::mutate(selected = pathway %in% selected_pathways)
+
+      # Super-pathway colors (use custom if available)
+      sp_names <- sort(unique(plot_data$super_pathway))
+      sp_colors <- sp_colors_reactive()
+
+      # Helper for hover text
+      make_hover <- function(df, tag = "") {
+        paste0(
+          "<b>", df$pathway, "</b>", tag, "<br>",
+          "Super-pathway: ", df$super_pathway, "<br>",
+          "Range: ", round(df$breadth, 3), "<br>",
+          "Magnitude (AFC): ", round(df$afc, 3), "<br>",
+          "Impact (PIS): ", round(df$combined_score, 3), "<br>",
+          "#DE genes: ", df$n_de_genes_total
+        )
+      }
+
+      # Build plot — if selection active, draw muted background + highlighted overlay
+      if (has_selection && nrow(sel) > 0) {
+        bg_data <- plot_data %>% dplyr::filter(!selected) %>%
+          dplyr::mutate(hover_text = make_hover(., ""))
+        fg_data <- plot_data %>% dplyr::filter(selected) %>%
+          dplyr::mutate(hover_text = make_hover(., " &#9733;"))
+
+        p <- ggplot() +
+          # Background (muted)
+          geom_point(data = bg_data,
+                     aes(x = breadth, y = afc, size = n_de_genes_total, text = hover_text),
+                     color = "#cbd5e1", alpha = 0.3) +
+          # Foreground (selected, colored)
+          geom_point(data = fg_data,
+                     aes(x = breadth, y = afc, color = super_pathway,
+                         size = n_de_genes_total, text = hover_text),
+                     alpha = 0.85)
+
+        # Threshold lines
+        if (mode == "threshold") {
+          min_b <- if (is.null(input$afc_min_breadth)) 0 else input$afc_min_breadth
+          min_m <- if (is.null(input$afc_min_magnitude)) 0 else input$afc_min_magnitude
+          if (min_b > 0) p <- p + geom_vline(xintercept = min_b, linetype = "dashed", color = "#94a3b8")
+          if (min_m > 0) p <- p + geom_hline(yintercept = min_m, linetype = "dashed", color = "#94a3b8")
+        }
+      } else {
+        plot_data <- plot_data %>%
+          dplyr::mutate(hover_text = make_hover(., ""))
+        p <- ggplot(plot_data, aes(x = breadth, y = afc, text = hover_text)) +
+          geom_point(aes(color = super_pathway, size = n_de_genes_total), alpha = 0.7)
+      }
+
+      # Quadrant annotations
+      if (isTRUE(input$afc_show_quadrants)) {
+        med_b <- median(plot_data$breadth, na.rm = TRUE)
+        med_a <- median(plot_data$afc, na.rm = TRUE)
+
+        p <- p +
+          geom_vline(xintercept = med_b, linetype = "dotted", color = "#cbd5e1", linewidth = 0.5) +
+          geom_hline(yintercept = med_a, linetype = "dotted", color = "#cbd5e1", linewidth = 0.5) +
+          annotate("text", x = max(plot_data$breadth) * 0.98, y = max(plot_data$afc) * 0.98,
+                   label = "High Range\nHigh Magnitude", hjust = 1, vjust = 1,
+                   size = 2.8, color = "#94a3b8", fontface = "italic") +
+          annotate("text", x = min(plot_data$breadth) + 0.001, y = max(plot_data$afc) * 0.98,
+                   label = "Low Range\nHigh Magnitude", hjust = 0, vjust = 1,
+                   size = 2.8, color = "#94a3b8", fontface = "italic") +
+          annotate("text", x = max(plot_data$breadth) * 0.98, y = min(plot_data$afc) + 0.01,
+                   label = "High Range\nLow Magnitude", hjust = 1, vjust = 0,
+                   size = 2.8, color = "#94a3b8", fontface = "italic") +
+          annotate("text", x = min(plot_data$breadth) + 0.001, y = min(plot_data$afc) + 0.01,
+                   label = "Low Range\nLow Magnitude", hjust = 0, vjust = 0,
+                   size = 2.8, color = "#94a3b8", fontface = "italic")
+      }
+
+      # Centroid overlay
+      if (isTRUE(input$afc_show_centroids)) {
+        centroids <- plot_data %>%
+          dplyr::group_by(super_pathway) %>%
+          dplyr::summarise(
+            breadth = mean(breadth, na.rm = TRUE),
+            afc = mean(afc, na.rm = TRUE),
+            n = dplyr::n(),
+            .groups = "drop"
+          ) %>%
+          dplyr::mutate(
+            hover_text = paste0("<b>", super_pathway, "</b> (centroid)<br>",
+                                "Mean AGR: ", round(breadth, 3), "<br>",
+                                "Mean AFC: ", round(afc, 3), "<br>",
+                                "Pathways: ", n)
+          )
+
+        p <- p +
+          geom_point(data = centroids,
+                     aes(x = breadth, y = afc, color = super_pathway, text = hover_text),
+                     size = 6, shape = 18, stroke = 1.2) +
+          ggrepel::geom_text_repel(
+                     data = centroids,
+                     aes(x = breadth, y = afc, label = super_pathway),
+                     size = 2.5, max.overlaps = 29, color = "#334155",
+                     segment.color = "#cbd5e1", segment.size = 0.3)
+      }
+
+      p <- p +
+        scale_color_manual(values = sp_colors) +
+        scale_size_continuous(range = c(3, 12), name = "#DE Genes",
+                              breaks = scales::breaks_pretty(n = 4)) +
+        labs(
+          title = paste("Pathway Change:", input$afc_group),
+          x = "Range of Change (Gene Ratio)",
+          y = "Magnitude of Change (Average |log2FC|)",
+          color = "Super-pathway"
+        ) +
+        guides(
+          color = guide_legend(order = 1),
+          size = guide_legend(order = 2, override.aes = list(color = "#64748b"))
+        ) +
+        theme_minimal() +
+        theme(
+          legend.position = "right",
+          legend.box = "vertical",
+          legend.spacing.y = unit(8, "pt"),
+          panel.grid.minor = element_blank()
+        )
+
+      message("[Pathway Change] Converting to plotly...")
+      result <- ggplotly(p, tooltip = "text") %>%
+        layout(
+          showlegend = TRUE,
+          legend = list(
+            orientation = "v",
+            x = 1.02, y = 1,
+            font = list(size = 11),
+            tracegroupgap = 14
+          )
+        )
+      message("[Pathway Change] Done!")
+      result
+    }, error = function(e) {
+      message("[Pathway Change] ERROR: ", e$message)
+      plotly_empty() %>%
+        layout(title = list(text = paste("Error:", e$message),
+                            font = list(color = "red")))
+    })
+  })
+
+  # ============================================================
   # Level 2 Analysis - Additional Visualizations
   # ============================================================
 
@@ -4543,13 +6013,17 @@ output$l1_net_heatmap <- renderPlotly({
     # Reshape to long format for UP/DOWN
     plot_long <- df %>%
       dplyr::select(super_pathway, subcategory, pathway,
-                    gene_ratio_up, gene_ratio_down, n_de_genes_total) %>%
+                    gene_ratio_up, gene_ratio_down, n_de_genes_total,
+                    significant_up, significant_down) %>%
       tidyr::pivot_longer(
         cols = c(gene_ratio_up, gene_ratio_down),
         names_to = "direction",
         values_to = "gene_ratio"
       ) %>%
-      dplyr::filter(!is.na(gene_ratio)) %>%
+      dplyr::filter(
+        (direction == "gene_ratio_up" & significant_up) |
+        (direction == "gene_ratio_down" & significant_down)
+      ) %>%
       dplyr::mutate(
         direction = ifelse(direction == "gene_ratio_up", "UP", "DOWN"),
         abs_ratio = abs(gene_ratio)
@@ -5063,25 +6537,23 @@ output$l1_net_heatmap <- renderPlotly({
 
       if (nrow(df) > 0) {
         # Collect UP genes across all matching rows
-        up_raw <- df$overlapping_genes_up[!is.na(df$overlapping_genes_up)]
+        up_raw <- df$up_DE_genes[!is.na(df$up_DE_genes)]
         for (u in up_raw) {
-          cleaned <- gsub("^UP:", "", u)
-          if (nchar(cleaned) > 0) {
-            de_up <- unique(c(de_up, trimws(strsplit(cleaned, ",")[[1]])))
+          if (nchar(u) > 0) {
+            de_up <- unique(c(de_up, trimws(strsplit(u, ",")[[1]])))
           }
         }
         # Collect DOWN genes
-        down_raw <- df$overlapping_genes_down[!is.na(df$overlapping_genes_down)]
+        down_raw <- df$down_DE_genes[!is.na(df$down_DE_genes)]
         for (d in down_raw) {
-          cleaned <- gsub("^DOWN:", "", d)
-          if (nchar(cleaned) > 0) {
-            de_down <- unique(c(de_down, trimws(strsplit(cleaned, ",")[[1]])))
+          if (nchar(d) > 0) {
+            de_down <- unique(c(de_down, trimws(strsplit(d, ",")[[1]])))
           }
         }
 
         # Build enrichment summary for this pathway
-        gr_up <- df$gene_ratio_up[!is.na(df$gene_ratio_up)]
-        gr_down <- df$gene_ratio_down[!is.na(df$gene_ratio_down)]
+        gr_up <- df$gene_ratio_up[df$gene_ratio_up != 0]
+        gr_down <- df$gene_ratio_down[df$gene_ratio_down != 0]
         enrichment_info <- list(
           n_de_up = length(de_up),
           n_de_down = length(de_down),
@@ -5089,6 +6561,40 @@ output$l1_net_heatmap <- renderPlotly({
           gr_down = if (length(gr_down) > 0) round(max(gr_down), 3) else NULL,
           groups = unique(df$group)
         )
+      }
+    }
+
+    # Collect per-gene fold change data from standardized DE data
+    # This also supplements de_up/de_down for pathways not in combined_filtered
+    # (e.g. small pathways filtered out by size or DE gene count thresholds)
+    gene_fc_data <- list()
+    fc_groups <- character(0)
+    if (isTRUE(rv$analysis_complete) && !is.null(rv$de_data_std)) {
+      pathway_genes_upper <- toupper(genes)
+      for (grp in names(rv$de_data_std)) {
+        de_df <- rv$de_data_std[[grp]]
+        matched <- de_df[toupper(de_df$gene) %in% pathway_genes_upper, , drop = FALSE]
+        if (nrow(matched) > 0) {
+          fc_groups <- c(fc_groups, grp)
+          for (r in seq_len(nrow(matched))) {
+            gene_name <- matched$gene[r]
+            fc_val <- matched$log2FC[r]
+            gene_fc_data[[length(gene_fc_data) + 1]] <- list(
+              gene = gene_name,
+              log2FC = round(fc_val, 4),
+              padj = if (!is.null(matched$padj) && !is.na(matched$padj[r])) matched$padj[r] else NULL,
+              direction = if (fc_val > 0) "UP" else "DOWN",
+              group = grp
+            )
+            # Supplement de_up/de_down from standardized DE data
+            # (catches genes in pathways that didn't pass filtering thresholds)
+            if (fc_val > 0) {
+              de_up <- unique(c(de_up, gene_name))
+            } else {
+              de_down <- unique(c(de_down, gene_name))
+            }
+          }
+        }
       }
     }
 
@@ -5100,7 +6606,9 @@ output$l1_net_heatmap <- renderPlotly({
       searchGene = search_gene,
       deUp = de_up,
       deDown = de_down,
-      enrichment = enrichment_info
+      enrichment = enrichment_info,
+      geneFcData = gene_fc_data,
+      groups = fc_groups
     ))
   })
 
@@ -5212,9 +6720,9 @@ output$l1_net_heatmap <- renderPlotly({
     # CAll level
     for (i in seq_len(nrow(df))) {
       pw <- df$pathway[i]
-      dir <- if (!is.na(df$gene_ratio_up[i]) && !is.na(df$gene_ratio_down[i])) {
+      dir <- if (df$significant_up[i] && df$significant_down[i]) {
         "mixed"
-      } else if (!is.na(df$gene_ratio_up[i])) {
+      } else if (df$significant_up[i]) {
         "up"
       } else {
         "down"
@@ -5230,9 +6738,9 @@ output$l1_net_heatmap <- renderPlotly({
     for (i in seq_len(nrow(df))) {
       sub <- df$subcategory[i]
       if (is.null(c1_dirs[[sub]])) c1_dirs[[sub]] <- character(0)
-      dir <- if (!is.na(df$gene_ratio_up[i]) && !is.na(df$gene_ratio_down[i])) {
+      dir <- if (df$significant_up[i] && df$significant_down[i]) {
         "mixed"
-      } else if (!is.na(df$gene_ratio_up[i])) {
+      } else if (df$significant_up[i]) {
         "up"
       } else {
         "down"
@@ -5252,9 +6760,9 @@ output$l1_net_heatmap <- renderPlotly({
     for (i in seq_len(nrow(df))) {
       sp <- df$super_pathway[i]
       if (is.null(p1_dirs[[sp]])) p1_dirs[[sp]] <- character(0)
-      dir <- if (!is.na(df$gene_ratio_up[i]) && !is.na(df$gene_ratio_down[i])) {
+      dir <- if (df$significant_up[i] && df$significant_down[i]) {
         "mixed"
-      } else if (!is.na(df$gene_ratio_up[i])) {
+      } else if (df$significant_up[i]) {
         "up"
       } else {
         "down"
@@ -5281,44 +6789,60 @@ output$l1_net_heatmap <- renderPlotly({
   outputOptions(output, "analysis_done", suspendWhenHidden = FALSE)
 
   # Download summary info panel
+  # NOTE: suspendWhenHidden=FALSE needed because switchToTab() JS bypasses
+  # Shiny's internal tab visibility detection
   output$download_summary_info <- renderUI({
     req(rv$analysis_complete, rv$combined_filtered)
 
-    n_groups <- length(rv$groups)
-    n_filtered <- nrow(rv$combined_filtered)
-    n_all <- if (!is.null(rv$combined_all)) nrow(rv$combined_all) else 0
-    n_sp <- length(unique(rv$combined_filtered$super_pathway))
+    tryCatch({
+      n_groups <- length(rv$groups)
+      n_filtered <- nrow(rv$combined_filtered)
+      n_all <- if (!is.null(rv$combined_all)) nrow(rv$combined_all) else 0
+      n_sp <- length(unique(rv$combined_filtered$super_pathway))
 
-    make_row <- function(label, value) {
-      div(style = "display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #f1f5f9;",
-        span(style = "color: #64748b; font-size: 13px;", label),
-        span(style = "color: #0f172a; font-size: 13px; font-weight: 600;", value)
-      )
-    }
+      make_row <- function(label, value) {
+        div(style = "display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #f1f5f9;",
+          span(style = "color: #64748b; font-size: 13px;", label),
+          span(style = "color: #0f172a; font-size: 13px; font-weight: 600;", as.character(value))
+        )
+      }
 
-    tagList(
-      make_row("Species", input$species),
-      make_row("Reactome Version", input$reactome_version),
-      make_row("Groups Analyzed", n_groups),
-      make_row("Filtered Pathways", n_filtered),
-      make_row("All Pathways (raw)", n_all),
-      make_row("Super-Pathways", n_sp),
-      make_row("P-adj Threshold", input$padj_threshold),
-      make_row("Min Gene Ratio", input$min_effect_size),
-      make_row("Min Pathway Size", input$min_pathway_size),
-      make_row("Min DE Genes", input$min_de_genes),
-      div(style = "padding-top: 12px;",
-        p(style = "color: #94a3b8; font-size: 11px; margin: 0;",
-          icon("clock"), paste(" Analysis completed", format(Sys.time(), "%b %d, %Y at %I:%M %p")))
+      tagList(
+        make_row("Species", input$species),
+        make_row("Reactome Version", input$reactome_version),
+        make_row("Groups Analyzed", n_groups),
+        make_row("Filtered Pathways", n_filtered),
+        make_row("All Pathways (raw)", n_all),
+        make_row("Super-Pathways", n_sp),
+        make_row("P-adj Threshold", input$padj_threshold),
+        make_row("Min Gene Ratio", input$min_effect_size),
+        make_row("Min Pathway Size", input$min_pathway_size),
+        make_row("Min DE Genes", input$min_de_genes),
+        div(style = "padding-top: 12px;",
+          p(style = "color: #94a3b8; font-size: 11px; margin: 0;",
+            icon("clock"), paste(" Analysis completed", format(Sys.time(), "%b %d, %Y at %I:%M %p")))
+        )
       )
-    )
+    }, error = function(e) {
+      p(style = "color: #e11d48; padding: 12px;",
+        icon("exclamation-triangle"), paste(" Error loading summary:", e$message))
+    })
   })
+  outputOptions(output, "download_summary_info", suspendWhenHidden = FALSE)
 
   # --- CSV Downloads ---
 
+  # Helper: build filename prefix from group names
+  download_prefix <- function() {
+    grps <- rv$groups
+    if (is.null(grps) || length(grps) == 0) return("SuperPathway")
+    safe <- gsub("[^A-Za-z0-9_.-]", "_", grps)
+    paste0(paste(safe, collapse = "_"), "_SuperPathway")
+  }
+
   output$download_filtered_csv <- downloadHandler(
     filename = function() {
-      paste0("SuperPathway_Filtered_Results_", Sys.Date(), ".csv")
+      paste0(download_prefix(), "_Filtered_Results_", Sys.Date(), ".csv")
     },
     content = function(file) {
       req(rv$combined_filtered)
@@ -5328,7 +6852,7 @@ output$l1_net_heatmap <- renderPlotly({
 
   output$download_all_csv <- downloadHandler(
     filename = function() {
-      paste0("SuperPathway_All_Results_", Sys.Date(), ".csv")
+      paste0(download_prefix(), "_All_Results_", Sys.Date(), ".csv")
     },
     content = function(file) {
       req(rv$combined_all)
@@ -5338,21 +6862,45 @@ output$l1_net_heatmap <- renderPlotly({
 
   output$download_summary_csv <- downloadHandler(
     filename = function() {
-      paste0("SuperPathway_Summary_", Sys.Date(), ".csv")
+      paste0(download_prefix(), "_Summary_", Sys.Date(), ".csv")
     },
     content = function(file) {
       req(rv$combined_filtered)
+
+      # Per-group summary statistics
       summary_df <- rv$combined_filtered %>%
         dplyr::group_by(group) %>%
         dplyr::summarise(
           n_pathways = dplyr::n(),
           n_superpathways = dplyr::n_distinct(super_pathway),
-          n_up_only = sum(!is.na(gene_ratio_up) & is.na(gene_ratio_down)),
-          n_down_only = sum(is.na(gene_ratio_up) & !is.na(gene_ratio_down)),
-          n_both = sum(!is.na(gene_ratio_up) & !is.na(gene_ratio_down)),
-          mean_gene_ratio = mean(gene_ratio, na.rm = TRUE)
+          n_up_only = sum(significant_up & !significant_down),
+          n_down_only = sum(!significant_up & significant_down),
+          n_both = sum(significant_up & significant_down),
+          mean_gene_ratio = round(mean(gene_ratio, na.rm = TRUE), 4)
         )
-      write.csv(summary_df, file, row.names = FALSE)
+
+      # Analysis metadata
+      n_all <- if (!is.null(rv$combined_all)) nrow(rv$combined_all) else NA
+      metadata <- data.frame(
+        parameter = c("species", "reactome_version", "groups_analyzed",
+                      "filtered_pathways", "all_pathways_raw", "super_pathways",
+                      "padj_threshold", "min_gene_ratio", "min_pathway_size",
+                      "min_de_genes", "analysis_date"),
+        value = c(input$species, input$reactome_version, length(rv$groups),
+                  nrow(rv$combined_filtered), n_all,
+                  length(unique(rv$combined_filtered$super_pathway)),
+                  input$padj_threshold, input$min_effect_size,
+                  input$min_pathway_size, input$min_de_genes,
+                  format(Sys.time(), "%Y-%m-%d %H:%M:%S"))
+      )
+
+      # Write metadata block, blank line, then summary table
+      write.csv(metadata, file, row.names = FALSE)
+      cat("\n", file = file, append = TRUE)
+      suppressWarnings(
+        write.table(summary_df, file, sep = ",", row.names = FALSE,
+                    col.names = TRUE, append = TRUE)
+      )
     }
   )
 
@@ -5436,13 +6984,17 @@ output$l1_net_heatmap <- renderPlotly({
       plot_data <- rv$combined_filtered[rv$combined_filtered$group == input$lollipop_group, ]
 
       plot_long <- plot_data %>%
-        dplyr::select(super_pathway, pathway, gene_ratio_up, gene_ratio_down) %>%
+        dplyr::select(super_pathway, pathway, gene_ratio_up, gene_ratio_down,
+                      significant_up, significant_down) %>%
         tidyr::pivot_longer(
           cols = c(gene_ratio_up, gene_ratio_down),
           names_to = "direction",
           values_to = "gene_ratio"
         ) %>%
-        dplyr::filter(!is.na(gene_ratio)) %>%
+        dplyr::filter(
+          (direction == "gene_ratio_up" & significant_up) |
+          (direction == "gene_ratio_down" & significant_down)
+        ) %>%
         dplyr::mutate(direction = ifelse(direction == "gene_ratio_up", "UP", "DOWN"))
 
       p <- ggplot(plot_long, aes(x = gene_ratio, y = reorder(pathway, gene_ratio))) +
@@ -5459,9 +7011,125 @@ output$l1_net_heatmap <- renderPlotly({
     }
   )
 
+  # Pathway Change download
+  output$download_afc_scatter <- downloadHandler(
+    filename = function() {
+      paste0("Pathway_Change_", input$afc_group, "_", Sys.Date(), ".pdf")
+    },
+    content = function(file) {
+      req(rv$combined_all)
+      req("afc" %in% colnames(rv$combined_all))
+
+      plot_data <- rv$combined_all %>%
+        dplyr::filter(group == input$afc_group) %>%
+        dplyr::mutate(breadth = gene_ratio_up + abs(gene_ratio_down)) %>%
+        dplyr::filter(!is.na(afc), !is.na(breadth), breadth > 0) %>%
+        dplyr::mutate(combined_score = breadth * afc)
+
+      # Determine selection state
+      mode <- input$afc_select_mode
+      has_selection <- !is.null(mode) && mode != "none"
+      sel <- if (has_selection) afc_selected_data() else plot_data[0, ]
+      selected_pathways <- sel$pathway
+
+      plot_data <- plot_data %>%
+        dplyr::mutate(selected = pathway %in% selected_pathways)
+
+      sp_names <- sort(unique(plot_data$super_pathway))
+      sp_colors <- sp_colors_reactive()
+
+      if (has_selection && nrow(sel) > 0) {
+        bg_data <- plot_data %>% dplyr::filter(!selected)
+        fg_data <- plot_data %>% dplyr::filter(selected)
+
+        p <- ggplot() +
+          geom_point(data = bg_data,
+                     aes(x = breadth, y = afc, size = n_de_genes_total),
+                     color = "#cbd5e1", alpha = 0.3) +
+          geom_point(data = fg_data,
+                     aes(x = breadth, y = afc, color = super_pathway,
+                         size = n_de_genes_total),
+                     alpha = 0.85)
+
+        if (mode == "threshold") {
+          min_b <- if (is.null(input$afc_min_breadth)) 0 else input$afc_min_breadth
+          min_m <- if (is.null(input$afc_min_magnitude)) 0 else input$afc_min_magnitude
+          if (min_b > 0) p <- p + geom_vline(xintercept = min_b, linetype = "dashed", color = "#94a3b8")
+          if (min_m > 0) p <- p + geom_hline(yintercept = min_m, linetype = "dashed", color = "#94a3b8")
+        }
+      } else {
+        p <- ggplot(plot_data, aes(x = breadth, y = afc)) +
+          geom_point(aes(color = super_pathway, size = n_de_genes_total), alpha = 0.7)
+      }
+
+      # Quadrant annotations (PDF)
+      if (isTRUE(input$afc_show_quadrants)) {
+        med_b <- median(plot_data$breadth, na.rm = TRUE)
+        med_a <- median(plot_data$afc, na.rm = TRUE)
+
+        p <- p +
+          geom_vline(xintercept = med_b, linetype = "dotted", color = "#cbd5e1", linewidth = 0.5) +
+          geom_hline(yintercept = med_a, linetype = "dotted", color = "#cbd5e1", linewidth = 0.5) +
+          annotate("text", x = max(plot_data$breadth) * 0.98, y = max(plot_data$afc) * 0.98,
+                   label = "High Range\nHigh Magnitude", hjust = 1, vjust = 1,
+                   size = 2.8, color = "#94a3b8", fontface = "italic") +
+          annotate("text", x = min(plot_data$breadth) + 0.001, y = max(plot_data$afc) * 0.98,
+                   label = "Low Range\nHigh Magnitude", hjust = 0, vjust = 1,
+                   size = 2.8, color = "#94a3b8", fontface = "italic") +
+          annotate("text", x = max(plot_data$breadth) * 0.98, y = min(plot_data$afc) + 0.01,
+                   label = "High Range\nLow Magnitude", hjust = 1, vjust = 0,
+                   size = 2.8, color = "#94a3b8", fontface = "italic") +
+          annotate("text", x = min(plot_data$breadth) + 0.001, y = min(plot_data$afc) + 0.01,
+                   label = "Low Range\nLow Magnitude", hjust = 0, vjust = 0,
+                   size = 2.8, color = "#94a3b8", fontface = "italic")
+      }
+
+      # Centroid overlay (PDF)
+      if (isTRUE(input$afc_show_centroids)) {
+        centroids <- plot_data %>%
+          dplyr::group_by(super_pathway) %>%
+          dplyr::summarise(
+            breadth = mean(breadth, na.rm = TRUE),
+            afc = mean(afc, na.rm = TRUE),
+            n = dplyr::n(),
+            .groups = "drop"
+          )
+
+        p <- p +
+          geom_point(data = centroids,
+                     aes(x = breadth, y = afc, color = super_pathway),
+                     size = 6, shape = 18, stroke = 1.2) +
+          ggrepel::geom_text_repel(
+                     data = centroids,
+                     aes(x = breadth, y = afc, label = super_pathway),
+                     size = 2.5, max.overlaps = 29, color = "#334155",
+                     segment.color = "#cbd5e1", segment.size = 0.3)
+      }
+
+      p <- p +
+        scale_color_manual(values = sp_colors) +
+        scale_size_continuous(range = c(2, 10), name = "#DE Genes") +
+        labs(
+          title = paste("Pathway Change:", input$afc_group),
+          x = "Range of Change (Gene Ratio)",
+          y = "Magnitude of Change (Average |log2FC|)",
+          color = "Super-pathway"
+        ) +
+        guides(
+          color = guide_legend(order = 1),
+          size = guide_legend(order = 2, override.aes = list(color = "#64748b"))
+        ) +
+        theme_minimal() +
+        theme(legend.position = "right", legend.box = "vertical",
+              panel.grid.minor = element_blank())
+
+      ggsave(file, p, width = 14, height = 10)
+    }
+  )
+
   output$download_all_plots <- downloadHandler(
     filename = function() {
-      paste0("SuperPathway_Plots_", Sys.Date(), ".zip")
+      paste0(download_prefix(), "_Plots_", Sys.Date(), ".zip")
     },
     content = function(file) {
       req(rv$combined_filtered)
@@ -5491,7 +7159,48 @@ output$l1_net_heatmap <- renderPlotly({
         plot_files <- c(plot_files, f1)
       }, error = function(e) message("Skipping super-pathway heatmap: ", e$message))
 
-      # 2. Sub-pathway heatmap
+      # 2. Pathway Change plots (one per group, unfiltered data)
+      for (grp in rv$groups) {
+        tryCatch({
+          afc_data <- rv$combined_all %>%
+            dplyr::filter(group == grp, !is.na(afc)) %>%
+            dplyr::mutate(
+              breadth = gene_ratio_up + abs(gene_ratio_down),
+              combined_score = breadth * afc
+            ) %>%
+            dplyr::filter(!is.na(breadth), breadth > 0)
+
+          if (nrow(afc_data) > 0) {
+            top_paths <- afc_data %>%
+              dplyr::slice_max(order_by = combined_score, n = 10) %>%
+              dplyr::pull(pathway)
+
+            afc_data <- afc_data %>%
+              dplyr::mutate(label_text = ifelse(pathway %in% top_paths, pathway, ""))
+
+            sp_names <- sort(unique(afc_data$super_pathway))
+            sp_colors <- sp_colors_reactive()
+
+            p2 <- ggplot(afc_data, aes(x = breadth, y = afc)) +
+              geom_point(aes(color = super_pathway, size = n_de_genes_total), alpha = 0.7) +
+              ggrepel::geom_text_repel(aes(label = label_text), size = 2.5,
+                                        max.overlaps = 20) +
+              scale_color_manual(values = sp_colors) +
+              scale_size_continuous(range = c(2, 10)) +
+              theme_minimal() +
+              labs(title = paste("Pathway Change:", grp),
+                   x = "Range of Change (Gene Ratio)",
+                   y = "Magnitude of Change (Average |log2FC|)")
+
+            safe_name <- gsub("[^A-Za-z0-9_-]", "_", grp)
+            f2 <- file.path(temp_dir, paste0("02_Pathway_Change_", safe_name, ".pdf"))
+            ggsave(f2, p2, width = 14, height = 10)
+            plot_files <- c(plot_files, f2)
+          }
+        }, error = function(e) message("Skipping Pathway Change for ", grp, ": ", e$message))
+      }
+
+      # 3. Sub-pathway heatmap
       tryCatch({
         subcat_summary <- rv$combined_filtered %>%
           dplyr::group_by(subcategory, group) %>%
@@ -5499,7 +7208,7 @@ output$l1_net_heatmap <- renderPlotly({
         max_val2 <- max(abs(subcat_summary$mean_gr), na.rm = TRUE)
         if (max_val2 == 0) max_val2 <- 1
 
-        p2 <- ggplot(subcat_summary, aes(x = group, y = subcategory, fill = mean_gr)) +
+        p3 <- ggplot(subcat_summary, aes(x = group, y = subcategory, fill = mean_gr)) +
           geom_tile(color = "white") +
           geom_text(aes(label = round(mean_gr, 2)), size = 2.5) +
           scale_fill_gradient2(low = "#6366f1", mid = "white", high = "#e11d48",
@@ -5509,25 +7218,29 @@ output$l1_net_heatmap <- renderPlotly({
                 axis.text.y = element_text(size = 7)) +
           labs(title = "Sub-pathways: Net Gene Ratios", x = "Group", y = "Sub-pathway", fill = "Gene Ratio")
 
-        f2 <- file.path(temp_dir, "02_SubPathway_Heatmap.pdf")
-        ggsave(f2, p2, width = 10, height = max(10, length(unique(subcat_summary$subcategory)) * 0.2))
-        plot_files <- c(plot_files, f2)
+        f3 <- file.path(temp_dir, "03_SubPathway_Heatmap.pdf")
+        ggsave(f3, p3, width = 10, height = max(10, length(unique(subcat_summary$subcategory)) * 0.2))
+        plot_files <- c(plot_files, f3)
       }, error = function(e) message("Skipping sub-pathway heatmap: ", e$message))
 
-      # 3. Lollipop plots (one per group)
+      # 4. Lollipop plots (one per group)
       for (grp in rv$groups) {
         tryCatch({
           plot_data <- rv$combined_filtered[rv$combined_filtered$group == grp, ]
           plot_long <- plot_data %>%
-            dplyr::select(super_pathway, pathway, gene_ratio_up, gene_ratio_down) %>%
+            dplyr::select(super_pathway, pathway, gene_ratio_up, gene_ratio_down,
+                          significant_up, significant_down) %>%
             tidyr::pivot_longer(cols = c(gene_ratio_up, gene_ratio_down),
                                 names_to = "direction", values_to = "gene_ratio") %>%
-            dplyr::filter(!is.na(gene_ratio)) %>%
+            dplyr::filter(
+              (direction == "gene_ratio_up" & significant_up) |
+              (direction == "gene_ratio_down" & significant_down)
+            ) %>%
             dplyr::mutate(direction = ifelse(direction == "gene_ratio_up", "UP", "DOWN"))
 
           if (nrow(plot_long) == 0) next
 
-          p3 <- ggplot(plot_long, aes(x = gene_ratio, y = reorder(pathway, gene_ratio))) +
+          p4 <- ggplot(plot_long, aes(x = gene_ratio, y = reorder(pathway, gene_ratio))) +
             geom_segment(aes(x = 0, xend = gene_ratio, yend = reorder(pathway, gene_ratio)),
                          color = "grey60") +
             geom_point(aes(size = abs(gene_ratio), color = direction), alpha = 0.8) +
@@ -5538,9 +7251,9 @@ output$l1_net_heatmap <- renderPlotly({
             labs(title = paste("Pathway Gene Ratios:", grp), x = "Gene Ratio", y = NULL)
 
           safe_name <- gsub("[^A-Za-z0-9_-]", "_", grp)
-          f3 <- file.path(temp_dir, paste0("03_Lollipop_", safe_name, ".pdf"))
-          ggsave(f3, p3, width = 12, height = max(8, nrow(plot_long) * 0.18))
-          plot_files <- c(plot_files, f3)
+          f4 <- file.path(temp_dir, paste0("04_Lollipop_", safe_name, ".pdf"))
+          ggsave(f4, p4, width = 12, height = max(8, nrow(plot_long) * 0.18))
+          plot_files <- c(plot_files, f4)
         }, error = function(e) message("Skipping lollipop for ", grp, ": ", e$message))
       }
 
