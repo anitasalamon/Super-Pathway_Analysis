@@ -1360,6 +1360,10 @@ ui <- dashboardPage(
           border-radius: 10px; margin-bottom: 12px;
         }
         .afc-toolbar .form-group { margin-bottom: 0; }
+        .afc-toolbar-label {
+          display: block; font-size: 10px; font-weight: 600; color: #94a3b8;
+          text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px;
+        }
         .afc-toolbar .control-label { font-size: 11px; color: #64748b; font-weight: 500; }
         .afc-toolbar .selectize-input { min-height: 34px; }
         .afc-toolbar-sep { width: 1px; height: 28px; background: #e2e8f0; flex-shrink: 0; }
@@ -3592,15 +3596,20 @@ ui <- dashboardPage(
           # --- Toolbar row: group + actions ---
           div(class = "afc-toolbar",
             div(style = "min-width: 180px;",
+              tags$label("Group", class = "afc-toolbar-label"),
               selectInput("afc_group", NULL, choices = NULL, width = "100%")
             ),
             div(class = "afc-toolbar-sep"),
-            radioButtons(
-              "afc_select_mode", NULL,
-              choices = c("None" = "none", "Threshold" = "threshold", "Top %" = "top_pct"),
-              selected = "none", inline = TRUE
+            div(
+              tags$label("Selection", class = "afc-toolbar-label"),
+              radioButtons(
+                "afc_select_mode", NULL,
+                choices = c("None" = "none", "Threshold" = "threshold", "Top %" = "top_pct"),
+                selected = "none", inline = TRUE
+              )
             ),
             div(class = "afc-toolbar-actions",
+              tags$label("Overlays", class = "afc-toolbar-label"),
               checkboxInput("afc_show_quadrants", "Quadrants", value = FALSE),
               checkboxInput("afc_show_centroids", "Centroids", value = FALSE),
               div(class = "afc-toolbar-sep"),
