@@ -185,6 +185,8 @@ If no recognized padj column is found, `stop()` is called with a detailed error 
 
 **P-value filtering:** Only genes with `padj < padj_threshold` (default 0.05) are kept. Genes with NA p-values are excluded.
 
+**Fold change auto-conversion:** If the detected column is `FC` or `foldchange` (raw fold change, not log2), the pipeline automatically converts to log2 scale via `log2()` and logs a message. Values ≤ 0 become NA with a warning.
+
 ### Step 4b: Species Validation
 
 After DE data is loaded, the pipeline samples the first 100 gene names (length > 2 chars) and checks casing:
@@ -203,6 +205,7 @@ For each pathway in the mapping:
 1. Split DE genes into UP (`log2FC > 0`) and DOWN (`log2FC < 0`)
 2. Call `calculate_gene_ratio_filtered()` separately for each direction
 3. Record `gene_ratio_signed`: positive for UP, negative for DOWN
+4. Track `sum_abs_fc` per direction — sum of `|log2FC|` for all DE genes in pathway (used later for AFC calculation in Step 7)
 
 **Gene Ratio Formula** (`R/utils.R:calculate_gene_ratio_filtered`):
 ```
@@ -220,7 +223,8 @@ Aggregates the raw UP/DOWN rows into pathway-level summaries:
 - `gene_ratio` = sum of `gene_ratio_signed` (net: UP positive + DOWN negative)
 - `gene_ratio_up` = `n_de_genes_up / n_pathway_genes` (always positive)
 - `gene_ratio_down` = `-(n_de_genes_down / n_pathway_genes)` (always negative)
-- Separate gene lists for UP and DOWN overlapping genes
+- `afc` = `sum_abs_fc / n_de_genes_total` — Average Fold Change (magnitude metric, computed from enrichment step's `sum_abs_fc`)
+- Separate gene lists: `up_DE_genes`, `down_DE_genes`, `all_DE_genes` (direction prefixes stripped during aggregation)
 - Pathway name cleanup via hierarchy lookup tables (P1.Pathway, C1.Pathway, CAll.Pathway)
 
 ### Step 7b: Pathway Impact Score (PIS)
@@ -251,9 +255,9 @@ Four criteria — a pathway must meet ALL of them:
 | 3 | DE genes in pathway ≥ minimum | 2 genes | `min_de_genes` |
 | 4 | GR-UP ≥ threshold OR \|GR-DOWN\| ≥ threshold (equivalently, AGR ≥ threshold in at least one direction) | 0.2 (20%) | `min_effect_size` |
 
-**Independent directional filtering:** UP and DOWN are evaluated separately. A pathway can pass in one direction but not the other. Directions that don't meet the `min_effect_size` threshold have their gene ratio, gene count, and gene list set to `NA`. This means:
-- A pathway with GR-UP = 0.25 and GR-DOWN = -0.05 passes as UP-only (DOWN set to NA)
-- A pathway with GR-UP = 0.08 and GR-DOWN = -0.30 passes as DOWN-only (UP set to NA)
+**Independent directional filtering:** UP and DOWN are evaluated separately via boolean flags (`significant_up`, `significant_down`). A pathway can pass in one direction but not the other. All underlying data (gene ratios, counts, gene lists) is preserved — the flags indicate which directions met the threshold. Net `gene_ratio` is recalculated using only significant directions. This means:
+- A pathway with GR-UP = 0.25 and GR-DOWN = -0.05 passes as UP-only (`significant_up = TRUE`, `significant_down = FALSE`)
+- A pathway with GR-UP = 0.08 and GR-DOWN = -0.30 passes as DOWN-only
 - A pathway with GR-UP = 0.03 and GR-DOWN = -0.04 is excluded entirely
 
 ### Step 9: Save Results
@@ -442,29 +446,42 @@ Full client-side tree browser with:
 
 ### Pathway Change Scatter (within Pathway Explorer)
 
-Plots all ~2,000 terminal pathways for a selected group on a 2D scatter: **AGR** (Range, X-axis) vs **AFC** (Magnitude, Y-axis). Points are colored by super-pathway and sized by DE gene count.
+Plots all ~2,000 terminal pathways for a selected group on a 2D scatter. Points are colored by super-pathway and sized by DE gene count.
 
-**Toolbar controls:**
-- Group selector dropdown
-- Selection mode: None / Threshold / Top %
-- "Explore Selected" button (visible when selection active)
-- **Quadrants** checkbox — toggles median-based quadrant lines + corner annotations
-- **Centroids** checkbox — toggles super-pathway centroid overlay
-- Customize Colors button (colourpicker per super-pathway)
+**Axes:**
+- **X-axis**: "Range (Absolute GR)" — the Aggregate Gene Ratio (AGR = GR-UP + |GR-DOWN|), i.e., breadth of change
+- **Y-axis**: "Magnitude (Average |log2FC|)" — the Average Fold Change (AFC), i.e., intensity of change
+- Definitions linked to Methodology section on Home tab (Eq. 6–8)
+
+**Toolbar** (with labeled sections: GROUP / SELECTION / OVERLAYS):
+- **Group** — dropdown to select analysis group
+- **Selection** — radio buttons: None / Threshold / Top %
+- **Overlays** — Quadrants and Centroids checkboxes
+- Customize Colors button (palette mode or highlight mode with colourpicker per super-pathway)
 - Plot (PDF) and CSV download buttons
+
+**Explore Selected bar** (below scatter, visible only when selection active):
+- Prominent amber bar with "Explore Selected Pathways" button + selected count
+- Positioned directly below the plot for visibility
 
 **Selection modes:**
 - **None** — all points colored by super-pathway
-- **Threshold** — sliders for min AGR and min AFC; selected points highlighted, rest muted
-- **Top %** — slider for top N% by PIS (`combined_score`); cutoff via `quantile()`
+- **Threshold** — sliders for "Min Range" and "Min Magnitude"; selected points highlighted, rest muted
+- **Top %** — slider for "Top % by PIS (Impact Score)" (`combined_score`); cutoff via `quantile()`
+
+**Color customization panel** (toggle via "Customize Colors" button):
+- **Palette mode** — choose from Set2, Paired, Dark2, Set1, Set3, Pastel1; preview grid shows color-to-pathway mapping
+- **Highlight mode** — pick one super-pathway to highlight in a chosen color; all others shown in a base color
+- Bug fix: highlight dropdown now uses `observeEvent(rv$combined_all)` instead of `observe()` to prevent circular dependency that reset selection to "Autophagy"
 
 **Quadrant annotations** (toggle: `afc_show_quadrants`):
 - Median-based dividing lines (dotted, `#cbd5e1`) — adapts to each dataset
 - Four corner labels: "High Range / High Magnitude", "Low Range / High Magnitude", etc.
 - Muted italic text (`#94a3b8`, size 2.8) — won't interfere with threshold dashed lines
+- Note: quadrants differ from Top 50% PIS — quadrants require both axes above median independently, while PIS is a single product threshold
 
 **Super-pathway centroid overlay** (toggle: `afc_show_centroids`):
-- Computes mean AGR and mean AFC per super-pathway
+- Computes mean Range and mean Magnitude per super-pathway
 - Displayed as filled diamonds (shape 18, size 6) colored by super-pathway palette
 - Labels via `ggrepel::geom_text_repel()` with `max.overlaps = 29`
 - Hover text shows: super-pathway name, "centroid", mean AGR, mean AFC, pathway count
@@ -474,6 +491,8 @@ Plots all ~2,000 terminal pathways for a selected group on a 2D scatter: **AGR**
 - Columns displayed as: Pathway, Super-pathway, Sub-pathway, AGR, AFC, #DE Genes, PIS
 - Default sorted by PIS descending
 - Only shown when selection mode is active and pathways are selected
+
+**Footnote**: "Each point is a terminal pathway (unfiltered). Point size reflects DE gene count. Hover for details. See Methodology (Eq. 6–8) for definitions."
 
 **PDF download** mirrors all interactive features (selection highlighting, quadrant annotations, centroids) based on current toggle states.
 
@@ -527,14 +546,17 @@ calculate_gene_ratio_filtered(de_genes, pathway_genes, gene_column = "gene")
 # Calculates UP and DOWN gene ratios for all pathways
 calculate_pathway_enrichment(de_results_all, pathway_mapping, pathway_gene_list)
 # Calls calculate_gene_ratio_filtered() separately for UP (log2FC > 0) and DOWN (log2FC < 0)
-# Returns: data.frame with gene_ratio_signed (positive UP, negative DOWN)
+# Also tracks sum_abs_fc per direction for AFC calculation
+# Returns: data.frame with gene_ratio_signed (positive UP, negative DOWN), sum_abs_fc
 ```
 
 ### Summary & Filtering
 
 ```r
 # Aggregate UP+DOWN into pathway-level net enrichment
+# Also computes AFC from sum_abs_fc if available
 create_pathway_summary(all_pathways_raw, full_pathway_table)
+# Output columns include: up_DE_genes, down_DE_genes, all_DE_genes, afc
 
 # Apply all significance filters (ONLY filtering step in the pipeline)
 filter_pathways(
@@ -544,7 +566,8 @@ filter_pathways(
   min_de_genes = 2,            # Criterion 3: DE genes in pathway >= N
   min_effect_size = 0.2        # Criterion 4: GR-UP >= N OR |GR-DOWN| >= N
 )
-# UP and DOWN filtered independently; directions below threshold set to NA
+# Adds boolean flags: significant_up, significant_down
+# Net gene_ratio recalculated using only significant directions
 ```
 
 ### Building & Export
@@ -597,7 +620,7 @@ After DE data is loaded, the pipeline samples the first 100 gene names and check
 The padj column is mandatory. If no recognized column is found (`padj`, `p_val_adj`, `FDR`, `adj.P.Val`, `qvalue`, `p.adjust`, `BH`, `fdr`, `adjusted_pvalue`), the analysis stops with an error listing the user's actual columns. Genes are filtered by `padj < 0.05` (configurable threshold).
 
 ### Independent Directional Filtering
-UP and DOWN gene ratios are filtered independently. A pathway can pass in one direction but not the other. This prevents a strong UP signal from being masked by a weak DOWN signal (or vice versa). Directions that don't meet the threshold have their values set to NA in the filtered output.
+UP and DOWN gene ratios are filtered independently using boolean flags (`significant_up`, `significant_down`). A pathway can pass in one direction but not the other. This prevents a strong UP signal from being masked by a weak DOWN signal (or vice versa). All underlying data (gene ratios, counts, gene lists) is preserved in the filtered output — flags indicate which directions met the threshold, and net `gene_ratio` is recalculated using only significant directions.
 
 ### UI Framework
 The Shiny app uses `shinydashboard` (AdminLTE base) with Tailwind CSS v3 loaded via CDN (`tw-` prefix, `preflight: false` to avoid AdminLTE conflicts) and shadcn design tokens. Horizontal top navigation replaces the sidebar. Color palette: blue-600 (#2563eb) primary, navy (#0f172a) dark, rose-600 (#e11d48) for UP genes, indigo-500 (#6366f1) for DOWN genes. Page bg slate-100 (#f1f5f9).
@@ -708,6 +731,14 @@ AnnotationDbi, org.Mm.eg.db (mouse), org.Hs.eg.db (human)
 - [x] **Quadrant annotations** — toggle checkbox adds median-based dotted lines + 4 corner labels (High/Low Range × High/Low Magnitude) to Pathway Change scatter; mirrored in PDF download
 - [x] **Super-pathway centroid overlay** — toggle checkbox displays mean AGR/AFC per super-pathway as filled diamonds (shape 18) with ggrepel labels; hover shows centroid stats; mirrored in PDF download
 - [x] **Selected pathways table renamed** — columns display as AGR, AFC, PIS (internal names unchanged)
+- [x] **Pipeline: AFC support** — `enrichment.R` tracks `sum_abs_fc` per direction; `summarize.R` computes `afc = sum_abs_fc / n_de_genes_total`
+- [x] **Pipeline: Gene list column renames** — `overlapping_genes_up` → `up_DE_genes`, `overlapping_genes_down` → `down_DE_genes`, `overlapping_genes_all` → `all_DE_genes`; direction prefixes stripped during aggregation
+- [x] **Pipeline: Boolean significance flags** — `filter_pathways()` now uses `significant_up`/`significant_down` booleans instead of NA-zeroing gene data; all underlying data preserved
+- [x] **Pipeline: FC auto-conversion** — `reactome_analysis.R` auto-converts raw `FC`/`foldchange` columns to log2 scale
+- [x] **Highlight dropdown fix** — changed `observe()` → `observeEvent(rv$combined_all)` to break circular dependency that reset highlight selection to "Autophagy"
+- [x] **Explore Selected button relocated** — moved from toolbar to prominent amber bar below scatter plot; larger button (14px), amber background (#fffbeb), visible count
+- [x] **Toolbar section labels** — small uppercase labels (GROUP / SELECTION / OVERLAYS) above each toolbar control group
+- [x] **Scatter axis labels updated** — X: "Range (Absolute GR)", Y: "Magnitude (Average |log2FC|)"; concise footnote referencing Methodology Eq. 6–8
 
 ### Known CSS Considerations
 - `.box` must NOT have `transform` in base state or hover — creates stacking context that traps dropdown z-index
