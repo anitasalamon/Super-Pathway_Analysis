@@ -1369,15 +1369,21 @@ ui <- dashboardPage(
         .afc-toolbar .btn-sm { padding: 5px 10px; font-size: 12px; }
         .afc-toolbar .checkbox { margin: 0; }
         .afc-toolbar .checkbox label { font-size: 12px; color: #64748b; font-weight: 500; padding-left: 20px; }
+        .afc-explore-bar {
+          display: flex; align-items: center; gap: 12px;
+          padding: 12px 16px; margin: 8px 0;
+          background: #fffbeb; border: 1px solid #fde68a;
+          border-radius: 10px;
+        }
         .afc-explore-btn {
-          display: inline-flex; align-items: center; gap: 6px;
-          background: #f59e0b; color: #fff; border: none; padding: 6px 14px;
-          border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;
-          transition: background 0.15s;
+          display: inline-flex; align-items: center; gap: 8px;
+          background: #f59e0b; color: #fff; border: none; padding: 10px 20px;
+          border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer;
+          transition: background 0.15s; box-shadow: 0 1px 3px rgba(245,158,11,0.3);
         }
         .afc-explore-btn:hover { background: #d97706; }
-        .afc-explore-btn .fa, .afc-explore-btn .fas { font-size: 11px; }
-        .afc-action-count { font-size: 11px; color: #64748b; white-space: nowrap; }
+        .afc-explore-btn .fa, .afc-explore-btn .fas { font-size: 13px; }
+        .afc-action-count { font-size: 13px; color: #92400e; font-weight: 500; white-space: nowrap; }
 
         /* Selection controls row */
         .afc-selection-row {
@@ -3594,16 +3600,6 @@ ui <- dashboardPage(
               choices = c("None" = "none", "Threshold" = "threshold", "Top %" = "top_pct"),
               selected = "none", inline = TRUE
             ),
-            # Explore Selected (visible when selection active)
-            div(id = "afc_plot_actions", style = "display:none;",
-              tags$button(
-                id = "afc_explore_selected",
-                class = "afc-explore-btn action-button",
-                icon("microscope"), "Explore Selected"
-              ),
-              span(id = "afc_action_count", class = "afc-action-count",
-                   style = "margin-left: 4px;")
-            ),
             div(class = "afc-toolbar-actions",
               checkboxInput("afc_show_quadrants", "Quadrants", value = FALSE),
               checkboxInput("afc_show_centroids", "Centroids", value = FALSE),
@@ -3702,6 +3698,17 @@ ui <- dashboardPage(
 
           # --- Scatter plot ---
           plotlyOutput("afc_scatter_plot", height = "700px"),
+
+          # --- Explore Selected bar (below plot, visible when selection active) ---
+          div(id = "afc_plot_actions", class = "afc-explore-bar", style = "display:none;",
+            tags$button(
+              id = "afc_explore_selected",
+              class = "afc-explore-btn action-button",
+              icon("microscope"), "Explore Selected Pathways"
+            ),
+            span(id = "afc_action_count", class = "afc-action-count")
+          ),
+
           div(class = "afc-plot-footnote",
             icon("info-circle", style = "opacity: 0.5;"),
             " Each point is a terminal pathway (unfiltered). X = Range of Change (total gene ratio). ",
