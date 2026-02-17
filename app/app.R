@@ -5735,7 +5735,8 @@ output$l1_net_heatmap <- renderPlotly({
   })
 
   # Initialize palette swatches when data is available
-  observe({
+  # Initialize palette swatches + highlight dropdown when data first loads
+  observeEvent(rv$combined_all, {
     req(rv$combined_all)
     sp_names <- sort(unique(rv$combined_all$super_pathway))
     palettes <- lapply(afc_palette_names, function(pal) {
@@ -5747,7 +5748,7 @@ output$l1_net_heatmap <- renderPlotly({
     # Also send initial preview
     colors <- sp_colors_reactive()
     session$sendCustomMessage("afcUpdatePreview", list(colors = as.list(colors)))
-    # Populate highlight dropdown
+    # Populate highlight dropdown (only when data changes, not on every reactive cycle)
     updateSelectInput(session, "afc_highlight_sp", choices = sp_names)
   })
 
@@ -5768,11 +5769,13 @@ output$l1_net_heatmap <- renderPlotly({
   observeEvent(input$afc_mode_highlight, {
     rv$afc_color_mode <- "highlight"
     session$sendCustomMessage("afcColorModeSwitch", list(mode = "highlight"))
-    # Populate highlight dropdown with current super-pathway names
+    # Populate highlight dropdown, preserving current selection
     sp_names <- if (!is.null(rv$combined_all)) {
       sort(unique(rv$combined_all$super_pathway))
     } else { character(0) }
-    updateSelectInput(session, "afc_highlight_sp", choices = sp_names)
+    current <- input$afc_highlight_sp
+    selected <- if (!is.null(current) && current %in% sp_names) current else sp_names[1]
+    updateSelectInput(session, "afc_highlight_sp", choices = sp_names, selected = selected)
   })
 
   # Push color updates to preview grid + browser tree
