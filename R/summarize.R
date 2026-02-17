@@ -15,6 +15,12 @@ create_pathway_summary <- function(all_pathways_raw, full_pathway_table) {
 
   message("\n=== Creating Pathway-Level Summary ===")
 
+  # Check if AFC data is available from enrichment step
+  has_afc <- "sum_abs_fc" %in% colnames(all_pathways_raw)
+  if (!has_afc) {
+    message("  Note: sum_abs_fc column not found — AFC will not be calculated")
+  }
+
   # Create pathway-level summary
   # Aggregates UP and DOWN directions into net pathway enrichment
   pathway_level <- all_pathways_raw %>%
@@ -28,26 +34,41 @@ create_pathway_summary <- function(all_pathways_raw, full_pathway_table) {
       n_de_genes_total = n_de_genes_up + n_de_genes_down,
       n_pathway_genes = unique(n_pathway_genes)[1],
       # Separate gene lists
-      overlapping_genes_up = paste(unique(unlist(strsplit(
+      up_DE_genes = paste(unique(unlist(strsplit(
         paste(overlapping_genes[direction == "up"], collapse = ";"), ";"))),
         collapse = ";"),
-      overlapping_genes_down = paste(unique(unlist(strsplit(
+      down_DE_genes = paste(unique(unlist(strsplit(
         paste(overlapping_genes[direction == "down"], collapse = ";"), ";"))),
         collapse = ";"),
-      overlapping_genes_all = paste(unique(unlist(strsplit(
+      all_DE_genes = paste(unique(unlist(strsplit(
         paste(overlapping_genes, collapse = ";"), ";"))), collapse = ";"),
       .groups = "drop"
     ) %>%
-    # Clean up empty gene lists
+    # Clean up gene lists: remove direction prefixes and empty entries
     dplyr::mutate(
-      overlapping_genes_up = ifelse(overlapping_genes_up == "" | overlapping_genes_up == "UP:",
-                                    NA, overlapping_genes_up),
-      overlapping_genes_down = ifelse(overlapping_genes_down == "" | overlapping_genes_down == "DOWN:",
-                                      NA, overlapping_genes_down),
-      overlapping_genes_all = ifelse(overlapping_genes_all == "", NA, overlapping_genes_all),
+      up_DE_genes = gsub("^UP:", "", up_DE_genes),
+      down_DE_genes = gsub("^DOWN:", "", down_DE_genes),
+      all_DE_genes = gsub("(^|;)(UP:|DOWN:)", "\\1", all_DE_genes),
+      up_DE_genes = ifelse(up_DE_genes == "", NA, up_DE_genes),
+      down_DE_genes = ifelse(down_DE_genes == "", NA, down_DE_genes),
+      all_DE_genes = ifelse(all_DE_genes == "", NA, all_DE_genes),
       gene_ratio_up = n_de_genes_up/n_pathway_genes,
       gene_ratio_down = -(n_de_genes_down/n_pathway_genes)
     )
+
+  # Add AFC if sum_abs_fc was available from enrichment
+  if (has_afc) {
+    # Re-aggregate sum_abs_fc from raw data
+    afc_sums <- all_pathways_raw %>%
+      dplyr::group_by(super_pathway, subcategory, pathway, group) %>%
+      dplyr::summarise(sum_abs_fc = sum(sum_abs_fc, na.rm = TRUE), .groups = "drop")
+
+    pathway_level <- pathway_level %>%
+      dplyr::left_join(afc_sums, by = c("super_pathway", "subcategory", "pathway", "group")) %>%
+      dplyr::mutate(
+        afc = ifelse(n_de_genes_total > 0, sum_abs_fc / n_de_genes_total, NA_real_)
+      )
+  }
 
   # Clean pathway names using lookup tables (if available)
   if ("P1.Pathway" %in% colnames(full_pathway_table)) {
@@ -58,7 +79,6 @@ create_pathway_summary <- function(all_pathways_raw, full_pathway_table) {
     pathway_level <- pathway_level %>%
       dplyr::left_join(pathway_lookup_sp, by = c("super_pathway" = "P1.Name")) %>%
       dplyr::mutate(
-        super_pathway_original = super_pathway,
         super_pathway = dplyr::coalesce(P1.Pathway, super_pathway)
       ) %>%
       dplyr::select(-P1.Pathway)
@@ -72,7 +92,6 @@ create_pathway_summary <- function(all_pathways_raw, full_pathway_table) {
     pathway_level <- pathway_level %>%
       dplyr::left_join(pathway_lookup_sub, by = c("subcategory" = "C1.Name")) %>%
       dplyr::mutate(
-        subcategory_original = subcategory,
         subcategory = dplyr::coalesce(C1.Pathway, subcategory)
       ) %>%
       dplyr::select(-C1.Pathway)
@@ -86,7 +105,6 @@ create_pathway_summary <- function(all_pathways_raw, full_pathway_table) {
     pathway_level <- pathway_level %>%
       dplyr::left_join(pathway_lookup_path, by = c("pathway" = "CAll.Name")) %>%
       dplyr::mutate(
-        pathway_original = pathway,
         pathway = dplyr::coalesce(CAll.Pathway, pathway)
       ) %>%
       dplyr::select(-CAll.Pathway)
@@ -147,44 +165,12 @@ filter_pathways <- function(pathway_level,
   message("  ", ifelse(is.null(max_pathway_size), "3", "4"), ". GR-UP >= ", min_effect_size, " OR |GR-DOWN| >= ", min_effect_size)
   message("  Note: UP and DOWN ratios filtered independently")
 
-  # First apply independent filtering to UP and DOWN ratios
-  # Set to NA if they don't meet the threshold
+  # Add boolean significance flags based on gene ratio threshold
+  # All gene data (counts, lists, ratios) is preserved — flags indicate which directions met the threshold
   pathway_level <- pathway_level %>%
     dplyr::mutate(
-      # Filter UP: set to NA if doesn't meet threshold or is 0
-      gene_ratio_up = dplyr::if_else(
-        gene_ratio_up >= min_effect_size,
-        gene_ratio_up,
-        NA_real_
-      ),
-      # Filter DOWN: set to NA if doesn't meet threshold or is 0
-      gene_ratio_down = dplyr::if_else(
-        abs(gene_ratio_down) >= min_effect_size,
-        gene_ratio_down,
-        NA_real_
-      ),
-      # Also filter the gene counts to match
-      n_de_genes_up = dplyr::if_else(
-        !is.na(gene_ratio_up),
-        n_de_genes_up,
-        NA_integer_
-      ),
-      n_de_genes_down = dplyr::if_else(
-        !is.na(gene_ratio_down),
-        n_de_genes_down,
-        NA_integer_
-      ),
-      # Filter overlapping genes lists to match
-      overlapping_genes_up = dplyr::if_else(
-        !is.na(gene_ratio_up),
-        overlapping_genes_up,
-        NA_character_
-      ),
-      overlapping_genes_down = dplyr::if_else(
-        !is.na(gene_ratio_down),
-        overlapping_genes_down,
-        NA_character_
-      )
+      significant_up = gene_ratio_up >= min_effect_size,
+      significant_down = abs(gene_ratio_down) >= min_effect_size
     )
 
   # Now filter pathways: keep if at least one direction passes
@@ -196,14 +182,15 @@ filter_pathways <- function(pathway_level,
       if (!is.null(max_pathway_size)) n_pathway_genes <= max_pathway_size else TRUE,
       # Criterion 3: Minimum DE genes in pathway (use original total, checked before NA conversion)
       n_de_genes_total >= min_de_genes,
-      # Criterion 4: At least one direction has significant ratio (not NA after filtering)
-      !is.na(gene_ratio_up) | !is.na(gene_ratio_down)
+      # Criterion 4: At least one direction meets the gene ratio threshold
+      significant_up | significant_down
     )
 
-  # Recalculate gene_ratio as sum of only the significant directions
+  # Recalculate net gene_ratio using only significant directions
   pathway_results_filtered <- pathway_results_filtered %>%
     dplyr::mutate(
-      gene_ratio = dplyr::coalesce(gene_ratio_up, 0) + dplyr::coalesce(gene_ratio_down, 0)
+      gene_ratio = ifelse(significant_up, gene_ratio_up, 0) +
+                   ifelse(significant_down, gene_ratio_down, 0)
     )
 
   # Set group order
@@ -220,9 +207,9 @@ filter_pathways <- function(pathway_level,
   message("  - Unique super-pathways: ", length(unique(pathway_results_filtered$super_pathway)))
 
   # Report how many passed each direction
-  n_up_only <- sum(!is.na(pathway_results_filtered$gene_ratio_up) & is.na(pathway_results_filtered$gene_ratio_down))
-  n_down_only <- sum(is.na(pathway_results_filtered$gene_ratio_up) & !is.na(pathway_results_filtered$gene_ratio_down))
-  n_both <- sum(!is.na(pathway_results_filtered$gene_ratio_up) & !is.na(pathway_results_filtered$gene_ratio_down))
+  n_up_only <- sum(pathway_results_filtered$significant_up & !pathway_results_filtered$significant_down)
+  n_down_only <- sum(!pathway_results_filtered$significant_up & pathway_results_filtered$significant_down)
+  n_both <- sum(pathway_results_filtered$significant_up & pathway_results_filtered$significant_down)
   message("  - Pathways with significant UP only: ", n_up_only)
   message("  - Pathways with significant DOWN only: ", n_down_only)
   message("  - Pathways with both UP and DOWN: ", n_both)

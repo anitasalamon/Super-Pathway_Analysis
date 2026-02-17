@@ -462,6 +462,17 @@ process_de_dataframe <- function(de_data,
   # Standardize data
   de_data$gene <- de_data[[gene_column]]
   de_data$log2FC <- de_data[[fc_column]]
+
+  # Auto-convert raw fold change to log2 scale
+  if (tolower(fc_column) %in% c("fc", "foldchange")) {
+    n_neg <- sum(de_data$log2FC <= 0, na.rm = TRUE)
+    if (n_neg > 0) {
+      warning("FC column contains ", n_neg, " values <= 0; these become NA after log2.")
+    }
+    de_data$log2FC <- log2(de_data$log2FC)
+    message("  NOTE: Converted '", fc_column, "' from raw fold change to log2 scale")
+  }
+
   de_data$group <- group_name
 
   # Remove rows with missing gene/FC values

@@ -44,6 +44,7 @@ calculate_pathway_enrichment <- function(de_results_all,
       # Process UP direction
       if (!is.null(up_result)) {
         up_genes_str <- paste("UP:", paste(up_result$de_genes$gene, collapse = ","), sep = "")
+        up_sum_abs_fc <- sum(abs(up_result$de_genes$log2FC), na.rm = TRUE)
 
         group_results[[paste(group, pathway_name, "UP", sep = "_")]] <- data.frame(
           group = group,
@@ -55,6 +56,7 @@ calculate_pathway_enrichment <- function(de_results_all,
           gene_ratio_signed = up_result$gene_ratio,  # Positive for up
           n_de_genes = up_result$n_de_genes,
           n_pathway_genes = up_result$n_pathway_genes,
+          sum_abs_fc = up_sum_abs_fc,
           overlapping_genes = up_genes_str,
           stringsAsFactors = FALSE
         )
@@ -63,6 +65,7 @@ calculate_pathway_enrichment <- function(de_results_all,
       # Process DOWN direction
       if (!is.null(down_result)) {
         down_genes_str <- paste("DOWN:", paste(down_result$de_genes$gene, collapse = ","), sep = "")
+        down_sum_abs_fc <- sum(abs(down_result$de_genes$log2FC), na.rm = TRUE)
 
         group_results[[paste(group, pathway_name, "DOWN", sep = "_")]] <- data.frame(
           group = group,
@@ -74,6 +77,7 @@ calculate_pathway_enrichment <- function(de_results_all,
           gene_ratio_signed = -down_result$gene_ratio,  # Negative for down
           n_de_genes = down_result$n_de_genes,
           n_pathway_genes = down_result$n_pathway_genes,
+          sum_abs_fc = down_sum_abs_fc,
           overlapping_genes = down_genes_str,
           stringsAsFactors = FALSE
         )

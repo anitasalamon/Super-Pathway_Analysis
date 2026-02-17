@@ -170,8 +170,8 @@ run_superpathway_analysis <- function(config) {
       `Gene Ratio Up` = gene_ratio_up,
       `Gene Ratio Down` = gene_ratio_down,
       `Net Gene Ratio` = gene_ratio,
-      `Genes Up` = overlapping_genes_up,
-      `Genes Down` = overlapping_genes_down
+      `Genes Up` = up_DE_genes,
+      `Genes Down` = down_DE_genes
     ) %>%
     dplyr::mutate(
       `Gene Ratio Up` = round(`Gene Ratio Up`, 3),

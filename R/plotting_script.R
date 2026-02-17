@@ -588,14 +588,11 @@ plot_gene_heatmap_by_subcategory <- function(vst_counts,
     stop(paste("No data found for super-pathway:", superpathway))
   }
 
-  # Extract genes from overlapping_genes_all column
-  # Format is "UP:Gene1,Gene2;DOWN:Gene3,Gene4"
+  # Extract genes from all_DE_genes column
   extract_genes <- function(gene_string) {
     if (is.na(gene_string) || gene_string == "") return(character(0))
-    # Remove UP: and DOWN: prefixes
-    cleaned <- gsub("UP:|DOWN:", "", gene_string)
     # Split by semicolon and comma
-    genes <- unlist(strsplit(cleaned, "[;,]"))
+    genes <- unlist(strsplit(gene_string, "[;,]"))
     # Clean up whitespace
     genes <- trimws(genes)
     genes <- genes[genes != "" & !is.na(genes)]
@@ -605,7 +602,7 @@ plot_gene_heatmap_by_subcategory <- function(vst_counts,
   # Create gene-to-subcategory mapping
   gene_subcategory_map <- sp_data %>%
     rowwise() %>%
-    mutate(genes = list(extract_genes(overlapping_genes_all))) %>%
+    mutate(genes = list(extract_genes(all_DE_genes))) %>%
     ungroup() %>%
     select(subcategory, pathway, genes, gene_ratio) %>%
     unnest(genes) %>%
