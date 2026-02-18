@@ -23,10 +23,10 @@ This application performs super-pathway enrichment analysis using Reactome pathw
 | GMT Builder | `R/gmt_builder.R` | 291 | Generate/read/write pathway-to-gene GMT files |
 | Analysis Pipeline | `R/reactome_analysis.R` | 680 | Full enrichment + species validation + padj enforcement |
 | Enrichment | `R/enrichment.R` | 92 | Gene ratio calculation per pathway per direction |
-| Summary & Filter | `R/summarize.R` | 231 | Pathway-level summary + significance filtering |
+| Summary & Filter | `R/summarize.R` | ~230 | Pathway-level summary + quality_gate() + filter_pathways() |
 | Utilities | `R/utils.R` | 139 | Gene ratio formula, column detection, color palette |
 | Plotting | `R/plotting_script.R` | 797 | Visualization functions (heatmaps, lollipops) |
-| Shiny App | `app/app.R` | ~5,200 | Blue/slate UI, horizontal top nav, scroll animations, Pathway Browser |
+| Shiny App | `app/app.R` | ~7,200 | Blue/slate UI, horizontal top nav, scroll animations, Pathway Browser, 3-stage pipeline |
 | Launch Script | `run_app.R` | 15 | Cross-environment launcher (RStudio/console/terminal) |
 
 ### Pre-built Data (Committed to Git)
@@ -45,7 +45,7 @@ database/reactome/
       human_gmt.gmt
 ```
 
-**GMT files are unfiltered on disk:** All terminal pathways are included (min_genes=1, no max). This preserves user flexibility — the user's `min_pathway_size` / `max_pathway_size` settings are applied only at the filtering step (Step 8), not at load time.
+**GMT files are unfiltered on disk:** All terminal pathways are included (min_genes=1, no max). This preserves user flexibility — the quality gate (pathway size ≥ 10, DE genes ≥ 2) is applied after enrichment, not at load time.
 
 ### Reactome Data Sources
 
@@ -97,7 +97,7 @@ SuperPathwayAnalysis/
 │   ├── gmt_builder.R             # Create/read/write GMT gene set files
 │   ├── reactome_analysis.R       # Main analysis pipeline + prebuilt loader
 │   ├── enrichment.R              # Pathway enrichment calculations (UP/DOWN)
-│   ├── summarize.R               # Pathway-level summary + significance filtering
+│   ├── summarize.R               # Pathway-level summary + quality_gate() + filter_pathways()
 │   ├── utils.R                   # Gene ratio formula, column detection, colors
 │   ├── plotting_script.R         # Visualization functions
 │   ├── load_data.R               # Legacy data loading helpers
@@ -106,7 +106,7 @@ SuperPathwayAnalysis/
 │   └── report_generation.R       # Report generation functions
 │
 ├── app/
-│   └── app.R                     # Shiny application (single-file, ~5,200 lines)
+│   └── app.R                     # Shiny application (single-file, ~7,200 lines)
 │
 ├── database/
 │   ├── SuperParentPathwayTable.csv   # Legacy hierarchy (for reference)
@@ -150,16 +150,36 @@ User uploads DE data + selects Species + Reactome Version
                       ▼
           create_pathway_summary()
                       │
-              ┌───────┴───────┐
-              │               │
-     pathway_level          filter_pathways()  ← min/max size, min DE, min GR
-      (ALL raw)              │
-              │               ▼
-              │    pathway_results_filtered
-              │               │
-              ▼               ▼
-   All_Pathway_Results    Filtered_Results
-   (includes ALL sizes)   (user thresholds applied)
+                      ▼
+     ┌────────────────────────────────────────────┐
+     │  STAGE 1 — quality_gate() [FIXED]         │
+     │  pathway size ≥ 10, DE genes ≥ 2          │
+     │  + computes AGR, PIS                       │
+     └──────────────────┬─────────────────────────┘
+                        │
+            rv$combined_all (QC-gated)
+                        │
+     ┌──────────────────┼──────────────────────────┐
+     │                  │                           │
+     ▼                  ▼                           ▼
+  CSV export     ┌─────────────────────┐    ┌─────────────────────┐
+  (filter_       │ STAGE 2 — Enrichment│    │ Scatter plot         │
+   pathways())   │ Floor (reactive)    │    │ Gray dots = QC-only  │
+                 │ AGR ≥ 0.2, AFC ≥ 0.5│    │ Colored = enriched   │
+                 │ enriched_data()     │    │ Highlighted = prior. │
+                 └────────┬────────────┘    └──────────────────────┘
+                          │
+               ┌──────────────────────┐
+               │ STAGE 3 — Percentile │
+               │ Prioritization       │
+               │ (default 75th %ile)  │
+               │ prioritized_data()   │
+               │ prioritized_all_     │
+               │   groups()           │
+               └──────────┬───────────┘
+                          │
+                          ▼
+              Heatmaps, Lollipops, Downloads
 ```
 
 ---
@@ -215,7 +235,7 @@ GR = n_de_genes_in_pathway / n_pathway_genes
 - Uses case-insensitive matching: `toupper(de_genes) %in% toupper(pathway_genes)`
 - Returns `NULL` if zero DE genes overlap the pathway (pathway excluded from raw results)
 - Returns ALL non-zero overlaps without any pre-filtering — no minimum thresholds applied here
-- All significance filtering is deferred to Step 8
+- All filtering is deferred to the quality gate (Step 7b) and enrichment pipeline (Steps 7c–7d)
 
 ### Step 7: Create Pathway Summary (`R/summarize.R:create_pathway_summary`)
 
@@ -227,48 +247,61 @@ Aggregates the raw UP/DOWN rows into pathway-level summaries:
 - Separate gene lists: `up_DE_genes`, `down_DE_genes`, `all_DE_genes` (direction prefixes stripped during aggregation)
 - Pathway name cleanup via hierarchy lookup tables (P1.Pathway, C1.Pathway, CAll.Pathway)
 
-### Step 7b: Pathway Impact Score (PIS)
+### Step 7b: Quality Gate & Derived Metrics (`R/summarize.R:quality_gate`)
 
-A composite metric combining range and magnitude:
+**Stage 1 — Quality Gate (fixed, non-adjustable):**
 
-```
-PIS_X = AGR_X × AFC_X
-```
+| # | Criterion | Value |
+|---|-----------|-------|
+| 1 | Pathway size ≥ minimum | 10 genes |
+| 2 | DE genes in pathway ≥ minimum | 2 genes |
 
-Where `AGR_X = GR-UP_X + |GR-DOWN_X|` (Aggregate Gene Ratio, i.e., range/breadth) and `AFC_X` is the average fold change magnitude. PIS ranks pathways by both how broadly and how intensely they are affected. Used for:
-- Default ranking in the selected pathways table
-- "Top %" selection mode cutoff on the Pathway Change scatter
-- Displayed as "PIS" in table headers and "Impact (PIS)" in hover text
+After filtering, the function computes two derived columns:
 
-Internally stored as `combined_score = breadth * afc` in the reactive data.
+- **AGR** (Absolute Gene Ratio) = `gene_ratio_up + |gene_ratio_down|` — measures breadth/range of change
+- **PIS** (Pathway Impact Score) = `AGR × AFC` — composite metric combining range and magnitude
 
-### Step 8: Filter Pathways (`R/summarize.R:filter_pathways`)
+PIS ranks pathways by both how broadly and how intensely they are affected. Used for default ranking in the prioritized pathways table. Displayed as "PIS" in table headers and "Impact (PIS)" in hover text.
 
-**This is the ONLY filtering step.** All pathway size and significance thresholds are applied here with user-configurable parameters.
+The result is stored as `rv$combined_all` in the app — the base dataset for all downstream reactives.
 
-Four criteria — a pathway must meet ALL of them:
+### Step 7c–7d: Enrichment Floor & Prioritization (reactive, in `app/app.R`)
 
-| # | Criterion | Default | Parameter |
-|---|-----------|---------|-----------|
-| 1 | Pathway size ≥ minimum | 10 genes | `min_pathway_size` |
-| 2 | Pathway size ≤ maximum | No limit | `max_pathway_size` |
-| 3 | DE genes in pathway ≥ minimum | 2 genes | `min_de_genes` |
-| 4 | GR-UP ≥ threshold OR \|GR-DOWN\| ≥ threshold (equivalently, AGR ≥ threshold in at least one direction) | 0.2 (20%) | `min_effect_size` |
+**Stage 2 — Enrichment Floor (default: AGR ≥ 0.2 AND AFC ≥ 0.5):**
 
-**Independent directional filtering:** UP and DOWN are evaluated separately via boolean flags (`significant_up`, `significant_down`). A pathway can pass in one direction but not the other. All underlying data (gene ratios, counts, gene lists) is preserved — the flags indicate which directions met the threshold. Net `gene_ratio` is recalculated using only significant directions. This means:
-- A pathway with GR-UP = 0.25 and GR-DOWN = -0.05 passes as UP-only (`significant_up = TRUE`, `significant_down = FALSE`)
-- A pathway with GR-UP = 0.08 and GR-DOWN = -0.30 passes as DOWN-only
-- A pathway with GR-UP = 0.03 and GR-DOWN = -0.04 is excluded entirely
+Applied reactively in the app via `enriched_data()` (single group) and within `prioritized_all_groups()` (all groups). Adjustable via Expert Settings: `input$expert_agr_floor` and `input$expert_afc_floor`.
+
+**Stage 3 — Percentile Prioritization (default: 75th percentile):**
+
+Among enriched pathways, keep those above the Nth percentile for BOTH AGR AND AFC. Applied reactively via `prioritized_data()` (single group) and `prioritized_all_groups()` (all groups, computed per-group). Adjustable via `input$afc_percentile` slider (50–95, step 5).
+
+| Reactive | Scope | Stages Applied | Used By |
+|----------|-------|---------------|---------|
+| `enriched_data()` | Single group (`input$afc_group`) | Stage 2 | Scatter colored layer, centroids |
+| `prioritized_data()` | Single group | Stage 2 + 3 | Scatter highlighted layer, pathways table |
+| `prioritized_all_groups()` | All groups (per-group percentiles) | Stage 2 + 3 | Heatmaps, lollipops, downloads, browser overlay |
+
+### Step 8: Filter Pathways for CSV Export (`R/summarize.R:filter_pathways`)
+
+A convenience wrapper used for CLI/CSV export. Internally calls `quality_gate()` (Stage 1) then applies the enrichment floor (Stage 2: AGR ≥ threshold AND AFC ≥ threshold). Parameters:
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `max_pathway_size` | NULL (no limit) | Optional upper bound on pathway size |
+| `agr_threshold` | 0.2 | Minimum AGR for enrichment floor |
+| `afc_threshold` | 0.5 | Minimum AFC for enrichment floor |
+
+**Direction handling:** UP and DOWN directions are shown wherever `gene_ratio_up > 0` or `gene_ratio_down < 0` — no boolean flags. The old `significant_up`/`significant_down` flags have been removed.
 
 ### Step 9: Save Results
 
 Three CSV files are saved per analysis group:
 
-| File | Content | Includes small pathways? |
-|------|---------|------------------------|
-| `{group}_All_Pathway_Results_Raw.csv` | Every pathway-direction with ≥1 DE gene overlap | Yes — ALL sizes |
-| `{group}_Pathway_Level_Summary_All.csv` | Pathway-level summaries (UP+DOWN aggregated) | Yes — ALL sizes |
-| `{group}_Pathway_Level_Summary_Filtered.csv` | Only pathways passing all 4 criteria | No — min/max size enforced |
+| File | Content | What's included |
+|------|---------|----------------|
+| `{group}_All_Pathway_Results_Raw.csv` | Every pathway-direction with ≥1 DE gene overlap | ALL sizes, no filtering |
+| `{group}_Pathway_Level_Summary_All.csv` | Pathway-level summaries (QC-gated, with AGR/PIS) | Stage 1 only (size ≥ 10, DE ≥ 2) |
+| `{group}_Pathway_Level_Summary_Filtered.csv` | Pathways passing quality gate + enrichment floor | Stage 1 + Stage 2 |
 | `Reactome_Hierarchy.csv` | Full 3-tier hierarchy reference | N/A |
 
 ---
@@ -309,7 +342,7 @@ Home | Step 1: Upload & Analyze | Step 2: Super-Pathways | Step 3: Sub-pathways 
 
 ### Settings Location
 
-Species selector, Reactome Version, and Advanced Settings (padj threshold, min gene ratio, min pathway size, min DE genes) are placed in the **Upload & Analyze tab** (not the sidebar). Advanced Settings are in a collapsible `<details>` block.
+Species selector, Reactome Version, and Advanced Settings (padj threshold + quality gate/enrichment floor info) are placed in the **Upload & Analyze tab** (not the sidebar). Advanced Settings are in a collapsible `<details>` block. Expert Settings (AGR Floor, AFC Floor overrides) are nested inside Advanced Settings in a second collapsible `<details>` block.
 
 ### CSS Architecture
 
@@ -395,13 +428,17 @@ Scroll animations triggered by **Intersection Observer** (threshold: 0.12, rootM
 
 - File upload widget (accepts `.csv`, `.tsv`, `.txt`)
 - Species selector + Reactome Version selector (moved from sidebar)
-- Advanced Settings in collapsible `<details>` block
+- Advanced Settings in collapsible `<details>` block:
+  - Padj threshold (default 0.05)
+  - Quality gate info text (fixed: pathway size ≥ 10, DE genes ≥ 2)
+  - Enrichment floor info text (default: AGR ≥ 0.2, AFC ≥ 0.5)
+  - **Expert Settings** (nested collapsible): AGR Floor override, AFC Floor override
 - Example DE table showing expected format
 - Accepted column names listed for gene, log2FC, and padj
 - Run Analysis button
 - **Analysis Log** — Split layout: log text on left (8 cols), info boxes on right (4 cols)
   - On success: green banner with check-circle icon ("Analysis Complete") + summary stats
-  - Info boxes: Significant Pathways, Groups, Super-pathways (stacked vertically, width 12)
+  - Info boxes: QC-Passing Pathways, Groups, Super-pathways (stacked vertically, width 12)
 
 ### App Tabs
 
@@ -422,9 +459,9 @@ Scroll animations triggered by **Intersection Observer** (threshold: 0.12, rootM
 **Data Files (CSV):**
 | Button ID | Content | Guard |
 |-----------|---------|-------|
-| `download_filtered_csv` | Pathways passing all significance thresholds | `req(rv$combined_filtered)` |
-| `download_all_csv` | Every pathway with DE gene overlap, no filters | `req(rv$combined_all)` |
-| `download_summary_csv` | Per-group summary (pathway counts, mean GR) | `req(rv$combined_filtered)` |
+| `download_filtered_csv` | Prioritized pathways (Stage 2 + 3) | `req(prioritized_all_groups())` |
+| `download_all_csv` | QC-passing pathways (Stage 1 only) | `req(rv$combined_all)` |
+| `download_summary_csv` | Per-group summary + pipeline metadata | `req(prioritized_all_groups())` |
 
 **All Plots (ZIP) — `download_all_plots`:**
 - Super-pathway heatmap (PDF) — mean gene ratios across groups
@@ -432,7 +469,7 @@ Scroll animations triggered by **Intersection Observer** (threshold: 0.12, rootM
 - Per-group lollipop plots (PDF each) — UP/DOWN gene ratios by pathway
 - All wrapped in `tryCatch()` for resilience; bundled via `zip()`
 
-**Analysis Summary panel** (`download_summary_info` renderUI): Species, Reactome version, groups analyzed, filtered/all pathway counts, super-pathway count, thresholds, timestamp.
+**Analysis Summary panel** (`download_summary_info` renderUI): Species, Reactome version, groups analyzed, prioritized/QC-passing pathway counts, super-pathway count, Stage 2 floors (AGR/AFC), Stage 3 percentile, timestamp.
 
 ### Pathway Browser (Step 5)
 
@@ -446,55 +483,56 @@ Full client-side tree browser with:
 
 ### Pathway Change Scatter (within Pathway Explorer)
 
-Plots all ~2,000 terminal pathways for a selected group on a 2D scatter. Points are colored by super-pathway and sized by DE gene count.
+Plots QC-passing terminal pathways for a selected group on a 2D scatter with **3-layer rendering** reflecting the enrichment pipeline stages.
 
 **Axes:**
-- **X-axis**: "Range (Absolute GR)" — the Aggregate Gene Ratio (AGR = GR-UP + |GR-DOWN|), i.e., breadth of change
-- **Y-axis**: "Magnitude (Average |log2FC|)" — the Average Fold Change (AFC), i.e., intensity of change
+- **X-axis**: "Range of Change (AGR)" — the Absolute Gene Ratio (AGR = GR-UP + |GR-DOWN|), i.e., breadth of change
+- **Y-axis**: "Magnitude of Change (AFC)" — the Average Fold Change, i.e., intensity of change
 - Definitions linked to Methodology section on Home tab (Eq. 6–8)
 
-**Toolbar** (with labeled sections: GROUP / SELECTION / OVERLAYS):
+**3-Layer Scatter Rendering:**
+| Layer | Source | Appearance | Alpha |
+|-------|--------|------------|-------|
+| 1. QC-only | `afc_plot_data()` (all QC-passing) | Gray dots | 0.3 |
+| 2. Enriched | `enriched_data()` (Stage 2 passing) | Colored by super-pathway | 0.5 |
+| 3. Prioritized | `prioritized_data()` (Stage 3 passing) | Colored, highlighted | 0.9 |
+
+**Reference lines on scatter:**
+- **Solid gray lines** (`#94a3b8`) — Stage 2 enrichment floor (AGR and AFC thresholds)
+- **Dashed blue lines** (`#3b82f6`) — Stage 3 percentile cutoffs (computed from enriched data)
+
+**Toolbar** (with labeled sections: GROUP / PRIORITIZATION / OVERLAYS):
 - **Group** — dropdown to select analysis group
-- **Selection** — radio buttons: None / Threshold / Top %
+- **Prioritization** — percentile slider (50th–95th, step 5, default 75th)
+- **Stage counts** — text showing "N enriched, M prioritized of K QC-passing"
 - **Overlays** — Quadrants and Centroids checkboxes
 - Customize Colors button (palette mode or highlight mode with colourpicker per super-pathway)
 - Plot (PDF) and CSV download buttons
 
-**Explore Selected bar** (below scatter, visible only when selection active):
-- Prominent amber bar with "Explore Selected Pathways" button + selected count
-- Positioned directly below the plot for visibility
-
-**Selection modes:**
-- **None** — all points colored by super-pathway
-- **Threshold** — sliders for "Min Range" and "Min Magnitude"; selected points highlighted, rest muted
-- **Top %** — slider for "Top % by PIS (Impact Score)" (`combined_score`); cutoff via `quantile()`
-
 **Color customization panel** (toggle via "Customize Colors" button):
 - **Palette mode** — choose from Set2, Paired, Dark2, Set1, Set3, Pastel1; preview grid shows color-to-pathway mapping
 - **Highlight mode** — pick one super-pathway to highlight in a chosen color; all others shown in a base color
-- Bug fix: highlight dropdown now uses `observeEvent(rv$combined_all)` instead of `observe()` to prevent circular dependency that reset selection to "Autophagy"
+- Bug fix: highlight dropdown uses `observeEvent(rv$combined_all)` to prevent circular dependency
 
 **Quadrant annotations** (toggle: `afc_show_quadrants`):
 - Median-based dividing lines (dotted, `#cbd5e1`) — adapts to each dataset
-- Four corner labels: "High Range / High Magnitude", "Low Range / High Magnitude", etc.
-- Muted italic text (`#94a3b8`, size 2.8) — won't interfere with threshold dashed lines
-- Note: quadrants differ from Top 50% PIS — quadrants require both axes above median independently, while PIS is a single product threshold
+- Four corner labels: "High/Low AGR × High/Low AFC"
+- Muted italic text (`#94a3b8`, size 2.8)
 
 **Super-pathway centroid overlay** (toggle: `afc_show_centroids`):
-- Computes mean Range and mean Magnitude per super-pathway
+- Computes mean AGR and mean AFC per super-pathway from **enriched** pathways
 - Displayed as filled diamonds (shape 18, size 6) colored by super-pathway palette
 - Labels via `ggrepel::geom_text_repel()` with `max.overlaps = 29`
 - Hover text shows: super-pathway name, "centroid", mean AGR, mean AFC, pathway count
-- Provides a 30,000-foot view of where each super-pathway cluster sits
 
-**Selected pathways table** (below scatter):
-- Columns displayed as: Pathway, Super-pathway, Sub-pathway, AGR, AFC, #DE Genes, PIS
+**Prioritized pathways table** (below scatter, always visible):
+- Columns: Pathway, Super-pathway, Sub-pathway, AGR, AFC, #DE Genes, PIS
 - Default sorted by PIS descending
-- Only shown when selection mode is active and pathways are selected
+- Shows `prioritized_data()` result (Stage 2 + 3 filtered)
 
 **Footnote**: "Each point is a terminal pathway (unfiltered). Point size reflects DE gene count. Hover for details. See Methodology (Eq. 6–8) for definitions."
 
-**PDF download** mirrors all interactive features (selection highlighting, quadrant annotations, centroids) based on current toggle states.
+**PDF download** mirrors all interactive features (3-layer rendering, floor lines, percentile lines, quadrant annotations, centroids) based on current toggle states.
 
 ---
 
@@ -509,14 +547,17 @@ run_reactome_analysis(
   species = "mouse",          # "human" or "mouse"
   reactome_version = "V95",   # "V91" through "V95"
   padj_threshold = 0.05,      # Required — padj column must exist
-  min_pathway_size = 10,      # Applied at filter step (Step 8), not at load
-  max_pathway_size = NULL,     # Applied at filter step (Step 8), not at load
-  min_de_genes = 2,
-  min_effect_size = 0.2,
+  max_pathway_size = NULL,    # Optional upper bound (applied at filter step)
+  agr_threshold = 0.2,       # Stage 2 enrichment floor: min AGR
+  afc_threshold = 0.5,       # Stage 2 enrichment floor: min AFC
   group_name = "Analysis"
 )
-# Returns: list(all_pathways_raw, pathway_level, pathway_results_filtered,
-#               summary_stats, hierarchy, gmt_list, output_directory)
+# Returns: list(all_pathways_raw, pathway_level_unfiltered, pathway_level,
+#               pathway_results_filtered, summary_stats, hierarchy,
+#               gmt_list, output_directory)
+# pathway_level = QC-gated (Stage 1) with agr/pis columns → becomes rv$combined_all
+# pathway_level_unfiltered = pre-quality-gate data
+# pathway_results_filtered = Stage 1 + Stage 2 (for CSV export)
 ```
 
 ### Data Loading
@@ -558,16 +599,18 @@ calculate_pathway_enrichment(de_results_all, pathway_mapping, pathway_gene_list)
 create_pathway_summary(all_pathways_raw, full_pathway_table)
 # Output columns include: up_DE_genes, down_DE_genes, all_DE_genes, afc
 
-# Apply all significance filters (ONLY filtering step in the pipeline)
+# Stage 1 — Quality Gate (fixed: size >= 10, DE >= 2, computes agr/pis)
+quality_gate(pathway_level)
+# Returns: filtered data.frame with added agr, pis columns
+
+# Convenience wrapper for CLI/CSV export (calls quality_gate + enrichment floor)
 filter_pathways(
   pathway_level,
-  min_pathway_size = 10,       # Criterion 1: pathway size >= N
-  max_pathway_size = NULL,     # Criterion 2: pathway size <= N (if set)
-  min_de_genes = 2,            # Criterion 3: DE genes in pathway >= N
-  min_effect_size = 0.2        # Criterion 4: GR-UP >= N OR |GR-DOWN| >= N
+  max_pathway_size = NULL,     # Optional upper bound on pathway size
+  agr_threshold = 0.2,        # Stage 2: min AGR
+  afc_threshold = 0.5         # Stage 2: min AFC (skipped if afc column absent)
 )
-# Adds boolean flags: significant_up, significant_down
-# Net gene_ratio recalculated using only significant directions
+# Directions shown where gene_ratio_up > 0 or gene_ratio_down < 0
 ```
 
 ### Building & Export
@@ -597,17 +640,19 @@ export_hierarchy_csv(hierarchy, "path/to/hierarchy.csv")
 - **CAll (Terminal):** Leaf pathway with genes — e.g., "BCR Signaling", "Fatty Acid Beta-Oxidation"
 - Reactome has up to 11 levels; the 3-tier collapse preserves the most useful granularity
 
-### Single Filtering Step (Design Principle)
-All pathway significance filtering happens in ONE place: `filter_pathways()` (Step 8). No earlier step removes pathways based on size, gene count, or effect size. This means:
-- `calculate_gene_ratio_filtered()` returns ALL non-zero overlaps (even 1 DE gene in a 3-gene pathway)
-- The raw output CSVs contain EVERY pathway that had any DE gene overlap, regardless of pathway size
-- The user controls all thresholds via the sidebar and only the filtered output applies them
-- Previously, a 3-tier adaptive filter in `calculate_gene_ratio_filtered()` silently dropped pathways (3+ always kept, 2 required >8%, 1 required >10%). This was removed to maintain transparency and give users full control.
+### 3-Stage Enrichment Pipeline (Design Principle)
+Pathway filtering is organized into three progressive stages, each with a clear role:
+
+1. **Stage 1 — Quality Gate** (`quality_gate()`, fixed): Removes pathways with insufficient data (size < 10 or DE genes < 2). Computes AGR and PIS. Applied once in the backend; result stored as `rv$combined_all`.
+2. **Stage 2 — Enrichment Floor** (reactive, adjustable via Expert Settings): Keeps pathways with AGR ≥ 0.2 AND AFC ≥ 0.5 (defaults). Applied reactively in the app.
+3. **Stage 3 — Percentile Prioritization** (reactive, user slider): Among enriched pathways, keeps those above the Nth percentile for BOTH AGR AND AFC. Default 75th. Applied reactively per group.
+
+No filtering happens before enrichment calculation — `calculate_gene_ratio_filtered()` returns ALL non-zero overlaps. The raw "All Pathway Results" CSV contains every pathway that had any DE gene overlap, regardless of size.
 
 ### No Size Filtering at Load Time
-The GMT files are loaded fully unfiltered (all terminal pathways, including those with 1–9 genes). The user's `min_pathway_size` and `max_pathway_size` are applied only at `filter_pathways()`. This means:
+The GMT files are loaded fully unfiltered (all terminal pathways, including those with 1–9 genes). The quality gate (size ≥ 10) is applied after enrichment, not at load time. This means:
 - Raw "All Pathway Results" includes pathways of ALL sizes
-- Filtered results exclude pathways outside the size range
+- QC-gated results exclude small pathways
 - Users get complete visibility into the data
 
 ### Species Filtering
@@ -619,8 +664,8 @@ After DE data is loaded, the pipeline samples the first 100 gene names and check
 ### Adjusted P-value Required
 The padj column is mandatory. If no recognized column is found (`padj`, `p_val_adj`, `FDR`, `adj.P.Val`, `qvalue`, `p.adjust`, `BH`, `fdr`, `adjusted_pvalue`), the analysis stops with an error listing the user's actual columns. Genes are filtered by `padj < 0.05` (configurable threshold).
 
-### Independent Directional Filtering
-UP and DOWN gene ratios are filtered independently using boolean flags (`significant_up`, `significant_down`). A pathway can pass in one direction but not the other. This prevents a strong UP signal from being masked by a weak DOWN signal (or vice versa). All underlying data (gene ratios, counts, gene lists) is preserved in the filtered output — flags indicate which directions met the threshold, and net `gene_ratio` is recalculated using only significant directions.
+### Direction Handling
+UP and DOWN directions are shown wherever the gene ratio is non-zero: `gene_ratio_up > 0` for UP, `gene_ratio_down < 0` for DOWN. The old `significant_up`/`significant_down` boolean flags have been removed. All underlying data (gene ratios, counts, gene lists) is preserved — the 3-stage pipeline filters at the pathway level, not the direction level.
 
 ### UI Framework
 The Shiny app uses `shinydashboard` (AdminLTE base) with Tailwind CSS v3 loaded via CDN (`tw-` prefix, `preflight: false` to avoid AdminLTE conflicts) and shadcn design tokens. Horizontal top navigation replaces the sidebar. Color palette: blue-600 (#2563eb) primary, navy (#0f172a) dark, rose-600 (#e11d48) for UP genes, indigo-500 (#6366f1) for DOWN genes. Page bg slate-100 (#f1f5f9).
@@ -727,18 +772,30 @@ AnnotationDbi, org.Mm.eg.db (mouse), org.Hs.eg.db (human)
   - `download_all_plots` handler generates super-pathway heatmap PDF, sub-pathway heatmap PDF, and per-group lollipop PDFs bundled into a ZIP
   - `download_summary_info` renderUI shows analysis metadata (species, version, gene counts, thresholds, timestamp)
 
-- [x] **Pathway Impact Score (PIS)** — composite metric `AGR × AFC` (Eq. 8 in methodology); displayed in hover text ("Impact (PIS)") and table headers; used for Top % selection and default table ranking
-- [x] **Quadrant annotations** — toggle checkbox adds median-based dotted lines + 4 corner labels (High/Low Range × High/Low Magnitude) to Pathway Change scatter; mirrored in PDF download
-- [x] **Super-pathway centroid overlay** — toggle checkbox displays mean AGR/AFC per super-pathway as filled diamonds (shape 18) with ggrepel labels; hover shows centroid stats; mirrored in PDF download
-- [x] **Selected pathways table renamed** — columns display as AGR, AFC, PIS (internal names unchanged)
+- [x] **Pathway Impact Score (PIS)** — composite metric `AGR × AFC` (Eq. 8 in methodology); displayed in hover text ("Impact (PIS)") and table headers; default table ranking
+- [x] **Quadrant annotations** — toggle checkbox adds median-based dotted lines + 4 corner labels (High/Low AGR × High/Low AFC) to Pathway Change scatter; mirrored in PDF download
+- [x] **Super-pathway centroid overlay** — toggle checkbox displays mean AGR/AFC per super-pathway from enriched data as filled diamonds (shape 18) with ggrepel labels; hover shows centroid stats; mirrored in PDF download
 - [x] **Pipeline: AFC support** — `enrichment.R` tracks `sum_abs_fc` per direction; `summarize.R` computes `afc = sum_abs_fc / n_de_genes_total`
 - [x] **Pipeline: Gene list column renames** — `overlapping_genes_up` → `up_DE_genes`, `overlapping_genes_down` → `down_DE_genes`, `overlapping_genes_all` → `all_DE_genes`; direction prefixes stripped during aggregation
-- [x] **Pipeline: Boolean significance flags** — `filter_pathways()` now uses `significant_up`/`significant_down` booleans instead of NA-zeroing gene data; all underlying data preserved
 - [x] **Pipeline: FC auto-conversion** — `reactome_analysis.R` auto-converts raw `FC`/`foldchange` columns to log2 scale
 - [x] **Highlight dropdown fix** — changed `observe()` → `observeEvent(rv$combined_all)` to break circular dependency that reset highlight selection to "Autophagy"
-- [x] **Explore Selected button relocated** — moved from toolbar to prominent amber bar below scatter plot; larger button (14px), amber background (#fffbeb), visible count
-- [x] **Toolbar section labels** — small uppercase labels (GROUP / SELECTION / OVERLAYS) above each toolbar control group
-- [x] **Scatter axis labels updated** — X: "Range (Absolute GR)", Y: "Magnitude (Average |log2FC|)"; concise footnote referencing Methodology Eq. 6–8
+- [x] **Toolbar section labels** — small uppercase labels (GROUP / PRIORITIZATION / OVERLAYS) above each toolbar control group
+- [x] **Scatter axis labels updated** — X: "Range of Change (AGR)", Y: "Magnitude of Change (AFC)"; concise footnote referencing Methodology Eq. 6–8
+- [x] **3-Stage Enrichment Pipeline** (Feb 2026):
+  - `quality_gate()` added to `summarize.R` — fixed Stage 1 filter (size ≥ 10, DE ≥ 2), computes AGR/PIS
+  - `run_reactome_analysis()` now returns `pathway_level` (QC-gated) and `pathway_level_unfiltered`
+  - `filter_pathways()` rewritten — convenience wrapper calling `quality_gate()` + enrichment floor (AGR/AFC thresholds)
+  - Old params removed: `min_pathway_size`, `min_de_genes`, `min_effect_size` → replaced by `agr_threshold`, `afc_threshold`
+  - Old `significant_up`/`significant_down` boolean flags removed — directions shown where gene_ratio > 0
+  - App reactives: `enriched_data()` (Stage 2), `prioritized_data()` (Stage 3), `prioritized_all_groups()` (cross-group)
+  - Scatter plot: 3-layer rendering (gray/colored/highlighted) with solid floor lines + dashed percentile lines
+  - Prioritization percentile slider (50th–95th, default 75th) replaces old Selection modes (None/Threshold/Top%)
+  - Expert Settings panel (collapsible) for AGR Floor and AFC Floor overrides
+  - Stage counts text in toolbar ("N enriched, M prioritized of K QC-passing")
+  - Heatmaps, lollipops, downloads, browser overlay all wired to `prioritized_all_groups()`
+  - Prioritized Pathways table (always visible, replaces conditional Selected Pathways table)
+  - Download metadata: `stage1_quality_gate`, `stage2_agr_floor`, `stage2_afc_floor`, `stage3_percentile`
+  - Dead code cleanup: removed `all_filtered`, orphaned `.afc-selection-row` CSS, empty output stubs
 
 ### Known CSS Considerations
 - `.box` must NOT have `transform` in base state or hover — creates stacking context that traps dropdown z-index
