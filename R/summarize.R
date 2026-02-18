@@ -114,83 +114,97 @@ create_pathway_summary <- function(all_pathways_raw, full_pathway_table) {
 }
 
 
+#' Quality Gate (Stage 1)
+#'
+#' Applies fixed data quality filters and computes derived metrics.
+#' This is a non-adjustable gate that removes pathways with insufficient data.
+#'
+#' @param pathway_level Data frame with pathway-level summaries from create_pathway_summary()
+#' @return Data frame with QC-passing pathways, plus agr and pis columns
+#' @export
+#' @importFrom dplyr %>% filter mutate
+#' @details
+#' Fixed criteria (not user-adjustable):
+#' \itemize{
+#'   \item Pathway size >= 10 genes
+#'   \item At least 2 DE genes in pathway
+#' }
+#'
+#' Also computes:
+#' \itemize{
+#'   \item agr = gene_ratio_up + |gene_ratio_down| (Absolute Gene Ratio)
+#'   \item pis = agr * afc (Pathway Impact Score), if afc column exists
+#' }
+quality_gate <- function(pathway_level) {
+
+  n_before <- nrow(pathway_level)
+  message("Applying quality gate (Stage 1):")
+  message("  - Pathway size >= 10 genes")
+  message("  - DE genes >= 2")
+
+  result <- pathway_level %>%
+    dplyr::filter(
+      n_pathway_genes >= 10,
+      n_de_genes_total >= 2
+    ) %>%
+    dplyr::mutate(
+      agr = gene_ratio_up + abs(gene_ratio_down)
+    )
+
+  # Compute PIS if AFC is available
+  if ("afc" %in% colnames(result)) {
+    result <- result %>%
+      dplyr::mutate(pis = agr * afc)
+  }
+
+  message("  - Before: ", n_before, " pathways")
+  message("  - After:  ", nrow(result), " pathways")
+
+  return(result)
+}
+
+
 #' Filter Pathways
 #'
-#' Applies significance filters to pathway results based on four criteria:
-#' 1. Minimum pathway size (gene set size)
-#' 2. Maximum pathway size (gene set size)
-#' 3. Minimum number of DE genes within pathway
-#' 4. Minimum gene ratio in either direction (UP or DOWN)
+#' Convenience function for CLI/CSV export that applies quality gate + default
+#' enrichment floor. Used by run_reactome_analysis() for the filtered CSV output.
 #'
 #' @param pathway_level Data frame with pathway-level summaries
-#' @param min_pathway_size Minimum number of genes in pathway (default: 10)
 #' @param max_pathway_size Maximum number of genes in pathway (default: NULL, no limit)
-#' @param min_de_genes Minimum number of DE genes within pathway (default: 2)
-#' @param min_effect_size Minimum gene ratio threshold (default: 0.2).
-#'   A pathway passes if GR-UP >= threshold OR |GR-DOWN| >= threshold.
+#' @param agr_threshold Minimum AGR (Absolute Gene Ratio) threshold (default: 0.2)
+#' @param afc_threshold Minimum AFC (Average Fold Change) threshold (default: 0.5)
 #' @param group_order Optional vector specifying order of groups
 #' @return Filtered data frame with pathway results
 #' @export
-#' @importFrom dplyr %>% filter mutate across
-#' @details
-#' Pathways are considered significantly changed if ALL of the following are met:
-#' \itemize{
-#'   \item Pathway size >= min_pathway_size (default: 10 genes)
-#'   \item Pathway size <= max_pathway_size (default: no limit)
-#'   \item At least min_de_genes DE genes in pathway (default: 2 genes)
-#'   \item GR-UP >= min_effect_size OR |GR-DOWN| >= min_effect_size (default: 0.2)
-#' }
-#'
-#' This means >=20% of genes within the pathway were significantly changed
-#' in at least one direction (up OR down).
-#'
-#' @examples
-#' \dontrun{
-#' filtered <- filter_pathways(pathway_summary, min_pathway_size = 10,
-#'                             min_de_genes = 2, min_effect_size = 0.2)
-#' }
+#' @importFrom dplyr %>% filter mutate
 filter_pathways <- function(pathway_level,
-                           min_pathway_size = 10,
                            max_pathway_size = NULL,
-                           min_de_genes = 2,
-                           min_effect_size = 0.2,
+                           agr_threshold = 0.2,
+                           afc_threshold = 0.5,
                            group_order = NULL) {
 
-  message("Applying pathway significance filters:")
-  message("  1. Pathway size >= ", min_pathway_size, " genes")
+  message("Applying pathway filters (quality gate + enrichment floor):")
+  message("  - Quality gate: size >= 10, DE genes >= 2")
   if (!is.null(max_pathway_size)) {
-    message("  2. Pathway size <= ", max_pathway_size, " genes")
+    message("  - Max pathway size: <= ", max_pathway_size, " genes")
   }
-  message("  ", ifelse(is.null(max_pathway_size), "2", "3"), ". DE genes in pathway >= ", min_de_genes)
-  message("  ", ifelse(is.null(max_pathway_size), "3", "4"), ". GR-UP >= ", min_effect_size, " OR |GR-DOWN| >= ", min_effect_size)
-  message("  Note: UP and DOWN ratios filtered independently")
+  message("  - Enrichment floor: AGR >= ", agr_threshold, " AND AFC >= ", afc_threshold)
 
-  # Add boolean significance flags based on gene ratio threshold
-  # All gene data (counts, lists, ratios) is preserved — flags indicate which directions met the threshold
-  pathway_level <- pathway_level %>%
-    dplyr::mutate(
-      significant_up = gene_ratio_up >= min_effect_size,
-      significant_down = abs(gene_ratio_down) >= min_effect_size
-    )
+  # Apply quality gate first (adds agr/pis columns)
+  pathway_results_filtered <- quality_gate(pathway_level)
 
-  # Now filter pathways: keep if at least one direction passes
-  pathway_results_filtered <- pathway_level %>%
-    dplyr::filter(
-      # Criterion 1: Minimum pathway size
-      n_pathway_genes >= min_pathway_size,
-      # Criterion 2: Maximum pathway size (if specified)
-      if (!is.null(max_pathway_size)) n_pathway_genes <= max_pathway_size else TRUE,
-      # Criterion 3: Minimum DE genes in pathway (use original total, checked before NA conversion)
-      n_de_genes_total >= min_de_genes,
-      # Criterion 4: At least one direction meets the gene ratio threshold
-      significant_up | significant_down
-    )
+  # Apply max pathway size if specified
+  if (!is.null(max_pathway_size)) {
+    pathway_results_filtered <- pathway_results_filtered %>%
+      dplyr::filter(n_pathway_genes <= max_pathway_size)
+  }
 
-  # Recalculate net gene_ratio using only significant directions
+  # Apply enrichment floor (Stage 2): AGR AND AFC thresholds
+  has_afc <- "afc" %in% colnames(pathway_results_filtered)
   pathway_results_filtered <- pathway_results_filtered %>%
-    dplyr::mutate(
-      gene_ratio = ifelse(significant_up, gene_ratio_up, 0) +
-                   ifelse(significant_down, gene_ratio_down, 0)
+    dplyr::filter(
+      agr >= agr_threshold,
+      if (has_afc) afc >= afc_threshold else TRUE
     )
 
   # Set group order
@@ -202,17 +216,8 @@ filter_pathways <- function(pathway_level,
   pathway_results_filtered$group <- factor(pathway_results_filtered$group, levels = available_groups)
 
   message("\nPathway filtering results:")
-  message("  - Total pathways before filtering: ", nrow(pathway_level))
   message("  - Pathways after filtering: ", nrow(pathway_results_filtered))
   message("  - Unique super-pathways: ", length(unique(pathway_results_filtered$super_pathway)))
-
-  # Report how many passed each direction
-  n_up_only <- sum(pathway_results_filtered$significant_up & !pathway_results_filtered$significant_down)
-  n_down_only <- sum(!pathway_results_filtered$significant_up & pathway_results_filtered$significant_down)
-  n_both <- sum(pathway_results_filtered$significant_up & pathway_results_filtered$significant_down)
-  message("  - Pathways with significant UP only: ", n_up_only)
-  message("  - Pathways with significant DOWN only: ", n_down_only)
-  message("  - Pathways with both UP and DOWN: ", n_both)
 
   return(pathway_results_filtered)
 }

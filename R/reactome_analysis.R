@@ -76,11 +76,9 @@ load_prebuilt_reactome <- function(version, species, base_dir = NULL) {
 #'   Uses pre-built hierarchy and GMT files when available.
 #' @param cache_dir Character. Directory to cache Reactome data (default: package cache)
 #' @param output_dir Character. Directory for output files (default: current directory)
-#' @param min_pathway_size Integer. Minimum genes per pathway (default: 10)
 #' @param max_pathway_size Integer. Maximum genes per pathway (default: NULL, no limit)
-#' @param min_de_genes Integer. Minimum DE genes within pathway (default: 2)
-#' @param min_effect_size Numeric. Minimum gene ratio threshold (default: 0.2).
-#'   Pathway passes if GR-UP >= threshold OR |GR-DOWN| >= threshold.
+#' @param agr_threshold Numeric. Minimum AGR for enrichment floor (default: 0.2).
+#' @param afc_threshold Numeric. Minimum AFC for enrichment floor (default: 0.5).
 #' @param group_name Character. Name for this analysis group (default: "Analysis")
 #' @param force_download Logical. Force re-download of Reactome data (default: FALSE)
 #'
@@ -129,10 +127,9 @@ run_reactome_analysis <- function(de_data,
                                    reactome_version = "V95",
                                    cache_dir = NULL,
                                    output_dir = ".",
-                                   min_pathway_size = 10,
                                    max_pathway_size = NULL,
-                                   min_de_genes = 2,
-                                   min_effect_size = 0.2,
+                                   agr_threshold = 0.2,
+                                   afc_threshold = 0.5,
                                    group_name = "Analysis",
                                    force_download = FALSE) {
 
@@ -287,18 +284,21 @@ run_reactome_analysis <- function(de_data,
     full_pathway_table = full_pathway_table
   )
 
+  # Step 7b: Apply quality gate (fixed: size>=10, DE>=2, computes agr/pis)
+  pathway_level_unfiltered <- pathway_level
+  pathway_level <- quality_gate(pathway_level)
+
   # ============================================================
-  # Step 8: Filter Pathways
+  # Step 8: Filter Pathways (for CSV export)
   # ============================================================
 
-  message("\nStep 8: Filtering pathways...")
+  message("\nStep 8: Filtering pathways for export...")
 
   pathway_results_filtered <- filter_pathways(
-    pathway_level = pathway_level,
-    min_pathway_size = min_pathway_size,
+    pathway_level = pathway_level_unfiltered,
     max_pathway_size = max_pathway_size,
-    min_de_genes = min_de_genes,
-    min_effect_size = min_effect_size
+    agr_threshold = agr_threshold,
+    afc_threshold = afc_threshold
   )
 
   # ============================================================
@@ -364,6 +364,7 @@ run_reactome_analysis <- function(de_data,
   # Return results
   return(invisible(list(
     all_pathways_raw = all_pathways_raw,
+    pathway_level_unfiltered = pathway_level_unfiltered,
     pathway_level = pathway_level,
     pathway_results_filtered = pathway_results_filtered,
     summary_stats = summary_stats,

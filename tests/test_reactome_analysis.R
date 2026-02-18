@@ -116,8 +116,8 @@ results <- run_reactome_analysis(
   species = "mouse",
   cache_dir = "test_cache",
   output_dir = "test_cache/output",
-  min_pathway_size = 10,
-  min_effect_size = 0.1,  # Lower threshold for test data
+  agr_threshold = 0.1,  # Lower threshold for test data
+  afc_threshold = 0.3,  # Lower threshold for test data
   group_name = "Test_Sample"
 )
 
@@ -159,7 +159,8 @@ quick_results <- quick_reactome_analysis(
   direction = "down",
   cache_dir = "test_cache",
   output_dir = "test_cache/output",
-  min_effect_size = 0.05
+  agr_threshold = 0.05,
+  afc_threshold = 0.1
 )
 
 message("\nQuick analysis results:")

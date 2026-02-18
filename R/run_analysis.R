@@ -11,7 +11,7 @@
 #'   \item pathway_database_dir: Directory containing pathway databases
 #'   \item input_format: "combined" or "split_up_down"
 #' }
-#' Optional fields: reference_group, group_colors, min_pathway_size, min_effect_size, etc.
+#' Optional fields: reference_group, group_colors, agr_threshold, afc_threshold, etc.
 #'
 #' @return List containing:
 #' \itemize{
@@ -32,8 +32,8 @@
 #'   groups_to_compare = c("TreatmentA", "TreatmentB"),
 #'   pathway_database_dir = "/path/to/database",
 #'   input_format = "combined",
-#'   min_pathway_size = 10,
-#'   min_effect_size = 0.2
+#'   agr_threshold = 0.2,
+#'   afc_threshold = 0.5
 #' )
 #'
 #' # Run analysis
@@ -56,11 +56,11 @@ run_superpathway_analysis <- function(config) {
   if (!"de_results_dir" %in% names(config)) {
     config$de_results_dir <- file.path(config$base_dir, "data", "differential_expression")
   }
-  if (!"min_pathway_size" %in% names(config)) {
-    config$min_pathway_size <- 10
+  if (!"agr_threshold" %in% names(config)) {
+    config$agr_threshold <- 0.2
   }
-  if (!"min_effect_size" %in% names(config)) {
-    config$min_effect_size <- 0.2
+  if (!"afc_threshold" %in% names(config)) {
+    config$afc_threshold <- 0.5
   }
   if (!"reference_group" %in% names(config)) {
     config$reference_group <- NULL
@@ -132,11 +132,11 @@ run_superpathway_analysis <- function(config) {
     full_pathway_table = databases$full_pathway_table
   )
 
-  # Filter pathways
+  # Filter pathways (quality gate + enrichment floor)
   pathway_results_filtered <- filter_pathways(
     pathway_level = pathway_level,
-    min_pathway_size = config$min_pathway_size,
-    min_effect_size = config$min_effect_size,
+    agr_threshold = config$agr_threshold,
+    afc_threshold = config$afc_threshold,
     group_order = if ("group_order" %in% names(config)) config$group_order else NULL
   )
 

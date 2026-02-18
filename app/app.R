@@ -1389,17 +1389,6 @@ ui <- dashboardPage(
         .afc-explore-btn .fa, .afc-explore-btn .fas { font-size: 13px; }
         .afc-action-count { font-size: 13px; color: #92400e; font-weight: 500; white-space: nowrap; }
 
-        /* Selection controls row */
-        .afc-selection-row {
-          display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-          padding: 8px 16px; background: #f8fafc; border: 1px solid #e2e8f0;
-          border-radius: 8px; margin-bottom: 12px;
-        }
-        .afc-selection-row .radio { margin: 0; }
-        .afc-selection-row .radio label { font-size: 12px; }
-        .afc-selection-row .form-group { margin-bottom: 0; }
-        .afc-selection-row .irs { width: 180px; }
-
         /* Color panel — two-mode (palette / highlight) */
         .afc-color-panel-wrap {
           padding: 16px; background: #f8fafc; border: 1px solid #e2e8f0;
@@ -3423,17 +3412,30 @@ ui <- dashboardPage(
                 icon("sliders-h"), " Advanced Settings"
               ),
               fluidRow(
-                column(width = 6,
+                column(width = 12,
                   numericInput("padj_threshold", label = "Adj. P-value threshold:",
                                value = 0.05, min = 0.001, max = 0.1, step = 0.01),
-                  numericInput("min_effect_size", label = "Min Gene Ratio:",
-                               value = 0.2, min = 0.05, max = 0.5, step = 0.05)
+                  tags$p(style = "color: #94a3b8; font-size: 11px; margin: 8px 0 4px;",
+                    icon("shield-alt"), " Quality gate (fixed): pathway size ", HTML("&ge;"), " 10 genes, DE genes ", HTML("&ge;"), " 2"),
+                  tags$p(style = "color: #94a3b8; font-size: 11px; margin: 0;",
+                    icon("filter"), " Enrichment floor (default): AGR ", HTML("&ge;"), " 0.2, AFC ", HTML("&ge;"), " 0.5")
+                )
+              ),
+              tags$details(
+                style = "margin-top: 8px;",
+                tags$summary(
+                  style = "color: #94a3b8; font-size: 11px; cursor: pointer;",
+                  icon("flask"), " Expert Settings"
                 ),
-                column(width = 6,
-                  numericInput("min_pathway_size", label = "Min Pathway Size:",
-                               value = 10, min = 5, max = 50, step = 5),
-                  numericInput("min_de_genes", label = "Min DE Genes:",
-                               value = 2, min = 1, max = 10, step = 1)
+                fluidRow(
+                  column(width = 6,
+                    numericInput("expert_agr_floor", label = "AGR Floor:",
+                                 value = 0.2, min = 0, max = 1, step = 0.05)
+                  ),
+                  column(width = 6,
+                    numericInput("expert_afc_floor", label = "AFC Floor:",
+                                 value = 0.5, min = 0, max = 5, step = 0.1)
+                  )
                 )
               )
             ),
@@ -3600,13 +3602,15 @@ ui <- dashboardPage(
               selectInput("afc_group", NULL, choices = NULL, width = "100%")
             ),
             div(class = "afc-toolbar-sep"),
-            div(
-              tags$label("Selection", class = "afc-toolbar-label"),
-              radioButtons(
-                "afc_select_mode", NULL,
-                choices = c("None" = "none", "Threshold" = "threshold", "Top %" = "top_pct"),
-                selected = "none", inline = TRUE
-              )
+            div(style = "min-width: 220px;",
+              tags$label("Prioritization", class = "afc-toolbar-label"),
+              sliderInput("afc_percentile", NULL,
+                          min = 50, max = 95, value = 75, step = 5,
+                          post = "th %ile")
+            ),
+            div(class = "afc-toolbar-sep"),
+            div(style = "font-size: 12px; color: #64748b; padding-top: 20px;",
+              textOutput("afc_stage_counts", inline = TRUE)
             ),
             div(class = "afc-toolbar-actions",
               tags$label("Overlays", class = "afc-toolbar-label"),
@@ -3626,35 +3630,8 @@ ui <- dashboardPage(
             )
           ),
 
-          # --- Selection controls (shown when mode != none) ---
-          conditionalPanel(
-            condition = "input.afc_select_mode == 'threshold'",
-            div(class = "afc-selection-row",
-              div(style = "min-width: 200px;",
-                sliderInput("afc_min_breadth", "Min Range:",
-                            min = 0, max = 1, value = 0, step = 0.01)
-              ),
-              div(style = "min-width: 200px;",
-                sliderInput("afc_min_magnitude", "Min Magnitude:",
-                            min = 0, max = 1, value = 0, step = 0.1)
-              ),
-              span(id = "afc_sel_count_threshold", style = "font-size: 12px; color: #64748b;",
-                textOutput("afc_selected_count", inline = TRUE)
-              )
-            )
-          ),
-          conditionalPanel(
-            condition = "input.afc_select_mode == 'top_pct'",
-            div(class = "afc-selection-row",
-              div(style = "min-width: 220px;",
-                sliderInput("afc_top_pct", "Top % by PIS (Impact Score):",
-                            min = 1, max = 100, value = 10, step = 1)
-              ),
-              span(style = "font-size: 12px; color: #64748b;",
-                textOutput("afc_selected_count_pct", inline = TRUE)
-              )
-            )
-          ),
+
+
 
           # --- Color customization panel (hidden by default) ---
           div(id = "afc_color_panel", class = "afc-color-panel-wrap",
@@ -3723,17 +3700,14 @@ ui <- dashboardPage(
             " Each point is a terminal pathway (unfiltered). Point size reflects DE gene count. Hover for details. See Methodology (Eq. 6\u20138) for definitions."
           ),
 
-          # Selected Pathways Table
-          conditionalPanel(
-            condition = "input.afc_select_mode != 'none'",
-            fluidRow(
-              box(
-                title = "Selected Pathways",
-                status = "primary",
-                solidHeader = TRUE,
-                width = 12,
-                DT::dataTableOutput("afc_selected_table")
-              )
+          # Prioritized Pathways Table
+          fluidRow(
+            box(
+              title = "Prioritized Pathways",
+              status = "primary",
+              solidHeader = TRUE,
+              width = 12,
+              DT::dataTableOutput("afc_selected_table")
             )
           )
 
@@ -4476,7 +4450,6 @@ server <- function(input, output, session) {
   rv <- reactiveValues(
     de_data = NULL,
     results = NULL,
-    combined_filtered = NULL,
     combined_all = NULL,
     groups = NULL,
     group_colors = NULL,
@@ -4612,7 +4585,6 @@ server <- function(input, output, session) {
     # Create progress
     withProgress(message = "Running analysis...", value = 0, {
 
-      all_filtered <- list()
       all_results <- list()
       std_de_list <- list()
 
@@ -4634,9 +4606,6 @@ server <- function(input, output, session) {
             padj_threshold = input$padj_threshold,
             cache_dir = cache_dir,
             output_dir = tempdir(),
-            min_pathway_size = input$min_pathway_size,
-            min_de_genes = input$min_de_genes,
-            min_effect_size = input$min_effect_size,
             group_name = group_name
           )
 
@@ -4651,13 +4620,12 @@ server <- function(input, output, session) {
             message("Note: Could not standardize DE data for ", group_name, ": ", e$message)
           })
 
-          filtered <- results$pathway_results_filtered
-          filtered$group <- group_name
-          all_filtered[[group_name]] <- filtered
+          qc_passed <- results$pathway_level
+          qc_passed$group <- group_name
 
           rv$log_messages <- paste0(
             rv$log_messages, "\n  ",
-            "Found ", nrow(filtered), " significant pathways"
+            "Found ", nrow(qc_passed), " quality-passing pathways"
           )
 
         }, error = function(e) {
@@ -4668,10 +4636,9 @@ server <- function(input, output, session) {
 
       # Combine results
       rv$results <- all_results
-      rv$combined_filtered <- do.call(rbind, all_filtered)
       rv$de_data_std <- if (length(std_de_list) > 0) std_de_list else NULL
 
-      # Combine all pathway results
+      # Combine all QC-gated pathway results (has agr/pis columns)
       all_pathway_level <- lapply(names(all_results), function(g) {
         df <- all_results[[g]]$pathway_level
         df$group <- g
@@ -4684,7 +4651,7 @@ server <- function(input, output, session) {
       rv$log_messages <- paste0(
         rv$log_messages, "\n\n",
         "=== Analysis Complete ===\n",
-        "Total significant pathways: ", nrow(rv$combined_filtered), "\n",
+        "Total quality-passing pathways: ", nrow(rv$combined_all), "\n",
         "Groups analyzed: ", paste(rv$groups, collapse = ", ")
       )
       rv$analysis_success <- TRUE
@@ -4693,7 +4660,7 @@ server <- function(input, output, session) {
     # Update UI controls
     updateSelectInput(session, "lollipop_group", choices = rv$groups)
     updateSelectInput(session, "afc_group", choices = rv$groups)
-    superpathways <- unique(rv$combined_filtered$super_pathway)
+    superpathways <- unique(rv$combined_all$super_pathway)
     updateSelectInput(session, "lollipop_superpathway",
                       choices = c("All" = "all", setNames(superpathways, superpathways)))
     updateSelectInput(session, "l2_superpathway",
@@ -4704,19 +4671,6 @@ server <- function(input, output, session) {
       type = "message",
       duration = 8
     )
-
-    # Update AFC selection slider ranges based on data
-    if (!is.null(rv$combined_all) && "afc" %in% colnames(rv$combined_all)) {
-      all_data <- rv$combined_all %>%
-        dplyr::mutate(breadth = gene_ratio_up + abs(gene_ratio_down)) %>%
-        dplyr::filter(!is.na(afc), !is.na(breadth), breadth > 0)
-      if (nrow(all_data) > 0) {
-        max_breadth <- ceiling(max(all_data$breadth, na.rm = TRUE) * 100) / 100
-        max_afc <- ceiling(max(all_data$afc, na.rm = TRUE) * 10) / 10
-        updateSliderInput(session, "afc_min_breadth", max = max_breadth)
-        updateSliderInput(session, "afc_min_magnitude", max = max_afc)
-      }
-    }
   })
 
   # Analysis log output
@@ -4759,12 +4713,12 @@ server <- function(input, output, session) {
   output$analysis_summary_boxes <- renderUI({
     req(rv$analysis_complete)
 
-    n_pathways <- nrow(rv$combined_filtered)
+    n_pathways <- nrow(rv$combined_all)
     n_groups <- length(rv$groups)
-    n_superpathways <- length(unique(rv$combined_filtered$super_pathway))
+    n_superpathways <- length(unique(rv$combined_all$super_pathway))
 
     tagList(
-      infoBox("Significant Pathways", n_pathways, icon = icon("chart-line"), color = "blue", width = 12),
+      infoBox("QC-Passing Pathways", n_pathways, icon = icon("chart-line"), color = "blue", width = 12),
       infoBox("Groups", n_groups, icon = icon("layer-group"), color = "green", width = 12),
       infoBox("Super-pathways", n_superpathways, icon = icon("sitemap"), color = "blue", width = 12)
     )
@@ -4841,10 +4795,10 @@ server <- function(input, output, session) {
 
   # Level 1: Net Gene Ratios Heatmap
 output$l1_net_heatmap <- renderPlotly({
-    req(rv$combined_filtered)
-    req(nrow(rv$combined_filtered) > 0)
+    req(prioritized_all_groups())
+    req(nrow(prioritized_all_groups()) > 0)
 
-    sp_summary <- rv$combined_filtered %>%
+    sp_summary <- prioritized_all_groups() %>%
       dplyr::group_by(super_pathway, group) %>%
       dplyr::summarise(
         mean_gr = mean(gene_ratio, na.rm = TRUE),
@@ -4862,10 +4816,10 @@ output$l1_net_heatmap <- renderPlotly({
 
   # Level 1: Upregulated Genes Heatmap
   output$l1_up_heatmap <- renderPlotly({
-    req(rv$combined_filtered)
-    req(nrow(rv$combined_filtered) > 0)
+    req(prioritized_all_groups())
+    req(nrow(prioritized_all_groups()) > 0)
 
-    sp_summary <- rv$combined_filtered %>%
+    sp_summary <- prioritized_all_groups() %>%
       dplyr::group_by(super_pathway, group) %>%
       dplyr::summarise(
         mean_gr_up = mean(gene_ratio_up, na.rm = TRUE),
@@ -4884,10 +4838,10 @@ output$l1_net_heatmap <- renderPlotly({
 
   # Level 1: Downregulated Genes Heatmap
   output$l1_down_heatmap <- renderPlotly({
-    req(rv$combined_filtered)
-    req(nrow(rv$combined_filtered) > 0)
+    req(prioritized_all_groups())
+    req(nrow(prioritized_all_groups()) > 0)
 
-    sp_summary <- rv$combined_filtered %>%
+    sp_summary <- prioritized_all_groups() %>%
       dplyr::group_by(super_pathway, group) %>%
       dplyr::summarise(
         mean_gr_down = mean(abs(gene_ratio_down), na.rm = TRUE),
@@ -4946,19 +4900,20 @@ output$l1_net_heatmap <- renderPlotly({
   # ============================================================
 
   # Update Level 1 group choices
-  observeEvent(rv$combined_filtered, {
-    req(rv$combined_filtered)
-    groups <- unique(rv$combined_filtered$group)
+  observe({
+    pag <- prioritized_all_groups()
+    req(pag, nrow(pag) > 0)
+    groups <- unique(pag$group)
     updateSelectInput(session, "l1_group", choices = groups,
                       selected = groups[1])
   })
 
   # Reactive data for Level 1 plots (faceted strip)
   l1_plot_data <- reactive({
-    req(rv$combined_filtered)
+    req(prioritized_all_groups())
     req(input$l1_group)
 
-    df <- rv$combined_filtered %>%
+    df <- prioritized_all_groups() %>%
       dplyr::filter(group == input$l1_group)
 
     if (nrow(df) == 0) return(NULL)
@@ -4966,16 +4921,15 @@ output$l1_net_heatmap <- renderPlotly({
     # Reshape to long format for UP/DOWN
     plot_long <- df %>%
       dplyr::select(super_pathway, pathway,
-                    gene_ratio_up, gene_ratio_down, n_de_genes_total,
-                    significant_up, significant_down) %>%
+                    gene_ratio_up, gene_ratio_down, n_de_genes_total) %>%
       tidyr::pivot_longer(
         cols = c(gene_ratio_up, gene_ratio_down),
         names_to = "direction",
         values_to = "gene_ratio"
       ) %>%
       dplyr::filter(
-        (direction == "gene_ratio_up" & significant_up) |
-        (direction == "gene_ratio_down" & significant_down)
+        (direction == "gene_ratio_up" & gene_ratio > 0) |
+        (direction == "gene_ratio_down" & gene_ratio < 0)
       ) %>%
       dplyr::mutate(
         direction = ifelse(direction == "gene_ratio_up", "UP", "DOWN"),
@@ -5097,8 +5051,8 @@ output$l1_net_heatmap <- renderPlotly({
 
   # Modal for Level 1 individual color customization
   observeEvent(input$l1_customize_colors, {
-    req(rv$combined_filtered)
-    superpaths <- sort(unique(rv$combined_filtered$super_pathway))
+    req(prioritized_all_groups())
+    superpaths <- sort(unique(prioritized_all_groups()$super_pathway))
 
     # Get current colors
     current_colors <- get_l1_superpathway_colors()
@@ -5140,8 +5094,8 @@ output$l1_net_heatmap <- renderPlotly({
 
   # Apply custom Level 1 colors
   observeEvent(input$l1_apply_colors, {
-    req(rv$combined_filtered)
-    superpaths <- sort(unique(rv$combined_filtered$super_pathway))
+    req(prioritized_all_groups())
+    superpaths <- sort(unique(prioritized_all_groups()$super_pathway))
 
     custom_colors <- list()
     for (i in seq_along(superpaths)) {
@@ -5343,10 +5297,10 @@ output$l1_net_heatmap <- renderPlotly({
 
   # Level 2: Net Gene Ratios Heatmap
   output$l2_net_heatmap <- renderPlotly({
-    req(rv$combined_filtered)
-    req(nrow(rv$combined_filtered) > 0)
+    req(prioritized_all_groups())
+    req(nrow(prioritized_all_groups()) > 0)
 
-    plot_data <- rv$combined_filtered
+    plot_data <- prioritized_all_groups()
 
     # Filter by group if selected
     if (!is.null(input$l2_group) && input$l2_group != "") {
@@ -5392,10 +5346,10 @@ output$l1_net_heatmap <- renderPlotly({
 
   # Level 2: Upregulated Genes Heatmap
   output$l2_up_heatmap <- renderPlotly({
-    req(rv$combined_filtered)
-    req(nrow(rv$combined_filtered) > 0)
+    req(prioritized_all_groups())
+    req(nrow(prioritized_all_groups()) > 0)
 
-    plot_data <- rv$combined_filtered
+    plot_data <- prioritized_all_groups()
 
     # Filter by group if selected
     if (!is.null(input$l2_group) && input$l2_group != "") {
@@ -5440,10 +5394,10 @@ output$l1_net_heatmap <- renderPlotly({
 
   # Level 2: Downregulated Genes Heatmap
   output$l2_down_heatmap <- renderPlotly({
-    req(rv$combined_filtered)
-    req(nrow(rv$combined_filtered) > 0)
+    req(prioritized_all_groups())
+    req(nrow(prioritized_all_groups()) > 0)
 
-    plot_data <- rv$combined_filtered
+    plot_data <- prioritized_all_groups()
 
     # Filter by group if selected
     if (!is.null(input$l2_group) && input$l2_group != "") {
@@ -5522,11 +5476,11 @@ output$l1_net_heatmap <- renderPlotly({
   # ============================================================
 
   output$lollipop_plot <- renderPlotly({
-    req(rv$combined_filtered)
+    req(prioritized_all_groups())
     req(input$lollipop_group)
 
     # Filter data
-    plot_data <- rv$combined_filtered[rv$combined_filtered$group == input$lollipop_group, ]
+    plot_data <- prioritized_all_groups()[prioritized_all_groups()$group == input$lollipop_group, ]
 
     if (input$lollipop_superpathway != "all") {
       plot_data <- plot_data[plot_data$super_pathway == input$lollipop_superpathway, ]
@@ -5538,16 +5492,15 @@ output$l1_net_heatmap <- renderPlotly({
 
     # Reshape to long format for UP/DOWN
     plot_long <- plot_data %>%
-      dplyr::select(super_pathway, pathway, gene_ratio_up, gene_ratio_down,
-                    significant_up, significant_down) %>%
+      dplyr::select(super_pathway, pathway, gene_ratio_up, gene_ratio_down) %>%
       tidyr::pivot_longer(
         cols = c(gene_ratio_up, gene_ratio_down),
         names_to = "direction",
         values_to = "gene_ratio"
       ) %>%
       dplyr::filter(
-        (direction == "gene_ratio_up" & significant_up) |
-        (direction == "gene_ratio_down" & significant_down)
+        (direction == "gene_ratio_up" & gene_ratio > 0) |
+        (direction == "gene_ratio_down" & gene_ratio < 0)
       ) %>%
       dplyr::mutate(
         direction = ifelse(direction == "gene_ratio_up", "UP", "DOWN"),
@@ -5604,74 +5557,90 @@ output$l1_net_heatmap <- renderPlotly({
   # Pathway Change (AFC Scatter) Plot
   # ============================================================
 
-  # Reactive: base plot data for current group
+  # Reactive: base plot data for current group (QC-passed, Stage 1)
   afc_plot_data <- reactive({
     req(rv$combined_all, input$afc_group)
     req("afc" %in% colnames(rv$combined_all))
     rv$combined_all %>%
       dplyr::filter(as.character(group) == input$afc_group) %>%
-      dplyr::mutate(breadth = gene_ratio_up + abs(gene_ratio_down)) %>%
-      dplyr::filter(!is.na(afc), !is.na(breadth), breadth > 0) %>%
-      dplyr::mutate(combined_score = breadth * afc)
+      dplyr::filter(!is.na(afc), !is.na(agr), agr > 0)
   })
 
-  # Reactive: selected pathways based on selection mode
-  afc_selected_data <- reactive({
+  # Reactive: enriched pathways (Stage 2 — AGR + AFC floor)
+  enriched_data <- reactive({
     pd <- afc_plot_data()
     req(nrow(pd) > 0)
-    mode <- input$afc_select_mode
-    if (is.null(mode) || mode == "none") return(pd[0, ])
-
-    if (mode == "threshold") {
-      min_b <- if (is.null(input$afc_min_breadth)) 0 else input$afc_min_breadth
-      min_m <- if (is.null(input$afc_min_magnitude)) 0 else input$afc_min_magnitude
-      pd %>% dplyr::filter(breadth >= min_b, afc >= min_m)
-    } else if (mode == "top_pct") {
-      pct <- if (is.null(input$afc_top_pct)) 10 else input$afc_top_pct
-      cutoff <- stats::quantile(pd$combined_score, probs = 1 - pct / 100, na.rm = TRUE)
-      pd %>% dplyr::filter(combined_score >= cutoff)
-    } else {
-      pd[0, ]
-    }
+    agr_floor <- if (!is.null(input$expert_agr_floor)) input$expert_agr_floor else 0.2
+    afc_floor <- if (!is.null(input$expert_afc_floor)) input$expert_afc_floor else 0.5
+    pd %>% dplyr::filter(agr >= agr_floor, afc >= afc_floor)
   })
 
-  # Selected count text
-  output$afc_selected_count <- renderText({
-    mode <- input$afc_select_mode
-    if (is.null(mode) || mode == "none") return("")
+  # Reactive: prioritized pathways (Stage 3 — percentile filter on enriched)
+  prioritized_data <- reactive({
+    ed <- enriched_data()
+    req(nrow(ed) > 0)
+    pctl <- if (!is.null(input$afc_percentile)) input$afc_percentile else 75
+    agr_cutoff <- stats::quantile(ed$agr, probs = pctl / 100, na.rm = TRUE)
+    afc_cutoff <- stats::quantile(ed$afc, probs = pctl / 100, na.rm = TRUE)
+    ed %>% dplyr::filter(agr >= agr_cutoff, afc >= afc_cutoff)
+  })
+
+  # Reactive: prioritized data across ALL groups (for heatmaps/lollipops)
+  prioritized_all_groups <- reactive({
+    req(rv$combined_all)
+    req("afc" %in% colnames(rv$combined_all))
+    agr_floor <- if (!is.null(input$expert_agr_floor)) input$expert_agr_floor else 0.2
+    afc_floor <- if (!is.null(input$expert_afc_floor)) input$expert_afc_floor else 0.5
+    pctl <- if (!is.null(input$afc_percentile)) input$afc_percentile else 75
+
+    # Stage 1: already QC-gated in rv$combined_all
+    base <- rv$combined_all %>%
+      dplyr::filter(!is.na(afc), !is.na(agr), agr > 0)
+
+    # Stage 2: enrichment floor
+    enriched <- base %>%
+      dplyr::filter(agr >= agr_floor, afc >= afc_floor)
+
+    if (nrow(enriched) == 0) return(enriched)
+
+    # Stage 3: percentile within each group
+    enriched %>%
+      dplyr::group_by(group) %>%
+      dplyr::filter(
+        agr >= stats::quantile(agr, probs = pctl / 100, na.rm = TRUE),
+        afc >= stats::quantile(afc, probs = pctl / 100, na.rm = TRUE)
+      ) %>%
+      dplyr::ungroup()
+  })
+
+  # Stage count text
+  output$afc_stage_counts <- renderText({
     pd <- afc_plot_data()
-    sel <- afc_selected_data()
-    paste0(nrow(sel), " of ", nrow(pd), " pathways selected")
+    ed <- tryCatch(enriched_data(), error = function(e) data.frame())
+    pr <- tryCatch(prioritized_data(), error = function(e) data.frame())
+    paste0(nrow(ed), " enriched, ", nrow(pr), " prioritized of ", nrow(pd), " QC-passing")
   })
 
-  output$afc_selected_count_pct <- renderText({
-    mode <- input$afc_select_mode
-    if (is.null(mode) || mode == "none") return("")
-    pd <- afc_plot_data()
-    sel <- afc_selected_data()
-    paste0(nrow(sel), " of ", nrow(pd), " pathways selected")
-  })
-
-  # Selected pathways table
+  # Prioritized pathways table (shows prioritized pathways)
   output$afc_selected_table <- DT::renderDataTable({
-    sel <- afc_selected_data()
+    sel <- prioritized_data()
     req(nrow(sel) > 0)
     display_cols <- intersect(
-      c("pathway", "super_pathway", "subcategory", "breadth", "afc",
-        "n_de_genes_total", "combined_score"),
+      c("pathway", "super_pathway", "subcategory", "agr", "afc",
+        "n_de_genes_total", "pis"),
       colnames(sel)
     )
     tbl <- sel[, display_cols, drop = FALSE] %>%
       dplyr::mutate(
-        breadth = round(breadth, 3),
+        agr = round(agr, 3),
         afc = round(afc, 3),
-        combined_score = round(combined_score, 3)
+        pis = round(pis, 3)
       ) %>%
-      dplyr::arrange(dplyr::desc(combined_score))
+      dplyr::arrange(dplyr::desc(pis))
     DT::datatable(tbl,
       colnames = c("Pathway", "Super-pathway", "Sub-pathway", "AGR", "AFC", "#DE Genes", "PIS"),
       options = list(scrollX = TRUE, pageLength = 15,
-                     order = list(list(which(display_cols == "combined_score") - 1, "desc"))),
+                     order = list(list(which(display_cols == "pis") - 1, "desc"))),
       rownames = FALSE
     )
   })
@@ -5679,10 +5648,10 @@ output$l1_net_heatmap <- renderPlotly({
   # Download selected pathways CSV
   output$download_afc_selected_csv <- downloadHandler(
     filename = function() {
-      paste0("Selected_Pathways_", input$afc_group, "_", Sys.Date(), ".csv")
+      paste0("Prioritized_Pathways_", input$afc_group, "_", Sys.Date(), ".csv")
     },
     content = function(file) {
-      sel <- afc_selected_data()
+      sel <- prioritized_data()
       req(nrow(sel) > 0)
       write.csv(sel, file, row.names = FALSE)
     }
@@ -5690,7 +5659,7 @@ output$l1_net_heatmap <- renderPlotly({
 
   # "Explore Selected in Browser" — send selected pathways to Explorer tree
   observeEvent(input$afc_explore_selected, {
-    sel <- afc_selected_data()
+    sel <- prioritized_data()
     req(nrow(sel) > 0)
     pathway_names <- unique(as.character(sel$pathway))
     rv$explorer_selected_pathways <- pathway_names
@@ -5799,17 +5768,14 @@ output$l1_net_heatmap <- renderPlotly({
     session$sendCustomMessage("updateBrowserColors", list(colors = as.list(colors)))
   })
 
-  # Show/hide action bar based on selection state
+  # Show/hide action bar based on prioritized pathways
   observe({
-    mode <- input$afc_select_mode
     sel_count <- 0
-    if (!is.null(mode) && mode != "none") {
-      tryCatch({
-        sel <- afc_selected_data()
-        if (!is.null(sel)) sel_count <- nrow(sel)
-      }, error = function(e) {})
-    }
-    show <- !is.null(mode) && mode != "none" && sel_count > 0
+    tryCatch({
+      sel <- prioritized_data()
+      if (!is.null(sel)) sel_count <- nrow(sel)
+    }, error = function(e) {})
+    show <- sel_count > 0
     session$sendCustomMessage("afcToggleActionBar", list(show = show, count = sel_count))
   })
 
@@ -5832,18 +5798,23 @@ output$l1_net_heatmap <- renderPlotly({
 
       message("[Pathway Change] Rows: ", nrow(plot_data))
 
-      # Determine selection state
-      mode <- input$afc_select_mode
-      has_selection <- !is.null(mode) && mode != "none"
-      sel <- if (has_selection) afc_selected_data() else plot_data[0, ]
-      selected_pathways <- sel$pathway
+      # Get enriched and prioritized subsets
+      ed <- tryCatch(enriched_data(), error = function(e) plot_data[0, ])
+      pr <- tryCatch(prioritized_data(), error = function(e) plot_data[0, ])
+      enriched_pathways <- ed$pathway
+      prioritized_pathways <- pr$pathway
 
-      # Mark selected
+      # Classify each pathway into a layer
       plot_data <- plot_data %>%
-        dplyr::mutate(selected = pathway %in% selected_pathways)
+        dplyr::mutate(
+          layer = dplyr::case_when(
+            pathway %in% prioritized_pathways ~ "prioritized",
+            pathway %in% enriched_pathways ~ "enriched",
+            TRUE ~ "qc_only"
+          )
+        )
 
-      # Super-pathway colors (use custom if available)
-      sp_names <- sort(unique(plot_data$super_pathway))
+      # Super-pathway colors
       sp_colors <- sp_colors_reactive()
 
       # Helper for hover text
@@ -5851,91 +5822,108 @@ output$l1_net_heatmap <- renderPlotly({
         paste0(
           "<b>", df$pathway, "</b>", tag, "<br>",
           "Super-pathway: ", df$super_pathway, "<br>",
-          "Range: ", round(df$breadth, 3), "<br>",
-          "Magnitude (AFC): ", round(df$afc, 3), "<br>",
-          "Impact (PIS): ", round(df$combined_score, 3), "<br>",
+          "AGR: ", round(df$agr, 3), "<br>",
+          "AFC: ", round(df$afc, 3), "<br>",
+          "PIS: ", round(df$pis, 3), "<br>",
           "#DE genes: ", df$n_de_genes_total
         )
       }
 
-      # Build plot — if selection active, draw muted background + highlighted overlay
-      if (has_selection && nrow(sel) > 0) {
-        bg_data <- plot_data %>% dplyr::filter(!selected) %>%
-          dplyr::mutate(hover_text = make_hover(., ""))
-        fg_data <- plot_data %>% dplyr::filter(selected) %>%
-          dplyr::mutate(hover_text = make_hover(., " &#9733;"))
+      # Split into 3 layers
+      gray_data <- plot_data %>% dplyr::filter(layer == "qc_only") %>%
+        dplyr::mutate(hover_text = make_hover(.))
+      colored_data <- plot_data %>% dplyr::filter(layer == "enriched") %>%
+        dplyr::mutate(hover_text = make_hover(.))
+      highlight_data <- plot_data %>% dplyr::filter(layer == "prioritized") %>%
+        dplyr::mutate(hover_text = make_hover(., " &#9733;"))
 
-        p <- ggplot() +
-          # Background (muted)
-          geom_point(data = bg_data,
-                     aes(x = breadth, y = afc, size = n_de_genes_total, text = hover_text),
-                     color = "#cbd5e1", alpha = 0.3) +
-          # Foreground (selected, colored)
-          geom_point(data = fg_data,
-                     aes(x = breadth, y = afc, color = super_pathway,
-                         size = n_de_genes_total, text = hover_text),
-                     alpha = 0.85)
+      p <- ggplot()
 
-        # Threshold lines
-        if (mode == "threshold") {
-          min_b <- if (is.null(input$afc_min_breadth)) 0 else input$afc_min_breadth
-          min_m <- if (is.null(input$afc_min_magnitude)) 0 else input$afc_min_magnitude
-          if (min_b > 0) p <- p + geom_vline(xintercept = min_b, linetype = "dashed", color = "#94a3b8")
-          if (min_m > 0) p <- p + geom_hline(yintercept = min_m, linetype = "dashed", color = "#94a3b8")
-        }
-      } else {
-        plot_data <- plot_data %>%
-          dplyr::mutate(hover_text = make_hover(., ""))
-        p <- ggplot(plot_data, aes(x = breadth, y = afc, text = hover_text)) +
-          geom_point(aes(color = super_pathway, size = n_de_genes_total), alpha = 0.7)
+      # Layer 1: Gray dots (QC-passed but not enriched)
+      if (nrow(gray_data) > 0) {
+        p <- p + geom_point(data = gray_data,
+                     aes(x = agr, y = afc, size = n_de_genes_total, text = hover_text),
+                     color = "#cbd5e1", alpha = 0.3)
       }
 
-      # Quadrant annotations
-      if (isTRUE(input$afc_show_quadrants)) {
-        med_b <- median(plot_data$breadth, na.rm = TRUE)
-        med_a <- median(plot_data$afc, na.rm = TRUE)
+      # Layer 2: Colored dots (enriched but not prioritized)
+      if (nrow(colored_data) > 0) {
+        p <- p + geom_point(data = colored_data,
+                     aes(x = agr, y = afc, color = super_pathway,
+                         size = n_de_genes_total, text = hover_text),
+                     alpha = 0.5)
+      }
+
+      # Layer 3: Highlighted dots (prioritized)
+      if (nrow(highlight_data) > 0) {
+        p <- p + geom_point(data = highlight_data,
+                     aes(x = agr, y = afc, color = super_pathway,
+                         size = n_de_genes_total, text = hover_text),
+                     alpha = 0.9)
+      }
+
+      # Stage 2 floor lines (solid)
+      agr_floor <- if (!is.null(input$expert_agr_floor)) input$expert_agr_floor else 0.2
+      afc_floor <- if (!is.null(input$expert_afc_floor)) input$expert_afc_floor else 0.5
+      p <- p +
+        geom_vline(xintercept = agr_floor, linetype = "solid", color = "#94a3b8", linewidth = 0.4) +
+        geom_hline(yintercept = afc_floor, linetype = "solid", color = "#94a3b8", linewidth = 0.4)
+
+      # Stage 3 percentile lines (dashed, from enriched data)
+      if (nrow(ed) > 0) {
+        pctl <- if (!is.null(input$afc_percentile)) input$afc_percentile else 75
+        agr_pctl <- stats::quantile(ed$agr, probs = pctl / 100, na.rm = TRUE)
+        afc_pctl <- stats::quantile(ed$afc, probs = pctl / 100, na.rm = TRUE)
+        p <- p +
+          geom_vline(xintercept = agr_pctl, linetype = "dashed", color = "#3b82f6", linewidth = 0.4) +
+          geom_hline(yintercept = afc_pctl, linetype = "dashed", color = "#3b82f6", linewidth = 0.4)
+      }
+
+      # Quadrant annotations (use percentile lines)
+      if (isTRUE(input$afc_show_quadrants) && nrow(ed) > 0) {
+        pctl <- if (!is.null(input$afc_percentile)) input$afc_percentile else 75
+        q_agr <- stats::quantile(ed$agr, probs = pctl / 100, na.rm = TRUE)
+        q_afc <- stats::quantile(ed$afc, probs = pctl / 100, na.rm = TRUE)
 
         p <- p +
-          geom_vline(xintercept = med_b, linetype = "dotted", color = "#cbd5e1", linewidth = 0.5) +
-          geom_hline(yintercept = med_a, linetype = "dotted", color = "#cbd5e1", linewidth = 0.5) +
-          annotate("text", x = max(plot_data$breadth) * 0.98, y = max(plot_data$afc) * 0.98,
-                   label = "High Range\nHigh Magnitude", hjust = 1, vjust = 1,
+          annotate("text", x = max(plot_data$agr) * 0.98, y = max(plot_data$afc) * 0.98,
+                   label = "High AGR\nHigh AFC", hjust = 1, vjust = 1,
                    size = 2.8, color = "#94a3b8", fontface = "italic") +
-          annotate("text", x = min(plot_data$breadth) + 0.001, y = max(plot_data$afc) * 0.98,
-                   label = "Low Range\nHigh Magnitude", hjust = 0, vjust = 1,
+          annotate("text", x = min(plot_data$agr) + 0.001, y = max(plot_data$afc) * 0.98,
+                   label = "Low AGR\nHigh AFC", hjust = 0, vjust = 1,
                    size = 2.8, color = "#94a3b8", fontface = "italic") +
-          annotate("text", x = max(plot_data$breadth) * 0.98, y = min(plot_data$afc) + 0.01,
-                   label = "High Range\nLow Magnitude", hjust = 1, vjust = 0,
+          annotate("text", x = max(plot_data$agr) * 0.98, y = min(plot_data$afc) + 0.01,
+                   label = "High AGR\nLow AFC", hjust = 1, vjust = 0,
                    size = 2.8, color = "#94a3b8", fontface = "italic") +
-          annotate("text", x = min(plot_data$breadth) + 0.001, y = min(plot_data$afc) + 0.01,
-                   label = "Low Range\nLow Magnitude", hjust = 0, vjust = 0,
+          annotate("text", x = min(plot_data$agr) + 0.001, y = min(plot_data$afc) + 0.01,
+                   label = "Low AGR\nLow AFC", hjust = 0, vjust = 0,
                    size = 2.8, color = "#94a3b8", fontface = "italic")
       }
 
-      # Centroid overlay
-      if (isTRUE(input$afc_show_centroids)) {
-        centroids <- plot_data %>%
+      # Centroid overlay (from enriched data only)
+      if (isTRUE(input$afc_show_centroids) && nrow(ed) > 0) {
+        centroids <- ed %>%
           dplyr::group_by(super_pathway) %>%
           dplyr::summarise(
-            breadth = mean(breadth, na.rm = TRUE),
+            agr = mean(agr, na.rm = TRUE),
             afc = mean(afc, na.rm = TRUE),
             n = dplyr::n(),
             .groups = "drop"
           ) %>%
           dplyr::mutate(
             hover_text = paste0("<b>", super_pathway, "</b> (centroid)<br>",
-                                "Mean AGR: ", round(breadth, 3), "<br>",
+                                "Mean AGR: ", round(agr, 3), "<br>",
                                 "Mean AFC: ", round(afc, 3), "<br>",
                                 "Pathways: ", n)
           )
 
         p <- p +
           geom_point(data = centroids,
-                     aes(x = breadth, y = afc, color = super_pathway, text = hover_text),
+                     aes(x = agr, y = afc, color = super_pathway, text = hover_text),
                      size = 6, shape = 18, stroke = 1.2) +
           ggrepel::geom_text_repel(
                      data = centroids,
-                     aes(x = breadth, y = afc, label = super_pathway),
+                     aes(x = agr, y = afc, label = super_pathway),
                      size = 2.5, max.overlaps = 29, color = "#334155",
                      segment.color = "#cbd5e1", segment.size = 0.3)
       }
@@ -5946,8 +5934,8 @@ output$l1_net_heatmap <- renderPlotly({
                               breaks = scales::breaks_pretty(n = 4)) +
         labs(
           title = paste("Pathway Change:", input$afc_group),
-          x = "Range (Absolute GR)",
-          y = "Magnitude (Average |log2FC|)",
+          x = "Range of Change (AGR)",
+          y = "Magnitude of Change (AFC)",
           color = "Super-pathway"
         ) +
         guides(
@@ -5988,19 +5976,20 @@ output$l1_net_heatmap <- renderPlotly({
   # ============================================================
 
   # Update Level 2 group choices
-  observeEvent(rv$combined_filtered, {
-    req(rv$combined_filtered)
-    groups <- unique(rv$combined_filtered$group)
+  observe({
+    pag <- prioritized_all_groups()
+    req(pag, nrow(pag) > 0)
+    groups <- unique(pag$group)
     updateSelectInput(session, "l2_group", choices = groups,
                       selected = groups[1])
   })
 
   # Update Level 2 super-pathway choices based on selected group
   observeEvent(input$l2_group, {
-    req(rv$combined_filtered)
+    req(prioritized_all_groups())
     req(input$l2_group)
 
-    df <- rv$combined_filtered[rv$combined_filtered$group == input$l2_group, ]
+    df <- prioritized_all_groups()[prioritized_all_groups()$group == input$l2_group, ]
     superpathways <- c("All" = "all", setNames(
       sort(unique(df$super_pathway)),
       sort(unique(df$super_pathway))
@@ -6012,10 +6001,10 @@ output$l1_net_heatmap <- renderPlotly({
 
   # Reactive data for Level 2 plots (lollipop, strip, circular)
   l2_plot_data <- reactive({
-    req(rv$combined_filtered)
+    req(prioritized_all_groups())
     req(input$l2_group)
 
-    df <- rv$combined_filtered %>%
+    df <- prioritized_all_groups() %>%
       dplyr::filter(group == input$l2_group)
 
     # Filter by super-pathway if selected
@@ -6029,16 +6018,15 @@ output$l1_net_heatmap <- renderPlotly({
     # Reshape to long format for UP/DOWN
     plot_long <- df %>%
       dplyr::select(super_pathway, subcategory, pathway,
-                    gene_ratio_up, gene_ratio_down, n_de_genes_total,
-                    significant_up, significant_down) %>%
+                    gene_ratio_up, gene_ratio_down, n_de_genes_total) %>%
       tidyr::pivot_longer(
         cols = c(gene_ratio_up, gene_ratio_down),
         names_to = "direction",
         values_to = "gene_ratio"
       ) %>%
       dplyr::filter(
-        (direction == "gene_ratio_up" & significant_up) |
-        (direction == "gene_ratio_down" & significant_down)
+        (direction == "gene_ratio_up" & gene_ratio > 0) |
+        (direction == "gene_ratio_down" & gene_ratio < 0)
       ) %>%
       dplyr::mutate(
         direction = ifelse(direction == "gene_ratio_up", "UP", "DOWN"),
@@ -6545,11 +6533,11 @@ output$l1_net_heatmap <- renderPlotly({
     de_down <- character(0)
     enrichment_info <- NULL
 
-    if (isTRUE(rv$analysis_complete) && !is.null(rv$combined_filtered)) {
+    if (isTRUE(rv$analysis_complete) && !is.null(rv$combined_all)) {
       # Get selected enrichment group (or first group)
       sel_group <- NULL
       # Try all groups — show union across groups, or respect enrichment selector
-      df <- rv$combined_filtered[rv$combined_filtered$pathway == info$name, , drop = FALSE]
+      df <- rv$combined_all[rv$combined_all$pathway == info$name, , drop = FALSE]
 
       if (nrow(df) > 0) {
         # Collect UP genes across all matching rows
@@ -6581,8 +6569,7 @@ output$l1_net_heatmap <- renderPlotly({
     }
 
     # Collect per-gene fold change data from standardized DE data
-    # This also supplements de_up/de_down for pathways not in combined_filtered
-    # (e.g. small pathways filtered out by size or DE gene count thresholds)
+    # This also supplements de_up/de_down for pathways not in prioritized set
     gene_fc_data <- list()
     fc_groups <- character(0)
     if (isTRUE(rv$analysis_complete) && !is.null(rv$de_data_std)) {
@@ -6706,7 +6693,7 @@ output$l1_net_heatmap <- renderPlotly({
   # ============================================================
 
   observe({
-    req(rv$analysis_complete, rv$combined_filtered, rv$browser_hierarchy)
+    req(rv$analysis_complete, prioritized_all_groups(), rv$browser_hierarchy)
     req(rv$groups)
 
     # Populate group selector
@@ -6714,14 +6701,14 @@ output$l1_net_heatmap <- renderPlotly({
     session$sendCustomMessage("updateBrowserEnrichmentGroups", group_choices)
 
     # Build enrichment for first group by default
-    send_enrichment_overlay(rv$combined_filtered, rv$browser_hierarchy, rv$groups[1])
+    send_enrichment_overlay(prioritized_all_groups(), rv$browser_hierarchy, rv$groups[1])
   })
 
   observeEvent(input$pb_enrichment_request, {
-    req(rv$combined_filtered, rv$browser_hierarchy)
+    req(prioritized_all_groups(), rv$browser_hierarchy)
     info <- input$pb_enrichment_request
     group <- info$group
-    send_enrichment_overlay(rv$combined_filtered, rv$browser_hierarchy, group)
+    send_enrichment_overlay(prioritized_all_groups(), rv$browser_hierarchy, group)
   })
 
   send_enrichment_overlay <- function(filtered, hierarchy, group) {
@@ -6733,16 +6720,17 @@ output$l1_net_heatmap <- renderPlotly({
 
     enrichment <- list()
 
+    # Helper: determine direction from gene ratios
+    get_dir <- function(gr_up, gr_down) {
+      has_up <- gr_up > 0
+      has_down <- gr_down < 0
+      if (has_up && has_down) "mixed" else if (has_up) "up" else "down"
+    }
+
     # CAll level
     for (i in seq_len(nrow(df))) {
       pw <- df$pathway[i]
-      dir <- if (df$significant_up[i] && df$significant_down[i]) {
-        "mixed"
-      } else if (df$significant_up[i]) {
-        "up"
-      } else {
-        "down"
-      }
+      dir <- get_dir(df$gene_ratio_up[i], df$gene_ratio_down[i])
       gr <- round(df$gene_ratio[i], 3)
       enrichment[[length(enrichment) + 1]] <- list(
         name = pw, direction = dir, gene_ratio = gr, level = "CAll"
@@ -6754,13 +6742,7 @@ output$l1_net_heatmap <- renderPlotly({
     for (i in seq_len(nrow(df))) {
       sub <- df$subcategory[i]
       if (is.null(c1_dirs[[sub]])) c1_dirs[[sub]] <- character(0)
-      dir <- if (df$significant_up[i] && df$significant_down[i]) {
-        "mixed"
-      } else if (df$significant_up[i]) {
-        "up"
-      } else {
-        "down"
-      }
+      dir <- get_dir(df$gene_ratio_up[i], df$gene_ratio_down[i])
       c1_dirs[[sub]] <- unique(c(c1_dirs[[sub]], dir))
     }
     for (sub in names(c1_dirs)) {
@@ -6776,13 +6758,7 @@ output$l1_net_heatmap <- renderPlotly({
     for (i in seq_len(nrow(df))) {
       sp <- df$super_pathway[i]
       if (is.null(p1_dirs[[sp]])) p1_dirs[[sp]] <- character(0)
-      dir <- if (df$significant_up[i] && df$significant_down[i]) {
-        "mixed"
-      } else if (df$significant_up[i]) {
-        "up"
-      } else {
-        "down"
-      }
+      dir <- get_dir(df$gene_ratio_up[i], df$gene_ratio_down[i])
       p1_dirs[[sp]] <- unique(c(p1_dirs[[sp]], dir))
     }
     for (sp in names(p1_dirs)) {
@@ -6808,13 +6784,13 @@ output$l1_net_heatmap <- renderPlotly({
   # NOTE: suspendWhenHidden=FALSE needed because switchToTab() JS bypasses
   # Shiny's internal tab visibility detection
   output$download_summary_info <- renderUI({
-    req(rv$analysis_complete, rv$combined_filtered)
+    req(rv$analysis_complete, prioritized_all_groups())
 
     tryCatch({
       n_groups <- length(rv$groups)
-      n_filtered <- nrow(rv$combined_filtered)
+      n_filtered <- nrow(prioritized_all_groups())
       n_all <- if (!is.null(rv$combined_all)) nrow(rv$combined_all) else 0
-      n_sp <- length(unique(rv$combined_filtered$super_pathway))
+      n_sp <- length(unique(prioritized_all_groups()$super_pathway))
 
       make_row <- function(label, value) {
         div(style = "display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #f1f5f9;",
@@ -6823,17 +6799,21 @@ output$l1_net_heatmap <- renderPlotly({
         )
       }
 
+      agr_floor <- if (!is.null(input$expert_agr_floor)) input$expert_agr_floor else 0.2
+      afc_floor <- if (!is.null(input$expert_afc_floor)) input$expert_afc_floor else 0.5
+      pctl <- if (!is.null(input$afc_percentile)) input$afc_percentile else 75
+
       tagList(
         make_row("Species", input$species),
         make_row("Reactome Version", input$reactome_version),
         make_row("Groups Analyzed", n_groups),
-        make_row("Filtered Pathways", n_filtered),
-        make_row("All Pathways (raw)", n_all),
+        make_row("Prioritized Pathways", n_filtered),
+        make_row("QC-Passing Pathways", n_all),
         make_row("Super-Pathways", n_sp),
         make_row("P-adj Threshold", input$padj_threshold),
-        make_row("Min Gene Ratio", input$min_effect_size),
-        make_row("Min Pathway Size", input$min_pathway_size),
-        make_row("Min DE Genes", input$min_de_genes),
+        make_row("Stage 1 (Quality)", "size>=10, DE>=2"),
+        make_row("Stage 2 (Enrichment)", paste0("AGR>=", agr_floor, ", AFC>=", afc_floor)),
+        make_row("Stage 3 (Percentile)", paste0(pctl, "th")),
         div(style = "padding-top: 12px;",
           p(style = "color: #94a3b8; font-size: 11px; margin: 0;",
             icon("clock"), paste(" Analysis completed", format(Sys.time(), "%b %d, %Y at %I:%M %p")))
@@ -6861,8 +6841,8 @@ output$l1_net_heatmap <- renderPlotly({
       paste0(download_prefix(), "_Filtered_Results_", Sys.Date(), ".csv")
     },
     content = function(file) {
-      req(rv$combined_filtered)
-      write.csv(rv$combined_filtered, file, row.names = FALSE)
+      req(prioritized_all_groups())
+      write.csv(prioritized_all_groups(), file, row.names = FALSE)
     }
   )
 
@@ -6881,32 +6861,36 @@ output$l1_net_heatmap <- renderPlotly({
       paste0(download_prefix(), "_Summary_", Sys.Date(), ".csv")
     },
     content = function(file) {
-      req(rv$combined_filtered)
+      req(prioritized_all_groups())
 
       # Per-group summary statistics
-      summary_df <- rv$combined_filtered %>%
+      pag <- prioritized_all_groups()
+      summary_df <- pag %>%
         dplyr::group_by(group) %>%
         dplyr::summarise(
           n_pathways = dplyr::n(),
           n_superpathways = dplyr::n_distinct(super_pathway),
-          n_up_only = sum(significant_up & !significant_down),
-          n_down_only = sum(!significant_up & significant_down),
-          n_both = sum(significant_up & significant_down),
+          n_up_only = sum(gene_ratio_up > 0 & gene_ratio_down >= 0),
+          n_down_only = sum(gene_ratio_up <= 0 & gene_ratio_down < 0),
+          n_both = sum(gene_ratio_up > 0 & gene_ratio_down < 0),
           mean_gene_ratio = round(mean(gene_ratio, na.rm = TRUE), 4)
         )
 
       # Analysis metadata
+      agr_floor <- if (!is.null(input$expert_agr_floor)) input$expert_agr_floor else 0.2
+      afc_floor <- if (!is.null(input$expert_afc_floor)) input$expert_afc_floor else 0.5
+      pctl <- if (!is.null(input$afc_percentile)) input$afc_percentile else 75
       n_all <- if (!is.null(rv$combined_all)) nrow(rv$combined_all) else NA
       metadata <- data.frame(
         parameter = c("species", "reactome_version", "groups_analyzed",
-                      "filtered_pathways", "all_pathways_raw", "super_pathways",
-                      "padj_threshold", "min_gene_ratio", "min_pathway_size",
-                      "min_de_genes", "analysis_date"),
+                      "prioritized_pathways", "qc_passing_pathways", "super_pathways",
+                      "padj_threshold", "stage1_quality_gate", "stage2_agr_floor",
+                      "stage2_afc_floor", "stage3_percentile", "analysis_date"),
         value = c(input$species, input$reactome_version, length(rv$groups),
-                  nrow(rv$combined_filtered), n_all,
-                  length(unique(rv$combined_filtered$super_pathway)),
-                  input$padj_threshold, input$min_effect_size,
-                  input$min_pathway_size, input$min_de_genes,
+                  nrow(pag), n_all,
+                  length(unique(pag$super_pathway)),
+                  input$padj_threshold, "size>=10, DE>=2",
+                  agr_floor, afc_floor, paste0(pctl, "th"),
                   format(Sys.time(), "%Y-%m-%d %H:%M:%S"))
       )
 
@@ -6926,7 +6910,7 @@ output$l1_net_heatmap <- renderPlotly({
       paste0("Level1_SuperPathway_Heatmap_", Sys.Date(), ".pdf")
     },
     content = function(file) {
-      sp_summary <- rv$combined_filtered %>%
+      sp_summary <- prioritized_all_groups() %>%
         dplyr::group_by(super_pathway, group) %>%
         dplyr::summarise(
           mean_gr = mean(gene_ratio, na.rm = TRUE),
@@ -6958,7 +6942,7 @@ output$l1_net_heatmap <- renderPlotly({
       paste0("Level2_SubPathway_Heatmap_", Sys.Date(), ".pdf")
     },
     content = function(file) {
-      plot_data <- rv$combined_filtered
+      plot_data <- prioritized_all_groups()
 
       if (!is.null(input$l2_superpathway) && input$l2_superpathway != "all") {
         plot_data <- plot_data[plot_data$super_pathway == input$l2_superpathway, ]
@@ -6997,19 +6981,18 @@ output$l1_net_heatmap <- renderPlotly({
     },
     content = function(file) {
       # Recreate lollipop for download
-      plot_data <- rv$combined_filtered[rv$combined_filtered$group == input$lollipop_group, ]
+      plot_data <- prioritized_all_groups()[prioritized_all_groups()$group == input$lollipop_group, ]
 
       plot_long <- plot_data %>%
-        dplyr::select(super_pathway, pathway, gene_ratio_up, gene_ratio_down,
-                      significant_up, significant_down) %>%
+        dplyr::select(super_pathway, pathway, gene_ratio_up, gene_ratio_down) %>%
         tidyr::pivot_longer(
           cols = c(gene_ratio_up, gene_ratio_down),
           names_to = "direction",
           values_to = "gene_ratio"
         ) %>%
         dplyr::filter(
-          (direction == "gene_ratio_up" & significant_up) |
-          (direction == "gene_ratio_down" & significant_down)
+          (direction == "gene_ratio_up" & gene_ratio > 0) |
+          (direction == "gene_ratio_down" & gene_ratio < 0)
         ) %>%
         dplyr::mutate(direction = ifelse(direction == "gene_ratio_up", "UP", "DOWN"))
 
@@ -7038,74 +7021,66 @@ output$l1_net_heatmap <- renderPlotly({
 
       plot_data <- rv$combined_all %>%
         dplyr::filter(group == input$afc_group) %>%
-        dplyr::mutate(breadth = gene_ratio_up + abs(gene_ratio_down)) %>%
-        dplyr::filter(!is.na(afc), !is.na(breadth), breadth > 0) %>%
-        dplyr::mutate(combined_score = breadth * afc)
+        dplyr::filter(!is.na(afc), !is.na(agr), agr > 0)
 
-      # Determine selection state
-      mode <- input$afc_select_mode
-      has_selection <- !is.null(mode) && mode != "none"
-      sel <- if (has_selection) afc_selected_data() else plot_data[0, ]
-      selected_pathways <- sel$pathway
+      # Get enriched/prioritized subsets
+      ed <- tryCatch(enriched_data(), error = function(e) plot_data[0, ])
+      pr <- tryCatch(prioritized_data(), error = function(e) plot_data[0, ])
 
       plot_data <- plot_data %>%
-        dplyr::mutate(selected = pathway %in% selected_pathways)
+        dplyr::mutate(
+          layer = dplyr::case_when(
+            pathway %in% pr$pathway ~ "prioritized",
+            pathway %in% ed$pathway ~ "enriched",
+            TRUE ~ "qc_only"
+          )
+        )
 
-      sp_names <- sort(unique(plot_data$super_pathway))
       sp_colors <- sp_colors_reactive()
 
-      if (has_selection && nrow(sel) > 0) {
-        bg_data <- plot_data %>% dplyr::filter(!selected)
-        fg_data <- plot_data %>% dplyr::filter(selected)
+      gray_data <- plot_data %>% dplyr::filter(layer == "qc_only")
+      colored_data <- plot_data %>% dplyr::filter(layer == "enriched")
+      highlight_data <- plot_data %>% dplyr::filter(layer == "prioritized")
 
-        p <- ggplot() +
-          geom_point(data = bg_data,
-                     aes(x = breadth, y = afc, size = n_de_genes_total),
-                     color = "#cbd5e1", alpha = 0.3) +
-          geom_point(data = fg_data,
-                     aes(x = breadth, y = afc, color = super_pathway,
-                         size = n_de_genes_total),
-                     alpha = 0.85)
-
-        if (mode == "threshold") {
-          min_b <- if (is.null(input$afc_min_breadth)) 0 else input$afc_min_breadth
-          min_m <- if (is.null(input$afc_min_magnitude)) 0 else input$afc_min_magnitude
-          if (min_b > 0) p <- p + geom_vline(xintercept = min_b, linetype = "dashed", color = "#94a3b8")
-          if (min_m > 0) p <- p + geom_hline(yintercept = min_m, linetype = "dashed", color = "#94a3b8")
-        }
-      } else {
-        p <- ggplot(plot_data, aes(x = breadth, y = afc)) +
-          geom_point(aes(color = super_pathway, size = n_de_genes_total), alpha = 0.7)
+      p <- ggplot()
+      if (nrow(gray_data) > 0) {
+        p <- p + geom_point(data = gray_data,
+                     aes(x = agr, y = afc, size = n_de_genes_total),
+                     color = "#cbd5e1", alpha = 0.3)
+      }
+      if (nrow(colored_data) > 0) {
+        p <- p + geom_point(data = colored_data,
+                     aes(x = agr, y = afc, color = super_pathway, size = n_de_genes_total),
+                     alpha = 0.5)
+      }
+      if (nrow(highlight_data) > 0) {
+        p <- p + geom_point(data = highlight_data,
+                     aes(x = agr, y = afc, color = super_pathway, size = n_de_genes_total),
+                     alpha = 0.9)
       }
 
-      # Quadrant annotations (PDF)
-      if (isTRUE(input$afc_show_quadrants)) {
-        med_b <- median(plot_data$breadth, na.rm = TRUE)
-        med_a <- median(plot_data$afc, na.rm = TRUE)
+      # Floor + percentile lines
+      agr_floor <- if (!is.null(input$expert_agr_floor)) input$expert_agr_floor else 0.2
+      afc_floor <- if (!is.null(input$expert_afc_floor)) input$expert_afc_floor else 0.5
+      p <- p +
+        geom_vline(xintercept = agr_floor, linetype = "solid", color = "#94a3b8", linewidth = 0.4) +
+        geom_hline(yintercept = afc_floor, linetype = "solid", color = "#94a3b8", linewidth = 0.4)
 
+      if (nrow(ed) > 0) {
+        pctl <- if (!is.null(input$afc_percentile)) input$afc_percentile else 75
         p <- p +
-          geom_vline(xintercept = med_b, linetype = "dotted", color = "#cbd5e1", linewidth = 0.5) +
-          geom_hline(yintercept = med_a, linetype = "dotted", color = "#cbd5e1", linewidth = 0.5) +
-          annotate("text", x = max(plot_data$breadth) * 0.98, y = max(plot_data$afc) * 0.98,
-                   label = "High Range\nHigh Magnitude", hjust = 1, vjust = 1,
-                   size = 2.8, color = "#94a3b8", fontface = "italic") +
-          annotate("text", x = min(plot_data$breadth) + 0.001, y = max(plot_data$afc) * 0.98,
-                   label = "Low Range\nHigh Magnitude", hjust = 0, vjust = 1,
-                   size = 2.8, color = "#94a3b8", fontface = "italic") +
-          annotate("text", x = max(plot_data$breadth) * 0.98, y = min(plot_data$afc) + 0.01,
-                   label = "High Range\nLow Magnitude", hjust = 1, vjust = 0,
-                   size = 2.8, color = "#94a3b8", fontface = "italic") +
-          annotate("text", x = min(plot_data$breadth) + 0.001, y = min(plot_data$afc) + 0.01,
-                   label = "Low Range\nLow Magnitude", hjust = 0, vjust = 0,
-                   size = 2.8, color = "#94a3b8", fontface = "italic")
+          geom_vline(xintercept = stats::quantile(ed$agr, probs = pctl / 100, na.rm = TRUE),
+                     linetype = "dashed", color = "#3b82f6", linewidth = 0.4) +
+          geom_hline(yintercept = stats::quantile(ed$afc, probs = pctl / 100, na.rm = TRUE),
+                     linetype = "dashed", color = "#3b82f6", linewidth = 0.4)
       }
 
       # Centroid overlay (PDF)
-      if (isTRUE(input$afc_show_centroids)) {
-        centroids <- plot_data %>%
+      if (isTRUE(input$afc_show_centroids) && nrow(ed) > 0) {
+        centroids <- ed %>%
           dplyr::group_by(super_pathway) %>%
           dplyr::summarise(
-            breadth = mean(breadth, na.rm = TRUE),
+            agr = mean(agr, na.rm = TRUE),
             afc = mean(afc, na.rm = TRUE),
             n = dplyr::n(),
             .groups = "drop"
@@ -7113,11 +7088,11 @@ output$l1_net_heatmap <- renderPlotly({
 
         p <- p +
           geom_point(data = centroids,
-                     aes(x = breadth, y = afc, color = super_pathway),
+                     aes(x = agr, y = afc, color = super_pathway),
                      size = 6, shape = 18, stroke = 1.2) +
           ggrepel::geom_text_repel(
                      data = centroids,
-                     aes(x = breadth, y = afc, label = super_pathway),
+                     aes(x = agr, y = afc, label = super_pathway),
                      size = 2.5, max.overlaps = 29, color = "#334155",
                      segment.color = "#cbd5e1", segment.size = 0.3)
       }
@@ -7127,8 +7102,8 @@ output$l1_net_heatmap <- renderPlotly({
         scale_size_continuous(range = c(2, 10), name = "#DE Genes") +
         labs(
           title = paste("Pathway Change:", input$afc_group),
-          x = "Range (Absolute GR)",
-          y = "Magnitude (Average |log2FC|)",
+          x = "Range of Change (AGR)",
+          y = "Magnitude of Change (AFC)",
           color = "Super-pathway"
         ) +
         guides(
@@ -7148,14 +7123,14 @@ output$l1_net_heatmap <- renderPlotly({
       paste0(download_prefix(), "_Plots_", Sys.Date(), ".zip")
     },
     content = function(file) {
-      req(rv$combined_filtered)
+      req(prioritized_all_groups())
       temp_dir <- file.path(tempdir(), paste0("plots_", format(Sys.time(), "%Y%m%d%H%M%S")))
       dir.create(temp_dir, showWarnings = FALSE, recursive = TRUE)
       plot_files <- c()
 
       # 1. Super-pathway heatmap
       tryCatch({
-        sp_summary <- rv$combined_filtered %>%
+        sp_summary <- prioritized_all_groups() %>%
           dplyr::group_by(super_pathway, group) %>%
           dplyr::summarise(mean_gr = mean(gene_ratio, na.rm = TRUE), .groups = "drop")
         max_val <- max(abs(sp_summary$mean_gr), na.rm = TRUE)
@@ -7175,29 +7150,23 @@ output$l1_net_heatmap <- renderPlotly({
         plot_files <- c(plot_files, f1)
       }, error = function(e) message("Skipping super-pathway heatmap: ", e$message))
 
-      # 2. Pathway Change plots (one per group, unfiltered data)
+      # 2. Pathway Change plots (one per group, QC-gated data)
       for (grp in rv$groups) {
         tryCatch({
           afc_data <- rv$combined_all %>%
-            dplyr::filter(group == grp, !is.na(afc)) %>%
-            dplyr::mutate(
-              breadth = gene_ratio_up + abs(gene_ratio_down),
-              combined_score = breadth * afc
-            ) %>%
-            dplyr::filter(!is.na(breadth), breadth > 0)
+            dplyr::filter(group == grp, !is.na(afc), !is.na(agr), agr > 0)
 
           if (nrow(afc_data) > 0) {
             top_paths <- afc_data %>%
-              dplyr::slice_max(order_by = combined_score, n = 10) %>%
+              dplyr::slice_max(order_by = pis, n = 10) %>%
               dplyr::pull(pathway)
 
             afc_data <- afc_data %>%
               dplyr::mutate(label_text = ifelse(pathway %in% top_paths, pathway, ""))
 
-            sp_names <- sort(unique(afc_data$super_pathway))
             sp_colors <- sp_colors_reactive()
 
-            p2 <- ggplot(afc_data, aes(x = breadth, y = afc)) +
+            p2 <- ggplot(afc_data, aes(x = agr, y = afc)) +
               geom_point(aes(color = super_pathway, size = n_de_genes_total), alpha = 0.7) +
               ggrepel::geom_text_repel(aes(label = label_text), size = 2.5,
                                         max.overlaps = 20) +
@@ -7205,8 +7174,8 @@ output$l1_net_heatmap <- renderPlotly({
               scale_size_continuous(range = c(2, 10)) +
               theme_minimal() +
               labs(title = paste("Pathway Change:", grp),
-                   x = "Range (Absolute GR)",
-                   y = "Magnitude (Average |log2FC|)")
+                   x = "Range of Change (AGR)",
+                   y = "Magnitude of Change (AFC)")
 
             safe_name <- gsub("[^A-Za-z0-9_-]", "_", grp)
             f2 <- file.path(temp_dir, paste0("02_Pathway_Change_", safe_name, ".pdf"))
@@ -7218,7 +7187,7 @@ output$l1_net_heatmap <- renderPlotly({
 
       # 3. Sub-pathway heatmap
       tryCatch({
-        subcat_summary <- rv$combined_filtered %>%
+        subcat_summary <- prioritized_all_groups() %>%
           dplyr::group_by(subcategory, group) %>%
           dplyr::summarise(mean_gr = mean(gene_ratio, na.rm = TRUE), .groups = "drop")
         max_val2 <- max(abs(subcat_summary$mean_gr), na.rm = TRUE)
@@ -7242,15 +7211,14 @@ output$l1_net_heatmap <- renderPlotly({
       # 4. Lollipop plots (one per group)
       for (grp in rv$groups) {
         tryCatch({
-          plot_data <- rv$combined_filtered[rv$combined_filtered$group == grp, ]
+          plot_data <- prioritized_all_groups()[prioritized_all_groups()$group == grp, ]
           plot_long <- plot_data %>%
-            dplyr::select(super_pathway, pathway, gene_ratio_up, gene_ratio_down,
-                          significant_up, significant_down) %>%
+            dplyr::select(super_pathway, pathway, gene_ratio_up, gene_ratio_down) %>%
             tidyr::pivot_longer(cols = c(gene_ratio_up, gene_ratio_down),
                                 names_to = "direction", values_to = "gene_ratio") %>%
             dplyr::filter(
-              (direction == "gene_ratio_up" & significant_up) |
-              (direction == "gene_ratio_down" & significant_down)
+              (direction == "gene_ratio_up" & gene_ratio > 0) |
+              (direction == "gene_ratio_down" & gene_ratio < 0)
             ) %>%
             dplyr::mutate(direction = ifelse(direction == "gene_ratio_up", "UP", "DOWN"))
 
