@@ -56,7 +56,7 @@ find_cluster_column <- function(seurat_obj, cluster_names) {
 }
 
 # Updated DE function
-de_analysis <- function(
+SC_DE_analysis <- function(
   seurat_obj,
   cluster1,
   cluster2,
@@ -109,6 +109,18 @@ de_analysis <- function(
     message("Cluster '", cluster2, "': ", length(cells_2), " cells")
   }
 
+# Check what layers exist
+SeurObj[["RNA"]]@layers
+
+# Check the layer names
+names(SeurObj[["RNA"]]@layers)
+
+# See the structure
+str(SeurObj[["RNA"]])
+
+#Ensue normalization is done on the correct assay and layer
+seurat_obj <- Seurat::NormalizeData(seurat_obj, assay = assay, verbose = verbose)
+
   # Run FindMarkers
   de_results <- Seurat::FindMarkers(
     object = seurat_obj,
@@ -127,4 +139,6 @@ de_analysis <- function(
   de_results$sig <- de_results$p_val_adj < 0.05
 
   tibble::as_tibble(de_results, rownames = NA)
+
+  openxlsx::write.xlsx(de_results, paste0(pasteDirectory,"/de_analysis_results.xlsx"))
 }
