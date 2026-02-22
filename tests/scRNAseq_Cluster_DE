@@ -56,14 +56,16 @@ find_cluster_column <- function(seurat_obj, cluster_names) {
 }
 
 # Updated DE function
+#cluster1 is numerator, cluster2 is denominator
 SC_DE_analysis <- function(
   seurat_obj,
+  species = "mouse",
   cluster1,
   cluster2,
   assay = "RNA",
   test.use = "MAST",
   logfc.threshold = 0.25,
-  min.pct = 0.1,
+  min.pct = 0.3,
   verbose = TRUE
 ) {
   # Find the correct location of clusters
@@ -124,13 +126,13 @@ seurat_obj <- Seurat::NormalizeData(seurat_obj, assay = assay, verbose = verbose
   # Run FindMarkers
   de_results <- Seurat::FindMarkers(
     object = seurat_obj,
-    ident.1 = cluster1,
-    ident.2 = cluster2,
+    ident.1 = cluster2,
+    ident.2 = cluster1,
     assay = assay,
     test.use = test.use,
     logfc.threshold = logfc.threshold,
     min.pct = min.pct,
-    verbose = verbose
+    verbose = TRUE
   )
 
   # Add gene names and significance column
@@ -139,6 +141,8 @@ seurat_obj <- Seurat::NormalizeData(seurat_obj, assay = assay, verbose = verbose
   de_results$sig <- de_results$p_val_adj < 0.05
 
   tibble::as_tibble(de_results, rownames = NA)
-
-  openxlsx::write.xlsx(de_results, paste0(pasteDirectory,"/de_analysis_results.xlsx"))
+  message("Writing file...")
+  filename = paste0(pasteDirectory,"/",Sys.Date(),"_",species,"-",cluster1,"vs",cluster2,"_DE-analysis.xlsx")
+  openxlsx::write.xlsx(de_results, filename)
+  message(paste0("Written file: ", filename))
 }
