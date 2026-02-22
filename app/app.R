@@ -3605,7 +3605,7 @@ ui <- dashboardPage(
             div(style = "min-width: 220px;",
               tags$label("Prioritization", class = "afc-toolbar-label"),
               sliderInput("afc_percentile", NULL,
-                          min = 50, max = 95, value = 75, step = 5,
+                          min = 0, max = 95, value = 75, step = 5,
                           post = "th %ile")
             ),
             div(class = "afc-toolbar-sep"),
