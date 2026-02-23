@@ -2430,6 +2430,21 @@ ui <- dashboardPage(
             }
           });
 
+          // Executive Summary: copy to clipboard
+          Shiny.addCustomMessageHandler('copyExecSummary', function(msg) {
+            var el = document.getElementById('exec-summary-content');
+            if (!el) return;
+            var text = el.innerText || el.textContent || '';
+            navigator.clipboard.writeText(text).then(function() {
+              var btn = document.getElementById('copy_exec_summary');
+              if (btn) {
+                var orig = btn.innerHTML;
+                btn.innerHTML = '<i class=\"fa fa-check\"></i> Copied!';
+                setTimeout(function() { btn.innerHTML = orig; }, 2000);
+              }
+            });
+          });
+
         })();
       "))
     ),
@@ -4367,6 +4382,28 @@ ui <- dashboardPage(
               width = 6,
 
               uiOutput("download_summary_info")
+            )
+          ),
+
+          # Executive Summary
+          fluidRow(
+            box(
+              title = span(icon("file-alt"), " Executive Summary"),
+              width = 12,
+              div(
+                style = "display: flex; gap: 8px; margin-bottom: 16px;",
+                actionButton(
+                  "copy_exec_summary",
+                  span(icon("copy"), " Copy to Clipboard"),
+                  class = "btn-default btn-sm"
+                ),
+                downloadButton(
+                  "download_exec_summary_txt",
+                  span(icon("download"), " Download (.txt)"),
+                  class = "btn-default btn-sm"
+                )
+              ),
+              uiOutput("executive_summary")
             )
           )
         )
@@ -6825,6 +6862,429 @@ output$l1_net_heatmap <- renderPlotly({
     })
   })
   outputOptions(output, "download_summary_info", suspendWhenHidden = FALSE)
+
+  # ============================================================
+  # Executive Summary
+  # ============================================================
+
+  # Reactive: compute all executive summary data
+  executive_summary_data <- reactive({
+    req(rv$combined_all)
+    req(prioritized_all_groups())
+    pag <- prioritized_all_groups()
+    req(nrow(pag) > 0)
+
+    # Pipeline stats
+    agr_floor <- if (!is.null(input$expert_agr_floor)) input$expert_agr_floor else 0.2
+    afc_floor <- if (!is.null(input$expert_afc_floor)) input$expert_afc_floor else 0.5
+    pctl <- if (!is.null(input$afc_percentile)) input$afc_percentile else 75
+
+    base <- rv$combined_all %>%
+      dplyr::filter(!is.na(afc), !is.na(agr), agr > 0)
+    enriched <- base %>%
+      dplyr::filter(agr >= agr_floor, afc >= afc_floor)
+
+    n_qc <- nrow(base)
+    n_enriched <- nrow(enriched)
+    n_prioritized <- nrow(pag)
+    n_groups <- length(unique(pag$group))
+
+    pipeline_stats <- list(
+      n_qc = n_qc, n_enriched = n_enriched,
+      n_prioritized = n_prioritized, n_groups = n_groups,
+      percentile = pctl
+    )
+
+    # Per-group super-pathway ranking
+    group_summaries <- lapply(unique(as.character(pag$group)), function(grp) {
+      grp_data <- pag[pag$group == grp, ]
+      # QC counts per super-pathway (denominator)
+      grp_qc <- base[base$group == grp, ]
+
+      sp_stats <- grp_data %>%
+        dplyr::group_by(super_pathway) %>%
+        dplyr::summarise(
+          n_prioritized = dplyr::n(),
+          mean_agr = round(mean(agr, na.rm = TRUE), 3),
+          mean_afc = round(mean(afc, na.rm = TRUE), 3),
+          mean_pis = round(mean(pis, na.rm = TRUE), 3),
+          n_up = sum(gene_ratio_up > 0 & gene_ratio_down >= 0),
+          n_down = sum(gene_ratio_up <= 0 & gene_ratio_down < 0),
+          n_both = sum(gene_ratio_up > 0 & gene_ratio_down < 0),
+          genes_concat = paste(stats::na.omit(all_DE_genes), collapse = ";"),
+          .groups = "drop"
+        ) %>%
+        dplyr::mutate(
+          rank_score = n_prioritized * mean_pis
+        ) %>%
+        dplyr::arrange(dplyr::desc(rank_score))
+
+      # Add QC denominator counts
+      qc_counts <- grp_qc %>%
+        dplyr::group_by(super_pathway) %>%
+        dplyr::summarise(n_qc_in_sp = dplyr::n(), .groups = "drop")
+      sp_stats <- sp_stats %>%
+        dplyr::left_join(qc_counts, by = "super_pathway") %>%
+        dplyr::mutate(n_qc_in_sp = ifelse(is.na(n_qc_in_sp), n_prioritized, n_qc_in_sp))
+
+      # Direction heuristic
+      sp_stats$direction <- sapply(seq_len(nrow(sp_stats)), function(i) {
+        n_u <- sp_stats$n_up[i] + sp_stats$n_both[i]  # pathways with up component
+        n_d <- sp_stats$n_down[i] + sp_stats$n_both[i] # pathways with down component
+        # Pure up vs down counts
+        pure_up <- sp_stats$n_up[i]
+        pure_down <- sp_stats$n_down[i]
+        mixed <- sp_stats$n_both[i]
+        total <- pure_up + pure_down + mixed
+        if (total == 0) return("MIXED")
+        if (pure_down == 0 && mixed == 0) return("UP")
+        if (pure_up == 0 && mixed == 0) return("DOWN")
+        if (pure_up >= 2 * pure_down) return("predominantly UP")
+        if (pure_down >= 2 * pure_up) return("predominantly DOWN")
+        "MIXED"
+      })
+
+      # Top sub-pathways per super-pathway
+      sp_stats$top_subpathways <- lapply(sp_stats$super_pathway, function(sp) {
+        sp_sub <- grp_data[grp_data$super_pathway == sp, ]
+        sub_stats <- sp_sub %>%
+          dplyr::group_by(subcategory) %>%
+          dplyr::summarise(
+            n = dplyr::n(),
+            mean_pis = mean(pis, na.rm = TRUE),
+            score = dplyr::n() * mean(pis, na.rm = TRUE),
+            .groups = "drop"
+          ) %>%
+          dplyr::arrange(dplyr::desc(score))
+        utils::head(sub_stats, 2)
+      })
+
+      # Recurring genes per super-pathway (appearing in 3+ pathways)
+      sp_stats$recurring_genes <- lapply(sp_stats$genes_concat, function(gc) {
+        if (is.na(gc) || gc == "") return(character(0))
+        genes <- unlist(strsplit(gc, "[;,]"))
+        genes <- trimws(genes)
+        genes <- genes[genes != "" & genes != "NA"]
+        if (length(genes) == 0) return(character(0))
+        gene_counts <- sort(table(genes), decreasing = TRUE)
+        recurring <- names(gene_counts[gene_counts >= 3])
+        utils::head(recurring, 10)
+      })
+
+      # Take top 5
+      top5 <- utils::head(sp_stats, 5)
+      list(group = grp, top_superpathways = top5)
+    })
+
+    # Cross-group analysis
+    cross_group <- NULL
+    if (n_groups >= 2) {
+      sp_per_group <- lapply(group_summaries, function(gs) {
+        unique(as.character(gs$top_superpathways$super_pathway))
+      })
+      names(sp_per_group) <- sapply(group_summaries, function(gs) gs$group)
+
+      # Also get all prioritized super-pathways per group (not just top 5)
+      all_sp_per_group <- lapply(unique(as.character(pag$group)), function(grp) {
+        unique(as.character(pag$super_pathway[pag$group == grp]))
+      })
+      names(all_sp_per_group) <- unique(as.character(pag$group))
+
+      all_sp <- unique(unlist(all_sp_per_group))
+      shared <- all_sp[sapply(all_sp, function(sp) all(sapply(all_sp_per_group, function(g) sp %in% g)))]
+
+      unique_to_group <- lapply(names(all_sp_per_group), function(grp) {
+        others <- setdiff(names(all_sp_per_group), grp)
+        other_sp <- unique(unlist(all_sp_per_group[others]))
+        setdiff(all_sp_per_group[[grp]], other_sp)
+      })
+      names(unique_to_group) <- names(all_sp_per_group)
+
+      # Divergent: same super-pathway, opposite dominant direction
+      divergent <- character(0)
+      if (length(shared) > 0) {
+        # Get direction per group for shared super-pathways
+        for (sp in shared) {
+          dirs <- sapply(group_summaries, function(gs) {
+            row <- gs$top_superpathways[gs$top_superpathways$super_pathway == sp, ]
+            if (nrow(row) == 0) {
+              # Not in top 5 but still prioritized — compute direction
+              grp_data <- pag[pag$group == gs$group & pag$super_pathway == sp, ]
+              n_u <- sum(grp_data$gene_ratio_up > 0 & grp_data$gene_ratio_down >= 0)
+              n_d <- sum(grp_data$gene_ratio_up <= 0 & grp_data$gene_ratio_down < 0)
+              if (n_u >= 2 * n_d) return("UP")
+              if (n_d >= 2 * n_u) return("DOWN")
+              return("MIXED")
+            }
+            d <- row$direction[1]
+            if (grepl("UP", d)) "UP" else if (grepl("DOWN", d)) "DOWN" else "MIXED"
+          })
+          if ("UP" %in% dirs && "DOWN" %in% dirs) {
+            divergent <- c(divergent, sp)
+          }
+        }
+      }
+
+      cross_group <- list(
+        shared = shared,
+        unique_to_group = unique_to_group,
+        divergent = divergent
+      )
+    }
+
+    list(
+      pipeline_stats = pipeline_stats,
+      group_summaries = group_summaries,
+      cross_group = cross_group
+    )
+  })
+
+  # Render executive summary as styled HTML
+  output$executive_summary <- renderUI({
+    tryCatch({
+      esd <- executive_summary_data()
+      req(esd)
+      ps <- esd$pipeline_stats
+
+      # Direction badge helper
+      dir_badge <- function(d) {
+        col <- if (d == "UP" || d == "predominantly UP") "#e11d48"
+               else if (d == "DOWN" || d == "predominantly DOWN") "#6366f1"
+               else "#64748b"
+        bg <- if (d == "UP" || d == "predominantly UP") "#fff1f2"
+              else if (d == "DOWN" || d == "predominantly DOWN") "#eef2ff"
+              else "#f1f5f9"
+        span(style = paste0(
+          "display:inline-block; font-size:11px; font-weight:600; padding:2px 8px; ",
+          "border-radius:4px; color:", col, "; background:", bg, ";"
+        ), d)
+      }
+
+      # Gene tag helper
+      gene_tag <- function(g) {
+        span(style = paste0(
+          "display:inline-block; font-family:'JetBrains Mono',monospace; font-size:11px; ",
+          "padding:1px 6px; margin:1px 3px; background:#f1f5f9; border-radius:3px; color:#334155;"
+        ), g)
+      }
+
+      # Build HTML sections
+      sections <- tagList()
+
+      # Pipeline overview
+      sections <- tagList(sections, div(
+        style = "margin-bottom: 20px; padding: 12px 16px; background: #f8fafc; border-radius: 6px; border-left: 3px solid #2563eb;",
+        p(style = "margin: 0; color: #334155; font-size: 13px; line-height: 1.6;",
+          paste0(
+            "From ", ps$n_qc, " QC-passing pathways, ",
+            ps$n_enriched, " passed the enrichment floor, and ",
+            ps$n_prioritized, " were prioritized at the ",
+            ps$percentile, "th percentile across ",
+            ps$n_groups, " group", ifelse(ps$n_groups > 1, "s", ""), "."
+          )
+        )
+      ))
+
+      # Per-group sections
+      for (gs in esd$group_summaries) {
+        group_cards <- tagList()
+        top <- gs$top_superpathways
+
+        for (i in seq_len(nrow(top))) {
+          row <- top[i, ]
+          sub_text <- NULL
+          if (length(row$top_subpathways[[1]]) > 0 && nrow(row$top_subpathways[[1]]) > 0) {
+            subs <- row$top_subpathways[[1]]
+            sub_names <- paste(subs$subcategory, collapse = ", ")
+            sub_text <- p(style = "margin: 4px 0 0 0; font-size: 12px; color: #64748b;",
+              icon("sitemap", style = "font-size:10px;"), " Top sub-pathways: ", sub_names
+            )
+          }
+
+          gene_tags <- NULL
+          if (length(row$recurring_genes[[1]]) > 0) {
+            gene_tags <- p(style = "margin: 4px 0 0 0; font-size: 12px; color: #64748b;",
+              icon("dna", style = "font-size:10px;"), " Recurring genes: ",
+              tagList(lapply(row$recurring_genes[[1]], gene_tag))
+            )
+          }
+
+          card <- div(
+            style = "margin-bottom: 10px; padding: 10px 14px; border-left: 3px solid #e2e8f0; border-radius: 4px; background: #fff;",
+            div(
+              style = "display: flex; align-items: center; gap: 8px; flex-wrap: wrap;",
+              span(style = "font-weight: 600; font-size: 13px; color: #0f172a;", row$super_pathway),
+              dir_badge(row$direction),
+              span(style = "font-size: 12px; color: #94a3b8;",
+                paste0(row$n_prioritized, " of ", row$n_qc_in_sp, " pathways prioritized"))
+            ),
+            div(
+              style = "margin-top: 4px; font-size: 12px; color: #64748b;",
+              paste0("Mean AGR: ", row$mean_agr, " | Mean AFC: ", row$mean_afc,
+                     " | Mean PIS: ", row$mean_pis)
+            ),
+            sub_text,
+            gene_tags
+          )
+          group_cards <- tagList(group_cards, card)
+        }
+
+        sections <- tagList(sections, div(
+          style = "margin-bottom: 24px;",
+          h4(style = "color: #0f172a; font-weight: 700; font-size: 15px; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid #e2e8f0;",
+            gs$group
+          ),
+          group_cards
+        ))
+      }
+
+      # Cross-group insights
+      if (!is.null(esd$cross_group)) {
+        cg <- esd$cross_group
+        cg_items <- tagList()
+
+        if (length(cg$shared) > 0) {
+          cg_items <- tagList(cg_items, div(
+            style = "margin-bottom: 10px;",
+            p(style = "margin: 0 0 4px 0; font-size: 13px; font-weight: 600; color: #0f172a;",
+              icon("link", style = "color: #2563eb;"), " Shared across all groups"),
+            p(style = "margin: 0; font-size: 12px; color: #475569;",
+              paste(cg$shared, collapse = ", "))
+          ))
+        }
+
+        has_unique <- any(sapply(cg$unique_to_group, length) > 0)
+        if (has_unique) {
+          unique_items <- tagList()
+          for (grp in names(cg$unique_to_group)) {
+            if (length(cg$unique_to_group[[grp]]) > 0) {
+              unique_items <- tagList(unique_items, p(
+                style = "margin: 2px 0; font-size: 12px; color: #475569;",
+                span(style = "font-weight: 600;", paste0(grp, ": ")),
+                paste(cg$unique_to_group[[grp]], collapse = ", ")
+              ))
+            }
+          }
+          cg_items <- tagList(cg_items, div(
+            style = "margin-bottom: 10px;",
+            p(style = "margin: 0 0 4px 0; font-size: 13px; font-weight: 600; color: #0f172a;",
+              icon("fingerprint", style = "color: #2563eb;"), " Unique to one group"),
+            unique_items
+          ))
+        }
+
+        if (length(cg$divergent) > 0) {
+          cg_items <- tagList(cg_items, div(
+            style = "margin-bottom: 10px;",
+            p(style = "margin: 0 0 4px 0; font-size: 13px; font-weight: 600; color: #e11d48;",
+              icon("arrows-alt-h", style = "color: #e11d48;"), " Divergent direction across groups"),
+            p(style = "margin: 0; font-size: 12px; color: #475569;",
+              paste(cg$divergent, collapse = ", "))
+          ))
+        }
+
+        if (length(cg$shared) > 0 || has_unique || length(cg$divergent) > 0) {
+          sections <- tagList(sections, div(
+            style = "margin-bottom: 16px; padding: 12px 16px; background: #f8fafc; border-radius: 6px; border-left: 3px solid #6366f1;",
+            h4(style = "color: #0f172a; font-weight: 700; font-size: 15px; margin-bottom: 10px;",
+              "Cross-Group Insights"),
+            cg_items
+          ))
+        }
+      }
+
+      div(id = "exec-summary-content", sections)
+    }, error = function(e) {
+      p(style = "color: #e11d48; padding: 12px;",
+        icon("exclamation-triangle"), paste(" Error generating summary:", e$message))
+    })
+  })
+  outputOptions(output, "executive_summary", suspendWhenHidden = FALSE)
+
+  # Copy to clipboard handler
+  observeEvent(input$copy_exec_summary, {
+    session$sendCustomMessage("copyExecSummary", list())
+  })
+
+  # Plain-text summary helper
+  plain_text_summary <- function(esd) {
+    lines <- c()
+    ps <- esd$pipeline_stats
+    lines <- c(lines, "EXECUTIVE SUMMARY", paste(rep("=", 60), collapse = ""), "")
+    lines <- c(lines, paste0(
+      "From ", ps$n_qc, " QC-passing pathways, ",
+      ps$n_enriched, " passed the enrichment floor, and ",
+      ps$n_prioritized, " were prioritized at the ",
+      ps$percentile, "th percentile across ",
+      ps$n_groups, " group", ifelse(ps$n_groups > 1, "s", ""), "."
+    ), "")
+
+    for (gs in esd$group_summaries) {
+      lines <- c(lines, gs$group, paste(rep("-", nchar(gs$group)), collapse = ""), "")
+      top <- gs$top_superpathways
+      for (i in seq_len(nrow(top))) {
+        row <- top[i, ]
+        lines <- c(lines, paste0(
+          i, ". ", row$super_pathway, " [", row$direction, "]"
+        ))
+        lines <- c(lines, paste0(
+          "   ", row$n_prioritized, " of ", row$n_qc_in_sp, " pathways prioritized"
+        ))
+        lines <- c(lines, paste0(
+          "   Mean AGR: ", row$mean_agr, " | Mean AFC: ", row$mean_afc,
+          " | Mean PIS: ", row$mean_pis
+        ))
+
+        if (length(row$top_subpathways[[1]]) > 0 && nrow(row$top_subpathways[[1]]) > 0) {
+          subs <- row$top_subpathways[[1]]
+          lines <- c(lines, paste0("   Top sub-pathways: ", paste(subs$subcategory, collapse = ", ")))
+        }
+
+        if (length(row$recurring_genes[[1]]) > 0) {
+          lines <- c(lines, paste0("   Recurring genes: ", paste(row$recurring_genes[[1]], collapse = ", ")))
+        }
+        lines <- c(lines, "")
+      }
+    }
+
+    if (!is.null(esd$cross_group)) {
+      cg <- esd$cross_group
+      lines <- c(lines, "Cross-Group Insights", paste(rep("-", 20), collapse = ""), "")
+
+      if (length(cg$shared) > 0) {
+        lines <- c(lines, paste0("Shared across all groups: ", paste(cg$shared, collapse = ", ")))
+      }
+
+      has_unique <- any(sapply(cg$unique_to_group, length) > 0)
+      if (has_unique) {
+        lines <- c(lines, "Unique to one group:")
+        for (grp in names(cg$unique_to_group)) {
+          if (length(cg$unique_to_group[[grp]]) > 0) {
+            lines <- c(lines, paste0("  ", grp, ": ", paste(cg$unique_to_group[[grp]], collapse = ", ")))
+          }
+        }
+      }
+
+      if (length(cg$divergent) > 0) {
+        lines <- c(lines, paste0("Divergent direction: ", paste(cg$divergent, collapse = ", ")))
+      }
+      lines <- c(lines, "")
+    }
+
+    lines <- c(lines, paste0("Generated: ", format(Sys.time(), "%b %d, %Y at %I:%M %p")))
+    paste(lines, collapse = "\n")
+  }
+
+  # Download executive summary as .txt
+  output$download_exec_summary_txt <- downloadHandler(
+    filename = function() {
+      paste0(download_prefix(), "_Executive_Summary_", Sys.Date(), ".txt")
+    },
+    content = function(file) {
+      esd <- executive_summary_data()
+      writeLines(plain_text_summary(esd), file)
+    }
+  )
 
   # --- CSV Downloads ---
 
