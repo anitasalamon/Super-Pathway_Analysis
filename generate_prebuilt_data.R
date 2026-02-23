@@ -46,10 +46,10 @@ for (version in versions) {
     hierarchy <- build_pathway_hierarchy(reactome_data)
 
     # Step 3: Create UNFILTERED GMT (min_genes=1, max_genes=NULL)
-    # Runtime filtering by user params happens in the app
+    # Includes terminals + intermediates; runtime filtering happens in the app
     gmt_list <- create_gmt_list(
       reactome_data,
-      terminal_only = TRUE,
+      terminal_only = FALSE,
       min_genes = 1,
       max_genes = NULL,
       use_pathway_names = TRUE

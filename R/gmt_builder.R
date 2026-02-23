@@ -35,11 +35,16 @@ create_gmt_list <- function(reactome_data,
 
   message("Creating GMT list...")
 
-  # Filter to terminal pathways if requested
+  # Filter to appropriate pathway set
   if (terminal_only) {
-    terminal_ids <- find_terminal_pathways(relations, pe_mapping)
-    pe_mapping <- pe_mapping[pe_mapping$pathway_id %in% terminal_ids, ]
-    message("  Filtered to ", length(terminal_ids), " terminal pathways")
+    target_ids <- find_terminal_pathways(relations, pe_mapping)
+    pe_mapping <- pe_mapping[pe_mapping$pathway_id %in% target_ids, ]
+    message("  Filtered to ", length(target_ids), " terminal pathways")
+  } else {
+    # Include terminals + intermediates (all enrichable pathways)
+    target_ids <- find_enrichable_pathways(relations, pe_mapping)
+    pe_mapping <- pe_mapping[pe_mapping$pathway_id %in% target_ids, ]
+    message("  Filtered to ", length(target_ids), " enrichable pathways (terminals + intermediates)")
   }
 
   # Create pathway -> genes lookup
@@ -189,10 +194,10 @@ generate_gmt_files <- function(species = c("human", "mouse"),
   # Load Reactome data
   reactome_data <- load_reactome_data(species = species, cache_dir = cache_dir)
 
-  # Create GMT list
+  # Create GMT list (includes terminals + intermediates)
   gmt_list <- create_gmt_list(
     reactome_data,
-    terminal_only = TRUE,
+    terminal_only = FALSE,
     min_genes = min_genes,
     max_genes = max_genes,
     use_pathway_names = FALSE
@@ -213,7 +218,7 @@ generate_gmt_files <- function(species = c("human", "mouse"),
   # Write GMT with names
   gmt_list_named <- create_gmt_list(
     reactome_data,
-    terminal_only = TRUE,
+    terminal_only = FALSE,
     min_genes = min_genes,
     max_genes = max_genes,
     use_pathway_names = TRUE

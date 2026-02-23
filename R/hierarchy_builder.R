@@ -97,16 +97,26 @@ get_pathway_name <- function(pathway_id, pe_mapping) {
 #' }
 #'
 #' @export
-build_pathway_hierarchy <- function(reactome_data, include_all_levels = FALSE) {
+build_pathway_hierarchy <- function(reactome_data, include_all_levels = FALSE,
+                                     include_intermediates = TRUE) {
 
   pe_mapping <- reactome_data$pe_mapping
   relations <- reactome_data$pathway_relations
 
   message("Building 3-tier pathway hierarchy...")
 
-  # Get all terminal pathways (leaves with genes)
-  terminal_pathways <- find_terminal_pathways(relations, pe_mapping)
-  message("  Found ", length(terminal_pathways), " terminal pathways")
+  # Get pathways to include in hierarchy
+  if (include_intermediates) {
+    enrichable_pathways <- find_enrichable_pathways(relations, pe_mapping)
+    message("  Using enrichable pathways (terminals + intermediates)")
+  } else {
+    enrichable_pathways <- find_terminal_pathways(relations, pe_mapping)
+    message("  Using terminal pathways only")
+  }
+
+  # Determine which pathways are leaves vs intermediates
+  all_parents_set <- unique(relations$parent_id)
+  terminal_set <- enrichable_pathways[!enrichable_pathways %in% all_parents_set]
 
   # Get pathway name lookup (unique pathway_id -> pathway_name)
   pathway_names <- unique(pe_mapping[, c("pathway_id", "pathway_name")])
@@ -114,13 +124,13 @@ build_pathway_hierarchy <- function(reactome_data, include_all_levels = FALSE) {
 
   # Also need names for parent pathways that might not have genes directly
   # These come from the relations file - we need to get names from children
-  all_pathway_ids <- unique(c(relations$parent_id, relations$child_id, terminal_pathways))
+  all_pathway_ids <- unique(c(relations$parent_id, relations$child_id, enrichable_pathways))
 
-  # Build hierarchy for each terminal pathway
-  hierarchy_list <- vector("list", length(terminal_pathways))
+  # Build hierarchy for each enrichable pathway
+  hierarchy_list <- vector("list", length(enrichable_pathways))
 
-  for (i in seq_along(terminal_pathways)) {
-    pathway_id <- terminal_pathways[i]
+  for (i in seq_along(enrichable_pathways)) {
+    pathway_id <- enrichable_pathways[i]
     ancestors <- find_ancestors(pathway_id, relations)
 
     # Determine P1, C1, CAll based on hierarchy depth
@@ -164,6 +174,7 @@ build_pathway_hierarchy <- function(reactome_data, include_all_levels = FALSE) {
       CAll = call,
       CAll.Name = toupper(call_name),
       CAll.Pathway = call_name,
+      is_leaf = pathway_id %in% terminal_set,
       stringsAsFactors = FALSE
     )
 
@@ -179,11 +190,14 @@ build_pathway_hierarchy <- function(reactome_data, include_all_levels = FALSE) {
   # Report statistics
   n_super <- length(unique(hierarchy$P1))
   n_sub <- length(unique(hierarchy$C1))
-  n_terminal <- length(unique(hierarchy$CAll))
+  n_enrichable <- length(unique(hierarchy$CAll))
+  n_leaf <- sum(hierarchy$is_leaf)
+  n_intermediate <- sum(!hierarchy$is_leaf)
 
-  message("  Super-pathways (P1): ", n_super)
-  message("  Subcategories (C1): ", n_sub)
-  message("  Terminal pathways (CAll): ", n_terminal)
+  message("  Super-pathways (Tier 1): ", n_super)
+  message("  Sub-pathways (Tier 2): ", n_sub)
+  message("  Tier 3 pathways (CAll): ", n_enrichable)
+  message("    Leaf: ", n_leaf, ", Intermediate: ", n_intermediate)
 
   # Add class for custom printing
   class(hierarchy) <- c("pathway_hierarchy", class(hierarchy))
@@ -286,8 +300,11 @@ export_hierarchy_csv <- function(hierarchy, output_path) {
   # Remove extra columns if present
   cols_to_keep <- c("P1", "P1.Name", "P1.Pathway",
                     "C1", "C1.Name", "C1.Pathway",
-                    "CAll", "CAll.Name", "CAll.Pathway")
+                    "CAll", "CAll.Name", "CAll.Pathway",
+                    "is_leaf")
 
+  # Only include columns that exist (backward compat)
+  cols_to_keep <- intersect(cols_to_keep, colnames(hierarchy))
   export_df <- hierarchy[, cols_to_keep]
 
   utils::write.csv(export_df, output_path, row.names = FALSE)
@@ -304,9 +321,13 @@ export_hierarchy_csv <- function(hierarchy, output_path) {
 print.pathway_hierarchy <- function(x, ...) {
   cat("Pathway Hierarchy (3-Tier Structure)\n")
   cat("====================================\n")
-  cat("Total terminal pathways:", nrow(x), "\n")
-  cat("Super-pathways (P1):", length(unique(x$P1)), "\n")
-  cat("Subcategories (C1):", length(unique(x$C1)), "\n")
+  cat("Total Tier 3 pathways:", nrow(x), "\n")
+  if ("is_leaf" %in% colnames(x)) {
+    cat("  Leaf (terminal):", sum(x$is_leaf), "\n")
+    cat("  Intermediate:", sum(!x$is_leaf), "\n")
+  }
+  cat("Super-pathways (Tier 1):", length(unique(x$P1)), "\n")
+  cat("Sub-pathways (Tier 2):", length(unique(x$C1)), "\n")
   cat("\n")
   cat("Top 10 Super-pathways:\n")
 

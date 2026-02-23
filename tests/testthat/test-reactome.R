@@ -91,6 +91,99 @@ test_that("find_terminal_pathways identifies pathways with no children", {
   expect_setequal(terminals, c("P4", "P5", "P6"))
 })
 
+test_that("find_enrichable_pathways includes both terminals and intermediates", {
+  # P1 -> P2 -> P4, P1 -> P3 -> P5, P2 -> P6
+  # P2, P3 are intermediate (both child and parent)
+  # P4, P5, P6 are terminals
+  # P1 is root-only (never a child)
+  mock_relations <- data.frame(
+    parent_id = c("P1", "P1", "P2", "P3", "P2"),
+    child_id  = c("P2", "P3", "P4", "P5", "P6"),
+    species_code = rep("HSA", 5),
+    stringsAsFactors = FALSE
+  )
+
+  mock_pe <- data.frame(
+    gene_symbol = c("A", "B", "C", "D", "E", "F"),
+    pathway_id  = c("P2", "P4", "P5", "P6", "P2", "P3"),
+    stringsAsFactors = FALSE
+  )
+
+  enrichable <- find_enrichable_pathways(mock_relations, mock_pe)
+
+  # Should include P2 (intermediate), P3 (intermediate), P4, P5, P6 (terminals)
+  expect_true("P2" %in% enrichable)
+  expect_true("P3" %in% enrichable)
+  expect_true("P4" %in% enrichable)
+  expect_true("P5" %in% enrichable)
+  expect_true("P6" %in% enrichable)
+  # Should NOT include P1 (root-only, never appears as child)
+  expect_false("P1" %in% enrichable)
+})
+
+test_that("find_enrichable_pathways includes standalone pathways", {
+  mock_relations <- data.frame(
+    parent_id = "P1",
+    child_id = "P2",
+    species_code = "HSA",
+    stringsAsFactors = FALSE
+  )
+
+  mock_pe <- data.frame(
+    gene_symbol = c("A", "B"),
+    pathway_id = c("P2", "PSTANDALONE"),
+    stringsAsFactors = FALSE
+  )
+
+  enrichable <- find_enrichable_pathways(mock_relations, mock_pe)
+
+  expect_true("PSTANDALONE" %in% enrichable)
+  expect_true("P2" %in% enrichable)
+})
+
+test_that("build_pathway_hierarchy includes is_leaf column with intermediates", {
+  mock_relations <- data.frame(
+    parent_id = c("P1", "P1", "P2"),
+    child_id  = c("P2", "P3", "P4"),
+    species_code = rep("HSA", 3),
+    stringsAsFactors = FALSE
+  )
+
+  mock_pe <- data.frame(
+    ncbi_id = 1:5,
+    pe_id = paste0("PE", 1:5),
+    gene_symbol = c("A", "B", "C", "D", "E"),
+    pe_name_full = paste0("Gene", 1:5),
+    pathway_id  = c("P2", "P3", "P4", "P2", "P4"),
+    pathway_url = rep("http://example.com", 5),
+    pathway_name = c("PathP2", "PathP3", "PathP4", "PathP2", "PathP4"),
+    evidence_code = rep("TAS", 5),
+    species = rep("Homo sapiens", 5),
+    stringsAsFactors = FALSE
+  )
+
+  reactome_data <- list(
+    pe_mapping = mock_pe,
+    pathway_relations = mock_relations
+  )
+
+  hierarchy <- build_pathway_hierarchy(reactome_data, include_intermediates = TRUE)
+
+  expect_true("is_leaf" %in% colnames(hierarchy))
+
+  # P2 is intermediate (has children P4), so is_leaf should be FALSE
+  p2_row <- hierarchy[hierarchy$CAll == "P2", ]
+  expect_equal(nrow(p2_row), 1)
+  expect_false(p2_row$is_leaf)
+
+  # P3 and P4 are terminals, so is_leaf should be TRUE
+  p3_row <- hierarchy[hierarchy$CAll == "P3", ]
+  expect_true(p3_row$is_leaf)
+
+  p4_row <- hierarchy[hierarchy$CAll == "P4", ]
+  expect_true(p4_row$is_leaf)
+})
+
 test_that("create_pathway_to_gene_lookup creates correct structure", {
   # Create mock PE data
   mock_pe <- data.frame(
