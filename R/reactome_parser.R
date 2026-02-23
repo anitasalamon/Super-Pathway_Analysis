@@ -415,6 +415,48 @@ find_terminal_pathways <- function(pathway_relations, pe_mapping = NULL) {
   return(terminals)
 }
 
+#' Find Enrichable Pathways (Terminal + Intermediate)
+#'
+#' Identifies all pathways suitable for enrichment analysis: any pathway that
+#' appears as a child in the hierarchy (both leaf and intermediate) plus
+#' standalone pathways with gene assignments. Unlike find_terminal_pathways(),
+#' this includes intermediate pathways that have both parents AND children.
+#'
+#' @param pathway_relations data.frame from parse_pathway_relations()
+#' @param pe_mapping data.frame from parse_pe_mapping()
+#'
+#' @return Character vector of enrichable pathway IDs
+#' @export
+find_enrichable_pathways <- function(pathway_relations, pe_mapping) {
+  all_parents <- unique(pathway_relations$parent_id)
+  all_children <- unique(pathway_relations$child_id)
+  all_mapped_pathways <- unique(pe_mapping$pathway_id)
+
+  # All children includes both terminals AND intermediates
+  # Root-only pathways (Tier 1) never appear as children, so they're excluded
+  enrichable <- all_children
+
+  # Also include standalone pathways (genes but not in any relation)
+  all_in_relations <- unique(c(all_parents, all_children))
+  standalone <- setdiff(all_mapped_pathways, all_in_relations)
+  enrichable <- unique(c(enrichable, standalone))
+
+  # Filter to only those with gene assignments in pe_mapping
+  enrichable <- enrichable[enrichable %in% all_mapped_pathways]
+
+  # Report breakdown
+  terminals <- setdiff(all_children, all_parents)
+  intermediates_with_genes <- intersect(all_children, all_parents)
+  intermediates_with_genes <- intermediates_with_genes[intermediates_with_genes %in% all_mapped_pathways]
+
+  message("Found ", length(enrichable), " enrichable pathways:")
+  message("  Terminal (leaf): ", sum(enrichable %in% terminals))
+  message("  Intermediate: ", length(intermediates_with_genes))
+  message("  Standalone: ", length(standalone))
+
+  return(enrichable)
+}
+
 #' Create Gene-to-Pathway Lookup
 #'
 #' Creates a named list mapping gene symbols to their pathway IDs.

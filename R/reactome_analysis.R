@@ -46,6 +46,10 @@ load_prebuilt_reactome <- function(version, species, base_dir = NULL) {
   message("Loading pre-built data from: ", prebuilt_dir)
 
   hierarchy <- utils::read.csv(hierarchy_path, stringsAsFactors = FALSE)
+  # Ensure is_leaf is logical (in case CSV reads it as integer)
+  if ("is_leaf" %in% colnames(hierarchy)) {
+    hierarchy$is_leaf <- as.logical(hierarchy$is_leaf)
+  }
   class(hierarchy) <- c("pathway_hierarchy", class(hierarchy))
 
   gmt_list <- read_gmt_file(gmt_path)
@@ -154,9 +158,9 @@ run_reactome_analysis <- function(de_data,
     hierarchy <- prebuilt$hierarchy
     gmt_list <- prebuilt$gmt_list
 
-    message("  Hierarchy: ", length(unique(hierarchy$P1)), " super-pathways, ",
-            length(unique(hierarchy$C1)), " subcategories, ",
-            length(unique(hierarchy$CAll)), " terminal pathways")
+    message("  Hierarchy: ", length(unique(hierarchy$P1)), " super-pathways (Tier 1), ",
+            length(unique(hierarchy$C1)), " sub-pathways (Tier 2), ",
+            length(unique(hierarchy$CAll)), " Tier 3 pathways")
     message("  GMT pathways (all sizes): ", length(gmt_list))
 
   } else {
@@ -178,7 +182,7 @@ run_reactome_analysis <- function(de_data,
     message("\nStep 3: Creating pathway gene sets...")
     gmt_list <- create_gmt_list(
       reactome_data,
-      terminal_only = TRUE,
+      terminal_only = FALSE,
       min_genes = 1,
       max_genes = NULL,
       use_pathway_names = TRUE

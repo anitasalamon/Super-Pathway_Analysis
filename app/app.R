@@ -1635,7 +1635,7 @@ ui <- dashboardPage(
             el = document.getElementById('pb_stat_c1');
             if (el) el.innerHTML = '<b>' + nC1 + '</b> Sub-pathways';
             el = document.getElementById('pb_stat_call');
-            if (el) el.innerHTML = '<b>' + nCAll + '</b> Terminal pathways';
+            if (el) el.innerHTML = '<b>' + nCAll + '</b> Tier 3 pathways';
           }
 
           // ------ Tree rendering ------
@@ -2672,7 +2672,7 @@ ui <- dashboardPage(
               span(style = "color: #2563eb; font-size: 20px; font-weight: 800;", "3")),
             h3(style = "color: #0f172a; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 8px;", "Map to Reactome Pathways"),
             p(style = "color: #64748b; font-size: 15px; line-height: 1.7; margin: 0;",
-              "Each gene is mapped onto ~2,000 terminal pathways in the Reactome database. For every pathway, we calculate the Range of Change \u2014 what fraction of its genes are differentially expressed \u2014 and the Magnitude of Change \u2014 the average fold-change intensity among DE genes.")
+              "Each gene is mapped onto ~2,600 pathways in the Reactome database. For every pathway, we calculate the Range of Change \u2014 what fraction of its genes are differentially expressed \u2014 and the Magnitude of Change \u2014 the average fold-change intensity among DE genes.")
           ),
           div(style = "flex: 1; min-width: 280px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 28px; text-align: center;",
             div(style = "font-family: 'JetBrains Mono', monospace; font-size: 14px; color: #0f172a; background: #f8fafc; padding: 16px; border-radius: 10px; margin-bottom: 12px;",
@@ -2706,7 +2706,7 @@ ui <- dashboardPage(
               span(style = "color: #2563eb; font-size: 20px; font-weight: 800;", "4")),
             h3(style = "color: #0f172a; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 8px;", "3-Tier Hierarchy"),
             p(style = "color: #64748b; font-size: 15px; line-height: 1.7; margin: 0;",
-              "~2,000 terminal pathways (Tier 3) roll up into 186 sub-pathways (Tier 2), which aggregate into 29 super-pathways (Tier 1). Gene ratios propagate upward, so every level carries quantitative directional information.")
+              "~2,600 pathways (Tier 3) roll up into 186 sub-pathways (Tier 2), which aggregate into 29 super-pathways (Tier 1). Gene ratios propagate upward, so every level carries quantitative directional information.")
           )
         ),
 
@@ -2841,11 +2841,11 @@ ui <- dashboardPage(
                   <text x="300" y="132" text-anchor="middle" fill="#60a5fa" font-size="9" font-weight="500">DE genes</text>
                 </g>
 
-                <!-- Circle 3: Terminal Pathways -->
+                <!-- Circle 3: Tier 3 Pathways -->
                 <g class="pipe-node pn3" filter="url(#pglow)">
                   <circle cx="460" cy="120" r="36" fill="#0f172a"/>
                   <circle cx="460" cy="120" r="36" fill="none" stroke="#60a5fa" stroke-width="1.5" opacity="0.3"/>
-                  <text x="460" y="117" text-anchor="middle" fill="#f1f5f9" font-size="13" font-weight="700">~2,000</text>
+                  <text x="460" y="117" text-anchor="middle" fill="#f1f5f9" font-size="13" font-weight="700">~2,600</text>
                   <text x="460" y="131" text-anchor="middle" fill="#60a5fa" font-size="8" font-weight="500">pathways</text>
                 </g>
 
@@ -2871,7 +2871,7 @@ ui <- dashboardPage(
                   <text x="300" y="218" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="600">Significant DE Genes</text>
                   <text x="300" y="233" text-anchor="middle" fill="#64748b" font-size="9.5">padj &lt; 0.05</text>
 
-                  <text x="460" y="218" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="600">Terminal Pathways</text>
+                  <text x="460" y="218" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="600">Tier 3 Pathways</text>
                   <text x="460" y="233" text-anchor="middle" fill="#64748b" font-size="9.5">Tier 3</text>
 
                   <text x="575" y="218" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="600">Sub-pathways</text>
@@ -3209,7 +3209,7 @@ ui <- dashboardPage(
             width = 8,
 
             div(class = "section-header", icon("chart-line"), "Gene Ratio Calculations"),
-            p("For each terminal pathway, the following metrics are calculated:"),
+            p("For each Tier 3 pathway, the following metrics are calculated:"),
 
             h5(icon("arrow-up", style = "color: #e11d48;"), " 1. Upregulated Gene Ratio (GR-UP)"),
             div(class = "equation-box",
@@ -3230,7 +3230,7 @@ ui <- dashboardPage(
             ),
 
             h5(icon("divide", style = "color: #0f172a;"), " 4. Mean Gene Ratio (MGR)"),
-            p("For super-pathways or non-terminal sub-pathways:"),
+            p("For super-pathways or sub-pathways (aggregated from Tier 3):"),
             div(class = "equation-box",
                 span(class = "equation-label", "Eq. 4"),
                 HTML("MGR<sub>X</sub> = (&Sigma; GR<sub>Y</sub>) / n &nbsp;&nbsp; where {Y<sub>1</sub>, ..., Y<sub>n</sub>} &isin; X")
@@ -3697,7 +3697,7 @@ ui <- dashboardPage(
 
           div(class = "afc-plot-footnote",
             icon("info-circle", style = "opacity: 0.5;"),
-            " Each point is a terminal pathway (unfiltered). Point size reflects DE gene count. Hover for details. See Methodology (Eq. 6\u20138) for definitions."
+            " Each point is a Tier 3 pathway (unfiltered). Point size reflects DE gene count. Hover for details. See Methodology (Eq. 6\u20138) for definitions."
           ),
 
           # Prioritized Pathways Table
@@ -3814,13 +3814,13 @@ ui <- dashboardPage(
                             ),
                             div(class = "pb-empty-level pb-empty-level-3",
                               span(style = "width: 32px;"),
-                              span(class = "pb-empty-block"), span("Tier 3: Terminal Pathway")
+                              span(class = "pb-empty-block"), span("Tier 3: Pathway")
                             )
                           ),
                           p(style = "font-weight: 600; font-size: 14px; color: #64748b; margin-bottom: 4px;",
                             "Select a pathway"),
                           p(style = "font-size: 12px; color: #94a3b8; max-width: 240px;",
-                            "Click any terminal pathway in the tree to see its genes, fold changes, and enrichment details.")
+                            "Click any Tier 3 pathway in the tree to see its genes, fold changes, and enrichment details.")
                         ),
                         # Content (hidden by default)
                         div(id = "pb_detail_content", style = "display:none; flex-direction: column; flex: 1;",
