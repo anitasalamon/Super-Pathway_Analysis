@@ -108,6 +108,7 @@ ui <- dashboardPage(
       tags$link(href = "https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap", rel = "stylesheet"),
       # Tailwind CSS v3 CDN
       tags$script(src = "https://cdn.tailwindcss.com"),
+      tags$script(src = "https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"),
       tags$script(HTML("
         tailwind.config = {
           corePlugins: { preflight: false },
@@ -1157,10 +1158,16 @@ ui <- dashboardPage(
         .pb-detail-title { font-size: 16px; font-weight: 700; color: #0f172a; letter-spacing: -0.01em; }
         .pb-detail-id { font-size: 11px; color: #94a3b8; font-family: monospace; }
         .pb-detail-close {
-          margin-left: auto; border: none; background: none;
+          border: none; background: none;
           color: #94a3b8; cursor: pointer; font-size: 14px; padding: 4px;
         }
         .pb-detail-close:hover { color: #52525b; }
+        .pb-detail-save-btn {
+          border: none; background: none;
+          color: #94a3b8; cursor: pointer; font-size: 14px; padding: 4px;
+        }
+        .pb-detail-save-btn:hover { color: #2563eb; }
+        .pb-tree-toggle-btn:hover { background: #f1f5f9 !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
         .pb-detail-path {
           font-size: 12px; color: #64748b; margin-bottom: 12px;
         }
@@ -1960,6 +1967,8 @@ ui <- dashboardPage(
             var content = document.getElementById('pb_detail_content');
             if (empty) empty.style.display = 'flex';
             if (content) content.style.display = 'none';
+            var saveBtn = document.getElementById('pb_detail_save_png');
+            if (saveBtn) saveBtn.style.display = 'none';
           }
 
           function renderDetailPanel(name, id, path, genes, searchGene, deUp, deDown, enrichment, geneFcData, groups, stageData) {
@@ -1970,6 +1979,8 @@ ui <- dashboardPage(
             var content = document.getElementById('pb_detail_content');
             if (empty) empty.style.display = 'none';
             if (content) content.style.display = 'flex';
+            var saveBtn = document.getElementById('pb_detail_save_png');
+            if (saveBtn) saveBtn.style.display = 'inline-block';
 
             // Store for group switching
             geneFcData = geneFcData || [];
@@ -2421,6 +2432,83 @@ ui <- dashboardPage(
               }
             }
           }
+
+          // ------ Collapse All / Expand All toggle ------
+          $(document).on('click', '#pb_tree_toggle_all', function() {
+            var container = document.getElementById('pb_tree_container');
+            if (!container) return;
+            var expandedNodes = container.querySelectorAll('.pb-p1.expanded, .pb-c1.expanded');
+            var shouldExpand = expandedNodes.length === 0;
+            if (shouldExpand) {
+              container.querySelectorAll('.pb-p1').forEach(function(el) { el.classList.add('expanded'); });
+              container.querySelectorAll('.pb-c1').forEach(function(el) { el.classList.add('expanded'); });
+              document.getElementById('pb_tree_toggle_label').textContent = 'Collapse All';
+              $('#pb_tree_toggle_all .fa').removeClass('fa-expand-alt').addClass('fa-compress-alt');
+            } else {
+              container.querySelectorAll('.pb-p1.expanded').forEach(function(el) { el.classList.remove('expanded'); });
+              container.querySelectorAll('.pb-c1.expanded').forEach(function(el) { el.classList.remove('expanded'); });
+              document.getElementById('pb_tree_toggle_label').textContent = 'Expand All';
+              $('#pb_tree_toggle_all .fa').removeClass('fa-compress-alt').addClass('fa-expand-alt');
+            }
+          });
+
+          // ------ Save detail panel as PNG ------
+          $(document).on('click', '#pb_detail_save_png', function() {
+            var content = document.getElementById('pb_detail_content');
+            if (!content || content.style.display === 'none') return;
+            var btn = this;
+            btn.disabled = true;
+            btn.style.opacity = '0.5';
+            var titleEl = document.getElementById('pb_detail_title');
+            var pathwayName = titleEl ? titleEl.textContent.trim() : 'pathway';
+            var safeName = pathwayName.replace(/[^a-zA-Z0-9_-]/g, '_').substring(0, 60);
+
+            // Temporarily expand all scrollable sections so html2canvas captures full content
+            var panel = content.closest('.pb-detail');
+            var geneList = content.querySelector('.pb-gene-list');
+            var fcChart = content.querySelector('.pb-fc-chart');
+            var geneTable = content.querySelector('.pb-gene-table-wrap');
+            var origPanel = '', origGl = '', origFc = '', origGt = '';
+            if (panel) { origPanel = panel.style.cssText; panel.style.maxHeight = 'none'; panel.style.overflow = 'visible'; }
+            if (geneList) { origGl = geneList.style.cssText; geneList.style.maxHeight = 'none'; geneList.style.overflow = 'visible'; }
+            if (fcChart) { origFc = fcChart.style.cssText; fcChart.style.maxHeight = 'none'; fcChart.style.overflow = 'visible'; }
+            if (geneTable) { origGt = geneTable.style.cssText; geneTable.style.maxHeight = 'none'; geneTable.style.overflow = 'visible'; }
+
+            html2canvas(content, {
+              backgroundColor: '#ffffff',
+              scale: 2,
+              useCORS: true,
+              logging: false,
+              scrollY: -window.scrollY
+            }).then(function(canvas) {
+              var link = document.createElement('a');
+              link.download = safeName + '_detail.png';
+              link.href = canvas.toDataURL('image/png');
+              link.click();
+              // Restore original styles
+              if (panel) panel.style.cssText = origPanel;
+              if (geneList) geneList.style.cssText = origGl;
+              if (fcChart) fcChart.style.cssText = origFc;
+              if (geneTable) geneTable.style.cssText = origGt;
+              btn.disabled = false;
+              btn.style.opacity = '1';
+            }).catch(function(err) {
+              console.error('html2canvas error:', err);
+              if (panel) panel.style.cssText = origPanel;
+              if (geneList) geneList.style.cssText = origGl;
+              if (fcChart) fcChart.style.cssText = origFc;
+              if (geneTable) geneTable.style.cssText = origGt;
+              btn.disabled = false;
+              btn.style.opacity = '1';
+            });
+          });
+
+          // ------ Scatter click → navigate to pathway detail ------
+          Shiny.addCustomMessageHandler('scatterClickNavigate', function(data) {
+            setTimeout(function() {
+              expandToPathway(data.p1, data.c1, data.pathway, null);
+            }, 200);
+          });
 
           // ------ Color helpers ------
 
@@ -3820,7 +3908,10 @@ ui <- dashboardPage(
           div(class = "afc-plot-footnote",
             icon("info-circle", style = "opacity: 0.5;"),
             " Each point is a pathway. X = total fraction of DE genes (AGR). Y = mean absolute log2FC (AFC). See Methodology (Eq. 6\u20138). Size = DE gene count. ",
-            span(style = "color: #94a3b8;", "Solid lines = enrichment cutoff. Dashed lines = percentile cutoffs.")
+            span(style = "color: #94a3b8;", "Solid lines = enrichment cutoff. Dashed lines = percentile cutoffs."),
+            tags$br(),
+            icon("mouse-pointer", style = "opacity: 0.5; margin-top: 4px;"),
+            span(style = "color: #64748b;", " Click any pathway dot to view its detailed gene-level breakdown in the Pathway & Gene Browser.")
           ),
 
           # --- Explore Selected (below plot, visible when selection active) ---
@@ -3913,6 +4004,15 @@ ui <- dashboardPage(
                       onclick = "var s=document.getElementById('pb_sel_summary');if(s){var v=s.style.display!=='none';s.style.display=v?'none':'block';this.textContent=v?'Show':'Hide';}",
                       "Show"),
                     tags$button(id = "pb_selected_filter_clear", class = "pb-selected-filter-clear", icon("times"))
+                  ),
+
+                  # Collapse All / Expand All toggle
+                  tags$button(
+                    id = "pb_tree_toggle_all",
+                    class = "btn btn-default btn-sm pb-tree-toggle-btn",
+                    style = "margin-left: auto; display: flex; align-items: center; gap: 4px; font-size: 12px; padding: 4px 10px; border-radius: 6px; border: 1px solid #e2e8f0; background: #ffffff; color: #64748b; cursor: pointer;",
+                    icon("compress-alt"),
+                    span(id = "pb_tree_toggle_label", "Collapse All")
                   )
                 ),
 
@@ -3960,6 +4060,7 @@ ui <- dashboardPage(
                         div(class = "pb-detail-header",
                           span(id = "pb_detail_title", class = "pb-detail-title"),
                           span(id = "pb_detail_id", class = "pb-detail-id"),
+                          tags$button(id = "pb_detail_save_png", class = "pb-detail-save-btn", style = "margin-left: auto; display: none;", title = "Save as PNG", icon("camera")),
                           tags$button(id = "pb_detail_close", class = "pb-detail-close", icon("times"))
                         ),
                         div(id = "pb_detail_path", class = "pb-detail-path"),
@@ -6056,13 +6157,19 @@ output$l1_net_heatmap <- renderPlotly({
 
       show_centroids <- isTRUE(input$afc_show_centroids)
 
+      # Ensure pathway is character (not factor) so customdata passes correctly to plotly
+      gray_data$pathway <- as.character(gray_data$pathway)
+      colored_data$pathway <- as.character(colored_data$pathway)
+      highlight_data$pathway <- as.character(highlight_data$pathway)
+
       p <- ggplot()
 
       if (!show_centroids) {
         # Layer 1: Gray dots (QC-passed but not enriched)
         if (nrow(gray_data) > 0) {
           p <- p + geom_point(data = gray_data,
-                       aes(x = agr, y = afc, size = n_de_genes_total, text = hover_text),
+                       aes(x = agr, y = afc, size = n_de_genes_total,
+                           text = hover_text, customdata = pathway),
                        color = "#cbd5e1", alpha = 0.3)
         }
 
@@ -6070,7 +6177,8 @@ output$l1_net_heatmap <- renderPlotly({
         if (nrow(colored_data) > 0) {
           p <- p + geom_point(data = colored_data,
                        aes(x = agr, y = afc, color = super_pathway,
-                           size = n_de_genes_total, text = hover_text),
+                           size = n_de_genes_total, text = hover_text,
+                           customdata = pathway),
                        alpha = 0.5)
         }
 
@@ -6078,7 +6186,8 @@ output$l1_net_heatmap <- renderPlotly({
         if (nrow(highlight_data) > 0) {
           p <- p + geom_point(data = highlight_data,
                        aes(x = agr, y = afc, color = super_pathway,
-                           size = n_de_genes_total, text = hover_text),
+                           size = n_de_genes_total, text = hover_text,
+                           customdata = pathway),
                        alpha = 0.9)
         }
       }
@@ -6150,7 +6259,7 @@ output$l1_net_heatmap <- renderPlotly({
         )
 
       message("[Pathway Change] Converting to plotly...")
-      result <- ggplotly(p, tooltip = "text") %>%
+      result <- ggplotly(p, tooltip = "text", source = "afc_scatter") %>%
         layout(
           showlegend = TRUE,
           legend = list(
@@ -6168,6 +6277,37 @@ output$l1_net_heatmap <- renderPlotly({
         layout(title = list(text = paste("Error:", e$message),
                             font = list(color = "red")))
     })
+  })
+
+  # Scatter click → navigate to Pathway & Gene Browser detail
+  observeEvent(event_data("plotly_click", source = "afc_scatter"), {
+    click <- event_data("plotly_click", source = "afc_scatter")
+    req(click)
+
+    pathway_name <- click$customdata
+    if (is.null(pathway_name) || pathway_name == "") return()
+
+    message("[Scatter Click] Navigating to pathway: ", pathway_name)
+
+    # Look up hierarchy path
+    hier <- rv$browser_hierarchy
+    req(hier)
+    row <- hier[hier$CAll.Pathway == pathway_name, , drop = FALSE]
+    if (nrow(row) == 0) {
+      message("[Scatter Click] Pathway not found in hierarchy: ", pathway_name)
+      return()
+    }
+    row <- row[1, ]
+
+    # Switch to Pathway & Gene Browser sub-tab
+    updateTabsetPanel(session, "afc_subtabs", selected = "Pathway & Gene Browser")
+
+    # Send message to JS to expand tree and show detail
+    session$sendCustomMessage("scatterClickNavigate", list(
+      pathway = pathway_name,
+      p1 = row$P1.Pathway,
+      c1 = row$C1.Pathway
+    ))
   })
 
   # ============================================================
