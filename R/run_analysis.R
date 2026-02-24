@@ -157,11 +157,11 @@ run_superpathway_analysis <- function(config) {
 
   # Create supplementary table
   pathway_supplementary <- pathway_results_filtered %>%
-    dplyr::arrange(group, super_pathway, subcategory, pathway) %>%
+    dplyr::arrange(group, super_pathway, sub_pathway, pathway) %>%
     dplyr::select(
       Group = group,
       SuperPathway = super_pathway,
-      Subcategory = subcategory,
+      `Sub-pathway` = sub_pathway,
       Pathway = pathway,
       `Total Pathway Genes` = n_pathway_genes,
       `DE Genes Up` = n_de_genes_up,

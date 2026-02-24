@@ -24,7 +24,7 @@ create_pathway_summary <- function(all_pathways_raw, full_pathway_table) {
   # Create pathway-level summary
   # Aggregates UP and DOWN directions into net pathway enrichment
   pathway_level <- all_pathways_raw %>%
-    dplyr::group_by(super_pathway, subcategory, pathway, group) %>%
+    dplyr::group_by(super_pathway, sub_pathway, pathway, group) %>%
     dplyr::summarise(
       # Net gene ratio (sum of signed ratios: up is positive, down is negative)
       gene_ratio = sum(gene_ratio_signed, na.rm = TRUE),
@@ -56,18 +56,39 @@ create_pathway_summary <- function(all_pathways_raw, full_pathway_table) {
       gene_ratio_down = -(n_de_genes_down/n_pathway_genes)
     )
 
-  # Add AFC if sum_abs_fc was available from enrichment
+  # Add AFC (overall + directional) if sum_abs_fc was available from enrichment
   if (has_afc) {
-    # Re-aggregate sum_abs_fc from raw data
-    afc_sums <- all_pathways_raw %>%
-      dplyr::group_by(super_pathway, subcategory, pathway, group) %>%
-      dplyr::summarise(sum_abs_fc = sum(sum_abs_fc, na.rm = TRUE), .groups = "drop")
+    join_keys <- c("super_pathway", "sub_pathway", "pathway", "group")
+
+    # Compute directional sums separately to avoid dplyr summarise column-shadowing
+    afc_total <- all_pathways_raw %>%
+      dplyr::group_by(super_pathway, sub_pathway, pathway, group) %>%
+      dplyr::summarise(sum_abs_fc_total = sum(sum_abs_fc, na.rm = TRUE), .groups = "drop")
+
+    afc_up_sums <- all_pathways_raw %>%
+      dplyr::filter(direction == "up") %>%
+      dplyr::group_by(super_pathway, sub_pathway, pathway, group) %>%
+      dplyr::summarise(sum_abs_fc_up = sum(sum_abs_fc, na.rm = TRUE), .groups = "drop")
+
+    afc_down_sums <- all_pathways_raw %>%
+      dplyr::filter(direction == "down") %>%
+      dplyr::group_by(super_pathway, sub_pathway, pathway, group) %>%
+      dplyr::summarise(sum_abs_fc_down = sum(sum_abs_fc, na.rm = TRUE), .groups = "drop")
 
     pathway_level <- pathway_level %>%
-      dplyr::left_join(afc_sums, by = c("super_pathway", "subcategory", "pathway", "group")) %>%
+      dplyr::left_join(afc_total, by = join_keys) %>%
+      dplyr::left_join(afc_up_sums, by = join_keys) %>%
+      dplyr::left_join(afc_down_sums, by = join_keys) %>%
       dplyr::mutate(
-        afc = ifelse(n_de_genes_total > 0, sum_abs_fc / n_de_genes_total, NA_real_)
-      )
+        sum_abs_fc_up = ifelse(is.na(sum_abs_fc_up), 0, sum_abs_fc_up),
+        sum_abs_fc_down = ifelse(is.na(sum_abs_fc_down), 0, sum_abs_fc_down),
+        afc = ifelse(n_de_genes_total > 0, sum_abs_fc_total / n_de_genes_total, NA_real_),
+        afc_up = ifelse(n_de_genes_up > 0, sum_abs_fc_up / n_de_genes_up, NA_real_),
+        afc_down = ifelse(n_de_genes_down > 0, -(sum_abs_fc_down / n_de_genes_down), NA_real_)
+      ) %>%
+      dplyr::select(-sum_abs_fc_total, -sum_abs_fc_up, -sum_abs_fc_down) %>%
+      dplyr::relocate(afc_up, .after = gene_ratio_up) %>%
+      dplyr::relocate(afc_down, .after = gene_ratio_down)
   }
 
   # Clean pathway names using lookup tables (if available)
@@ -90,9 +111,9 @@ create_pathway_summary <- function(all_pathways_raw, full_pathway_table) {
       dplyr::distinct(C1.Name, .keep_all = TRUE)
 
     pathway_level <- pathway_level %>%
-      dplyr::left_join(pathway_lookup_sub, by = c("subcategory" = "C1.Name")) %>%
+      dplyr::left_join(pathway_lookup_sub, by = c("sub_pathway" = "C1.Name")) %>%
       dplyr::mutate(
-        subcategory = dplyr::coalesce(C1.Pathway, subcategory)
+        sub_pathway = dplyr::coalesce(C1.Pathway, sub_pathway)
       ) %>%
       dplyr::select(-C1.Pathway)
   }

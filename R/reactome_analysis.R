@@ -537,7 +537,7 @@ process_de_dataframe <- function(de_data,
 #' @param hierarchy Data frame from build_pathway_hierarchy()
 #' @param gmt_list Named list from create_gmt_list()
 #'
-#' @return Data frame with pathway, super_pathway, and subcategory columns
+#' @return Data frame with pathway, super_pathway, and sub_pathway columns
 #' @keywords internal
 create_pathway_mapping_from_hierarchy <- function(hierarchy, gmt_list) {
 
@@ -548,7 +548,7 @@ create_pathway_mapping_from_hierarchy <- function(hierarchy, gmt_list) {
   pathway_mapping <- data.frame(
     pathway = hierarchy$CAll.Pathway,
     super_pathway = hierarchy$P1.Name,  # Use uppercase for consistency
-    subcategory = hierarchy$C1.Name,
+    sub_pathway = hierarchy$C1.Name,
     stringsAsFactors = FALSE
   )
 

@@ -70,7 +70,7 @@ load_pathway_databases <- function(pathway_database_dir,
   all_pathway_mapping <- dplyr::bind_rows(
     # CAll pathways (individual pathways)
     full_pathway_table %>%
-      dplyr::select(pathway = CAll.Name, super_pathway = P1.Name, subcategory = C1.Name) %>%
+      dplyr::select(pathway = CAll.Name, super_pathway = P1.Name, sub_pathway = C1.Name) %>%
       dplyr::filter(!is.na(pathway) & !is.na(super_pathway) &
                     pathway != "" & super_pathway != ""),
     # C1 pathways (subcategories can also be pathways)
@@ -78,10 +78,10 @@ load_pathway_databases <- function(pathway_database_dir,
       dplyr::select(pathway = C1.Name, super_pathway = P1.Name) %>%
       dplyr::filter(!is.na(pathway) & !is.na(super_pathway) &
                     pathway != "" & super_pathway != "") %>%
-      dplyr::mutate(subcategory = pathway)
+      dplyr::mutate(sub_pathway = pathway)
   ) %>%
     dplyr::distinct() %>%
-    dplyr::arrange(super_pathway, subcategory, pathway)
+    dplyr::arrange(super_pathway, sub_pathway, pathway)
 
   # Load GMT
   message("Loading GMT file...")

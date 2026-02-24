@@ -5548,19 +5548,19 @@ output$l1_net_heatmap <- renderPlotly({
 
     # Order subcategories by total absolute value
     subcat_order <- data %>%
-      dplyr::group_by(subcategory) %>%
+      dplyr::group_by(sub_pathway) %>%
       dplyr::summarise(total = sum(abs(display_value), na.rm = TRUE)) %>%
       dplyr::arrange(dplyr::desc(total)) %>%
-      dplyr::pull(subcategory)
+      dplyr::pull(sub_pathway)
 
-    data$subcategory <- factor(data$subcategory, levels = rev(subcat_order))
+    data$sub_pathway <- factor(data$sub_pathway, levels = rev(subcat_order))
 
     max_val <- max(abs(data$display_value), na.rm = TRUE)
     if (is.na(max_val) || max_val == 0) max_val <- 1
 
-    p <- ggplot(data, aes(x = group, y = subcategory, fill = display_value,
+    p <- ggplot(data, aes(x = group, y = sub_pathway, fill = display_value,
                           text = paste0(
-                            "Sub-pathway: ", subcategory, "\n",
+                            "Sub-pathway: ", sub_pathway, "\n",
                             "Group: ", group, "\n",
                             "Value: ", round(display_value, 3), "\n",
                             "Pathways: ", n_pathways
@@ -5631,7 +5631,7 @@ output$l1_net_heatmap <- renderPlotly({
     max_pw <- if (!is.null(input$l2_max_pathways)) input$l2_max_pathways else 50
 
     subcat_summary <- plot_data %>%
-      dplyr::group_by(subcategory, group) %>%
+      dplyr::group_by(sub_pathway, group) %>%
       dplyr::summarise(
         mean_gr = mean(gene_ratio, na.rm = TRUE),
         sum_gr = sum(gene_ratio, na.rm = TRUE),
@@ -5679,7 +5679,7 @@ output$l1_net_heatmap <- renderPlotly({
     max_pw <- if (!is.null(input$l2_max_pathways)) input$l2_max_pathways else 50
 
     subcat_summary <- plot_data %>%
-      dplyr::group_by(subcategory, group) %>%
+      dplyr::group_by(sub_pathway, group) %>%
       dplyr::summarise(
         mean_gr_up = mean(gene_ratio_up, na.rm = TRUE),
         sum_gr_up = sum(gene_ratio_up, na.rm = TRUE),
@@ -5727,7 +5727,7 @@ output$l1_net_heatmap <- renderPlotly({
     max_pw <- if (!is.null(input$l2_max_pathways)) input$l2_max_pathways else 50
 
     subcat_summary <- plot_data %>%
-      dplyr::group_by(subcategory, group) %>%
+      dplyr::group_by(sub_pathway, group) %>%
       dplyr::summarise(
         mean_gr_down = mean(abs(gene_ratio_down), na.rm = TRUE),
         sum_gr_down = sum(abs(gene_ratio_down), na.rm = TRUE),
@@ -5944,19 +5944,21 @@ output$l1_net_heatmap <- renderPlotly({
     sel <- prioritized_data()
     req(nrow(sel) > 0)
     display_cols <- intersect(
-      c("pathway", "super_pathway", "subcategory", "agr", "afc",
-        "n_de_genes_total", "pis"),
+      c("pathway", "super_pathway", "sub_pathway", "agr", "afc",
+        "afc_up", "afc_down", "n_de_genes_total", "pis"),
       colnames(sel)
     )
     tbl <- sel[, display_cols, drop = FALSE] %>%
       dplyr::mutate(
         agr = round(agr, 3),
         afc = round(afc, 3),
+        dplyr::across(dplyr::any_of(c("afc_up", "afc_down")), ~ round(.x, 3)),
         pis = round(pis, 3)
       ) %>%
       dplyr::arrange(dplyr::desc(pis))
     DT::datatable(tbl,
-      colnames = c("Pathway", "Super-pathway", "Sub-pathway", "AGR", "AFC", "#DE Genes", "PIS"),
+      colnames = c("Pathway", "Super-pathway", "Sub-pathway", "AGR", "AFC",
+                    "AFC-UP", "AFC-DOWN", "#DE Genes", "PIS"),
       options = list(scrollX = TRUE, pageLength = 15,
                      order = list(list(which(display_cols == "pis") - 1, "desc"))),
       rownames = FALSE
@@ -6356,7 +6358,7 @@ output$l1_net_heatmap <- renderPlotly({
 
     # Reshape to long format for UP/DOWN
     plot_long <- df %>%
-      dplyr::select(super_pathway, subcategory, pathway,
+      dplyr::select(super_pathway, sub_pathway, pathway,
                     gene_ratio_up, gene_ratio_down, n_de_genes_total) %>%
       tidyr::pivot_longer(
         cols = c(gene_ratio_up, gene_ratio_down),
@@ -6389,18 +6391,18 @@ output$l1_net_heatmap <- renderPlotly({
 
     # Filter sub-pathways with at least min_pathways
     subcat_counts <- plot_long %>%
-      dplyr::group_by(subcategory) %>%
+      dplyr::group_by(sub_pathway) %>%
       dplyr::summarise(n = dplyr::n(), .groups = "drop") %>%
       dplyr::filter(n >= min_pathways)
 
     plot_long <- plot_long %>%
-      dplyr::filter(subcategory %in% subcat_counts$subcategory)
+      dplyr::filter(sub_pathway %in% subcat_counts$sub_pathway)
 
     if (nrow(plot_long) == 0) return(NULL)
 
     # Limit to top max_pathways per sub-pathway
     plot_long <- plot_long %>%
-      dplyr::group_by(subcategory) %>%
+      dplyr::group_by(sub_pathway) %>%
       dplyr::arrange(dplyr::desc(abs_ratio)) %>%
       dplyr::slice_head(n = max_pathways) %>%
       dplyr::ungroup()
@@ -6411,7 +6413,7 @@ output$l1_net_heatmap <- renderPlotly({
   # Generate distinct colors for sub-pathways (Level 2)
   get_l2_subpathway_colors <- reactive({
     req(l2_plot_data())
-    subcats <- unique(l2_plot_data()$subcategory)
+    subcats <- unique(l2_plot_data()$sub_pathway)
     n_colors <- length(subcats)
 
     if (n_colors == 0) return(NULL)
@@ -6473,7 +6475,7 @@ output$l1_net_heatmap <- renderPlotly({
   # Modal for Level 2 individual color customization
   observeEvent(input$l2_customize_colors, {
     req(l2_plot_data())
-    subcats <- sort(unique(l2_plot_data()$subcategory))
+    subcats <- sort(unique(l2_plot_data()$sub_pathway))
 
     # Get current colors
     current_colors <- get_l2_subpathway_colors()
@@ -6516,7 +6518,7 @@ output$l1_net_heatmap <- renderPlotly({
   # Apply custom Level 2 colors
   observeEvent(input$l2_apply_colors, {
     req(l2_plot_data())
-    subcats <- sort(unique(l2_plot_data()$subcategory))
+    subcats <- sort(unique(l2_plot_data()$sub_pathway))
 
     custom_colors <- list()
     for (i in seq_along(subcats)) {
@@ -6549,7 +6551,7 @@ output$l1_net_heatmap <- renderPlotly({
 
     # Summarize by sub-pathway: count UP and DOWN pathways, mean gene ratio
     subcat_summary <- plot_long %>%
-      dplyr::group_by(subcategory) %>%
+      dplyr::group_by(sub_pathway) %>%
       dplyr::summarise(
         n_up = sum(direction == "UP", na.rm = TRUE),
         n_down = sum(direction == "DOWN", na.rm = TRUE),
@@ -6586,9 +6588,9 @@ output$l1_net_heatmap <- renderPlotly({
     # Order sub-pathways by total pathway count
     subcat_order <- subcat_summary %>%
       dplyr::arrange(dplyr::desc(total_pathways)) %>%
-      dplyr::pull(subcategory)
+      dplyr::pull(sub_pathway)
 
-    plot_data$subcategory <- factor(plot_data$subcategory, levels = rev(subcat_order))
+    plot_data$sub_pathway <- factor(plot_data$sub_pathway, levels = rev(subcat_order))
 
     # Determine title
     sp_title <- if (!is.null(input$l2_superpathway) &&
@@ -6599,15 +6601,15 @@ output$l1_net_heatmap <- renderPlotly({
     }
 
     # Create the lollipop plot
-    p <- ggplot(plot_data, aes(x = x_value, y = subcategory)) +
+    p <- ggplot(plot_data, aes(x = x_value, y = sub_pathway)) +
       geom_vline(xintercept = 0, linetype = "solid", color = "grey30",
                  linewidth = 0.8) +
-      geom_segment(aes(x = 0, xend = x_value, y = subcategory, yend = subcategory,
-                       color = subcategory),
+      geom_segment(aes(x = 0, xend = x_value, y = sub_pathway, yend = sub_pathway,
+                       color = sub_pathway),
                    linewidth = 1, alpha = 0.7) +
-      geom_point(aes(color = subcategory, size = mean_gr,
+      geom_point(aes(color = sub_pathway, size = mean_gr,
                      text = paste0(
-                       "<b>", subcategory, "</b><br>",
+                       "<b>", sub_pathway, "</b><br>",
                        "Direction: ", direction_label, "<br>",
                        "# Pathways: ", n_pathways, "<br>",
                        "Mean Gene Ratio: ", round(mean_gr, 3)
@@ -6638,7 +6640,7 @@ output$l1_net_heatmap <- renderPlotly({
       )
 
     # Convert to plotly
-    n_subcats <- length(unique(plot_data$subcategory))
+    n_subcats <- length(unique(plot_data$sub_pathway))
     fig <- ggplotly(p, tooltip = "text",
                     height = max(400, n_subcats * 40))
 
@@ -6660,16 +6662,16 @@ output$l1_net_heatmap <- renderPlotly({
       dplyr::mutate(
         hover_text = paste0(
           "<b>", pathway, "</b><br>",
-          "Sub-pathway: ", subcategory, "<br>",
+          "Sub-pathway: ", sub_pathway, "<br>",
           "Direction: ", direction, "<br>",
           "Gene Ratio: ", round(gene_ratio, 3)
         )
       )
 
-    p <- ggplot(plot_long, aes(x = subcategory, y = gene_ratio, text = hover_text)) +
+    p <- ggplot(plot_long, aes(x = sub_pathway, y = gene_ratio, text = hover_text)) +
       geom_hline(yintercept = 0, linetype = "solid", color = "grey30",
                  linewidth = 0.8) +
-      geom_jitter(aes(color = subcategory),
+      geom_jitter(aes(color = sub_pathway),
                   shape = 16, size = 4, alpha = 0.7, width = 0.25) +
       scale_color_manual(values = subcat_colors, name = "Sub-pathways") +
       labs(
@@ -6709,10 +6711,10 @@ output$l1_net_heatmap <- renderPlotly({
       return(NULL)
     }
 
-    p <- ggplot(plot_long, aes(x = subcategory, y = gene_ratio)) +
+    p <- ggplot(plot_long, aes(x = sub_pathway, y = gene_ratio)) +
       geom_hline(yintercept = 0, linetype = "solid", color = "grey30",
                  linewidth = 0.8) +
-      geom_jitter(aes(color = subcategory),
+      geom_jitter(aes(color = sub_pathway),
                   shape = 16, size = 4, alpha = 0.7, width = 0.25) +
       scale_color_manual(values = subcat_colors, name = "Sub-pathways") +
       labs(
@@ -6761,9 +6763,9 @@ output$l1_net_heatmap <- renderPlotly({
                layout(title = "No data for selected filters"))
     }
 
-    # Prepare data for polar plot - order by subcategory and ratio
+    # Prepare data for polar plot - order by sub_pathway and ratio
     plot_long <- plot_long %>%
-      dplyr::arrange(subcategory, dplyr::desc(abs_ratio))
+      dplyr::arrange(sub_pathway, dplyr::desc(abs_ratio))
 
     # Add pathway_id as sequence
     plot_long$pathway_id <- seq_len(nrow(plot_long))
@@ -6792,7 +6794,7 @@ output$l1_net_heatmap <- renderPlotly({
         ),
         text = paste0(
           "<b>", plot_long$pathway, "</b><br>",
-          "Sub-pathway: ", plot_long$subcategory, "<br>",
+          "Sub-pathway: ", plot_long$sub_pathway, "<br>",
           "Direction: ", plot_long$direction, "<br>",
           "Gene Ratio: ", round(plot_long$gene_ratio, 3)
         ),
@@ -6840,7 +6842,7 @@ output$l1_net_heatmap <- renderPlotly({
           list(
             x = 0.5, y = -0.1,
             text = paste("Sub-pathways:",
-                         paste(unique(plot_long$subcategory), collapse = " | ")),
+                         paste(unique(plot_long$sub_pathway), collapse = " | ")),
             showarrow = FALSE,
             xref = "paper", yref = "paper",
             font = list(size = 9)
@@ -7147,7 +7149,7 @@ output$l1_net_heatmap <- renderPlotly({
     # C1 level — aggregate from CAll children
     c1_dirs <- list()
     for (i in seq_len(nrow(df))) {
-      sub <- df$subcategory[i]
+      sub <- df$sub_pathway[i]
       if (is.null(c1_dirs[[sub]])) c1_dirs[[sub]] <- character(0)
       dir <- get_dir(df$gene_ratio_up[i], df$gene_ratio_down[i])
       c1_dirs[[sub]] <- unique(c(c1_dirs[[sub]], dir))
@@ -7356,7 +7358,7 @@ output$l1_net_heatmap <- renderPlotly({
       }
 
       subcat_summary <- plot_data %>%
-        dplyr::group_by(subcategory, group) %>%
+        dplyr::group_by(sub_pathway, group) %>%
         dplyr::summarise(
           mean_gr = mean(gene_ratio, na.rm = TRUE),
           .groups = "drop"
@@ -7365,7 +7367,7 @@ output$l1_net_heatmap <- renderPlotly({
       max_val <- max(abs(subcat_summary$mean_gr), na.rm = TRUE)
 
       p <- ggplot(subcat_summary,
-                  aes(x = group, y = subcategory, fill = mean_gr)) +
+                  aes(x = group, y = sub_pathway, fill = mean_gr)) +
         geom_tile(color = "white") +
         geom_text(aes(label = round(mean_gr, 2)), size = 2.5) +
         scale_fill_gradient2(
@@ -7603,12 +7605,12 @@ output$l1_net_heatmap <- renderPlotly({
       # 3. Sub-pathway heatmap
       tryCatch({
         subcat_summary <- prioritized_all_groups() %>%
-          dplyr::group_by(subcategory, group) %>%
+          dplyr::group_by(sub_pathway, group) %>%
           dplyr::summarise(mean_gr = mean(gene_ratio, na.rm = TRUE), .groups = "drop")
         max_val2 <- max(abs(subcat_summary$mean_gr), na.rm = TRUE)
         if (max_val2 == 0) max_val2 <- 1
 
-        p3 <- ggplot(subcat_summary, aes(x = group, y = subcategory, fill = mean_gr)) +
+        p3 <- ggplot(subcat_summary, aes(x = group, y = sub_pathway, fill = mean_gr)) +
           geom_tile(color = "white") +
           geom_text(aes(label = round(mean_gr, 2)), size = 2.5) +
           scale_fill_gradient2(low = "#6366f1", mid = "white", high = "#e11d48",
@@ -7619,7 +7621,7 @@ output$l1_net_heatmap <- renderPlotly({
           labs(title = "Sub-pathways: Net Gene Ratios", x = "Group", y = "Sub-pathway", fill = "Gene Ratio")
 
         f3 <- file.path(temp_dir, "03_SubPathway_Heatmap.pdf")
-        ggsave(f3, p3, width = 10, height = max(10, length(unique(subcat_summary$subcategory)) * 0.2))
+        ggsave(f3, p3, width = 10, height = max(10, length(unique(subcat_summary$sub_pathway)) * 0.2))
         plot_files <- c(plot_files, f3)
       }, error = function(e) message("Skipping sub-pathway heatmap: ", e$message))
 
