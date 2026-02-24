@@ -376,12 +376,9 @@ Species selector, Reactome Version, and Advanced Settings (padj threshold + qual
 | Animation | CSS | Purpose |
 |-----------|-----|---------|
 | `fadeIn` | opacity 0→1, 0.3s | Tab pane entrance |
-| `floatOrb` | translateY + scale, 6-10s | Hero floating orbs |
 | `genePulse` | opacity + scale, 3s | Gene dots in funnel |
 | `pipFade` | opacity + scale, 3s | Pathway pips in funnel |
 | `blockPop` | opacity + scale, 3s | Super-pathway blocks in funnel |
-| `insightGlow` | box-shadow pulse, 3s | Interpretation icon glow |
-| `flowParticle` | left 0→100%, 2.5s | Arrow particles between funnel stages |
 | `.reveal` | translateY(40px)→0, 0.8s | Scroll-triggered fade up |
 | `.reveal-left` | translateX(-60px)→0, 0.8s | Scroll-triggered slide from left |
 | `.reveal-right` | translateX(60px)→0, 0.8s | Scroll-triggered slide from right |
@@ -397,32 +394,36 @@ Scroll animations triggered by **Intersection Observer** (threshold: 0.12, rootM
 ### Home Page — Scroll-Based Storytelling (jeton.com-inspired)
 
 **Section 1: Hero** (dark navy #0f172a background)
-- Radial gradient overlays + 3 floating animated orbs
+- Radial gradient overlay (no floating orbs)
 - "REACTOME PATHWAY ENRICHMENT" subtitle (blue-400)
 - "Super-Pathway Analysis" heading (clamp 2.5–4rem, weight 800)
 - "Group thousands of differentially expressed genes into interpretable biological super-pathways."
 - Get Started (blue pill button) + GitHub (ghost button)
-- **Animated funnel visualization** — 5 stages showing data distillation:
-  1. **20,000+ Genes** — 24 grey scattered dots (all measured genes)
-  2. **~5,000 DE Genes** — 14 larger dots in rose (UP) + indigo (DOWN)
-  3. **~2,000 Pathways** — 12 medium square pips
-  4. **29 Super-Pathways** — 9 bold blue blocks
-  5. **Interpretation** — Glowing lightbulb icon with "Gene Ratio" sublabel
-  - Stages connected by flowing blue particle arrows
+- **Funnel visualization** — 4 stages in flexbox layout showing data distillation:
+  1. **20,000+ Genes** — 12 grey scattered dots (5px, gene-cloud 90×72px)
+  2. **~3,500 DE Genes** — 8 dots in rose (UP) + indigo (DOWN) (6px, deg-cloud 68×72px)
+  3. **~2,000 Pathways** — 5 colored square pips (14px) + "AGR + AFC" sublabel
+  4. **29 Super-Pathways** — 3 bold blue blocks (20px)
+  - All visual containers 72px tall for baseline alignment
+  - Stages connected by static CSS arrows (line + `::after` triangular arrowhead)
 
 **Section 2: "HOW IT WORKS" Pipeline Steps**
 - 5 alternating left/right step cards with scroll reveal animations:
-  - Step 1: Input Transcriptomics Data (code block visual)
-  - Step 2: Separate UP & DOWN (bar chart visual)
-  - Step 3: Map to Reactome Pathways (gene ratio formula)
-  - Step 4: 3-Tier Hierarchy (tree diagram)
-  - Step 5: Visualize & Explore (icon cards)
+  - Step 1: Upload Your Data (code block visual showing DE file format)
+  - Step 2: Separate UP & DOWN (diverging bar chart — UP grows up, DOWN grows down from shared baseline via CSS grid)
+  - Step 3: Measure Pathway Change (AGR + AFC formula cards)
+  - Step 4: 3-Tier Hierarchy (tree diagram with real Reactome names: Metabolism→Lipid Metabolism/Amino Acid→FA Synthesis/Cholesterol/Branched/Urea Cycle; tier labels: "TIER 1 · Super-Pathway", "TIER 2 · Sub-Pathway", "TIER 3 · Pathway")
+  - Step 5: Visualize & Explore (icon cards: Heatmaps, Lollipop, Explorer)
 
 **Section 3: Super-Pathways constellation** — Interactive 29 super-pathway pills, dark navy background, click to expand C1 children (pure client-side JS)
 
-**Section 4: CTA** — "Ready to explore your data?" with Get Started button
+**Section 4: CTA** — "Your data has a story. Let's find it." with Get Started button
 
 **Section 5: Methodology & Credits**
+- Custom `.methodology-card` CSS class (no AdminLTE `box()`)
+- Left column: Equations 1-8 with professional mathematical notation (subscripts, summation bounds, ⊂ set notation)
+- Right column: Developer card + collapsible citation card
+- Below: 3-stage pipeline cards (QC Cutoff, Enrichment Cutoff, Pathway Prioritization)
 
 ### Upload Page
 
@@ -431,7 +432,7 @@ Scroll animations triggered by **Intersection Observer** (threshold: 0.12, rootM
 - Advanced Settings in collapsible `<details>` block:
   - Padj threshold (default 0.05)
   - Quality gate info text (fixed: pathway size ≥ 10, DE genes ≥ 2)
-  - Enrichment floor info text (default: AGR ≥ 0.2, AFC ≥ 0.5)
+  - Enrichment cutoff info text (default: AGR ≥ 0.2, AFC ≥ 0.5)
   - **Expert Settings** (nested collapsible): AGR Floor override, AFC Floor override
 - Example DE table showing expected format
 - Accepted column names listed for gene, log2FC, and padj
@@ -498,7 +499,7 @@ Plots QC-passing terminal pathways for a selected group on a 2D scatter with **3
 | 3. Prioritized | `prioritized_data()` (Stage 3 passing) | Colored, highlighted | 0.9 |
 
 **Reference lines on scatter:**
-- **Solid gray lines** (`#94a3b8`) — Stage 2 enrichment floor (AGR and AFC thresholds)
+- **Solid gray lines** (`#94a3b8`) — Stage 2 enrichment cutoff (AGR and AFC thresholds)
 - **Dashed blue lines** (`#3b82f6`) — Stage 3 percentile cutoffs (computed from enriched data)
 
 **Toolbar** (with labeled sections: GROUP / PRIORITIZATION / OVERLAYS):
