@@ -167,7 +167,7 @@ quality_gate <- function(pathway_level) {
 #' Filter Pathways
 #'
 #' Convenience function for CLI/CSV export that applies quality gate + default
-#' enrichment floor. Used by run_reactome_analysis() for the filtered CSV output.
+#' enrichment cutoff. Used by run_reactome_analysis() for the filtered CSV output.
 #'
 #' @param pathway_level Data frame with pathway-level summaries
 #' @param max_pathway_size Maximum number of genes in pathway (default: NULL, no limit)
@@ -183,12 +183,12 @@ filter_pathways <- function(pathway_level,
                            afc_threshold = 0.5,
                            group_order = NULL) {
 
-  message("Applying pathway filters (quality gate + enrichment floor):")
+  message("Applying pathway filters (quality gate + enrichment cutoff):")
   message("  - Quality gate: size >= 10, DE genes >= 2")
   if (!is.null(max_pathway_size)) {
     message("  - Max pathway size: <= ", max_pathway_size, " genes")
   }
-  message("  - Enrichment floor: AGR >= ", agr_threshold, " AND AFC >= ", afc_threshold)
+  message("  - Enrichment cutoff: AGR >= ", agr_threshold, " AND AFC >= ", afc_threshold)
 
   # Apply quality gate first (adds agr/pis columns)
   pathway_results_filtered <- quality_gate(pathway_level)
@@ -199,7 +199,7 @@ filter_pathways <- function(pathway_level,
       dplyr::filter(n_pathway_genes <= max_pathway_size)
   }
 
-  # Apply enrichment floor (Stage 2): AGR AND AFC thresholds
+  # Apply enrichment cutoff (Stage 2): AGR AND AFC thresholds
   has_afc <- "afc" %in% colnames(pathway_results_filtered)
   pathway_results_filtered <- pathway_results_filtered %>%
     dplyr::filter(

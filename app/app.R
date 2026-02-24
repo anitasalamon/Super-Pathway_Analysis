@@ -812,12 +812,6 @@ ui <- dashboardPage(
         .reveal-stagger.revealed > *:nth-child(4) { transition-delay: 0.3s; opacity: 1; transform: none; }
         .reveal-stagger.revealed > *:nth-child(5) { transition-delay: 0.4s; opacity: 1; transform: none; }
 
-        /* Floating orb animation */
-        @keyframes floatOrb {
-          0%, 100% { transform: translateY(0) scale(1); }
-          50% { transform: translateY(-20px) scale(1.05); }
-        }
-
         /* Hero gradient pulse */
         @keyframes gradientShift {
           0%, 100% { background-position: 0% 50%; }
@@ -826,16 +820,14 @@ ui <- dashboardPage(
 
         /* ---- Funnel animation ---- */
         .funnel-viz {
-          position: relative;
-          max-width: 820px;
+          display: flex;
+          align-items: flex-start;
+          justify-content: center;
+          max-width: 660px;
           margin: 40px auto 0;
-          height: 170px;
-          overflow: visible;
         }
         /* Stages */
         .funnel-stage {
-          position: absolute;
-          top: 0;
           display: flex;
           flex-direction: column;
           align-items: center;
@@ -876,14 +868,16 @@ ui <- dashboardPage(
         .pathway-cluster {
           display: flex;
           flex-wrap: wrap;
-          gap: 3px;
+          gap: 4px;
           justify-content: center;
-          width: 56px;
+          align-content: center;
+          width: 60px;
+          height: 72px;
         }
         .pathway-pip {
-          width: 8px;
-          height: 8px;
-          border-radius: 3px;
+          width: 14px;
+          height: 14px;
+          border-radius: 4px;
           opacity: 0;
           animation: pipFade 3s ease-in-out infinite;
         }
@@ -895,14 +889,16 @@ ui <- dashboardPage(
         .sp-block-row {
           display: flex;
           flex-wrap: wrap;
-          gap: 4px;
+          gap: 5px;
           justify-content: center;
-          width: 48px;
+          align-content: center;
+          width: 55px;
+          height: 72px;
         }
         .sp-block {
-          width: 12px;
-          height: 12px;
-          border-radius: 4px;
+          width: 20px;
+          height: 20px;
+          border-radius: 5px;
           opacity: 0;
           animation: blockPop 3s ease-in-out infinite;
         }
@@ -910,11 +906,11 @@ ui <- dashboardPage(
           0%, 100% { opacity: 0.25; transform: scale(0.85); }
           50% { opacity: 1; transform: scale(1.05); }
         }
-        /* DEG cloud (fewer, slightly larger dots) */
+        /* DEG cloud */
         .deg-cloud {
           position: relative;
-          width: 70px;
-          height: 64px;
+          width: 68px;
+          height: 72px;
         }
         .deg-dot {
           position: absolute;
@@ -923,39 +919,6 @@ ui <- dashboardPage(
           border-radius: 50%;
           opacity: 0;
           animation: genePulse 3s ease-in-out infinite;
-        }
-        /* Insight / conclusion stage */
-        .insight-icon {
-          width: 56px;
-          height: 56px;
-          border-radius: 16px;
-          background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          position: relative;
-          animation: insightGlow 3s ease-in-out infinite;
-        }
-        .insight-icon::after {
-          content: '';
-          position: absolute;
-          inset: -6px;
-          border-radius: 20px;
-          background: radial-gradient(circle, rgba(37,99,235,0.25), transparent 70%);
-          animation: insightGlow 3s ease-in-out infinite;
-        }
-        .insight-icon svg {
-          width: 26px;
-          height: 26px;
-          fill: none;
-          stroke: #ffffff;
-          stroke-width: 2;
-          stroke-linecap: round;
-          stroke-linejoin: round;
-        }
-        @keyframes insightGlow {
-          0%, 100% { box-shadow: 0 0 12px rgba(37,99,235,0.2); }
-          50% { box-shadow: 0 0 28px rgba(37,99,235,0.45); }
         }
         .funnel-stage-sublabel {
           font-size: 9px;
@@ -967,34 +930,29 @@ ui <- dashboardPage(
         }
         /* Flow arrows */
         .funnel-arrow {
-          position: absolute;
-          top: 32px;
+          position: relative;
+          margin-top: 32px;
+          width: 48px;
+          flex-shrink: 0;
           height: 2px;
-          overflow: visible;
+          background: rgba(96,165,250,0.4);
         }
-        .funnel-arrow-line {
+        .funnel-arrow::after {
+          content: '';
           position: absolute;
-          top: 0;
-          left: 0;
-          right: 0;
-          height: 1px;
-          background: linear-gradient(to right, transparent, rgba(96,165,250,0.3), transparent);
+          right: -6px;
+          top: -4px;
+          border-left: 7px solid rgba(96,165,250,0.6);
+          border-top: 5px solid transparent;
+          border-bottom: 5px solid transparent;
         }
-        .funnel-arrow-particle {
-          position: absolute;
-          top: -2px;
-          width: 5px;
-          height: 5px;
-          border-radius: 50%;
-          background: #60a5fa;
-          opacity: 0;
-          animation: flowParticle 2.5s linear infinite;
-        }
-        @keyframes flowParticle {
-          0% { left: 0; opacity: 0; }
-          15% { opacity: 0.8; }
-          85% { opacity: 0.8; }
-          100% { left: 100%; opacity: 0; }
+
+        /* Methodology cards */
+        .methodology-card {
+          background: #ffffff;
+          border: 1px solid #e2e8f0;
+          border-radius: 16px;
+          padding: 28px 32px;
         }
 
         /* Number counter animation */
@@ -1827,7 +1785,7 @@ ui <- dashboardPage(
             el = document.getElementById('pb_stat_c1');
             if (el) el.innerHTML = '<b>' + nC1 + '</b> Sub-pathways';
             el = document.getElementById('pb_stat_call');
-            if (el) el.innerHTML = '<b>' + nCAll + '</b> Tier 3 pathways';
+            if (el) el.innerHTML = '<b>' + nCAll + '</b> Pathways';
           }
 
           // ------ Tree rendering ------
@@ -2081,19 +2039,19 @@ ui <- dashboardPage(
             var stageEl = document.getElementById('pb_detail_stage_indicator');
             if (stageEl && stageData) {
               var sh = '';
-              // Stage 1: QC Gate
+              // Stage 1: QC Cutoff
               var s1Icon = stageData.s1_pass ? 'pass' : 'fail';
               var s1Check = stageData.s1_pass ? '&#10003;' : '&#10007;';
               sh += '<div class=\"pb-stage\">';
               sh += '<div class=\"pb-stage-icon ' + s1Icon + '\">' + s1Check + '</div>';
-              sh += '<div class=\"pb-stage-label\">QC Gate</div>';
+              sh += '<div class=\"pb-stage-label\">QC Cutoff</div>';
               sh += '<div class=\"pb-stage-vals\">';
               var nGenesClass = (stageData.s1_n_genes >= 10) ? 'pass-val' : 'fail-val';
               var nDeClass = (stageData.s1_n_de >= 2) ? 'pass-val' : 'fail-val';
               sh += '<span class=\"' + nGenesClass + '\">' + stageData.s1_n_genes + '</span> genes';
               sh += '<br><span class=\"' + nDeClass + '\">' + stageData.s1_n_de + '</span> DE';
               sh += '</div></div>';
-              // Stage 2: Enrichment Floor
+              // Stage 2: Enrichment Cutoff
               var s2Icon = stageData.s2_pass ? 'pass' : (stageData.s1_pass ? 'fail' : 'na');
               var s2Check = stageData.s2_pass ? '&#10003;' : (stageData.s1_pass ? '&#10007;' : '&mdash;');
               sh += '<div class=\"pb-stage\">';
@@ -2785,10 +2743,6 @@ ui <- dashboardPage(
           style = "background: #0f172a; border-radius: 20px; padding: 80px 40px 72px; text-align: center; position: relative; overflow: hidden; margin-bottom: 0;",
           # Animated gradient background
           div(style = "position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: radial-gradient(ellipse at 30% 20%, rgba(37,99,235,0.15) 0%, transparent 50%), radial-gradient(ellipse at 70% 80%, rgba(99,102,241,0.1) 0%, transparent 50%); pointer-events: none;"),
-          # Floating orbs
-          div(style = "position: absolute; top: 15%; left: 10%; width: 120px; height: 120px; background: radial-gradient(circle, rgba(37,99,235,0.12), transparent 70%); border-radius: 50%; animation: floatOrb 8s ease-in-out infinite;"),
-          div(style = "position: absolute; bottom: 20%; right: 12%; width: 80px; height: 80px; background: radial-gradient(circle, rgba(99,102,241,0.1), transparent 70%); border-radius: 50%; animation: floatOrb 6s ease-in-out infinite reverse;"),
-          div(style = "position: absolute; top: 40%; right: 25%; width: 60px; height: 60px; background: radial-gradient(circle, rgba(59,130,246,0.08), transparent 70%); border-radius: 50%; animation: floatOrb 10s ease-in-out infinite;"),
           # Content
           div(style = "position: relative; z-index: 1;",
             p(style = "color: #60a5fa; font-size: 12px; font-weight: 600; letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 16px;",
@@ -2808,10 +2762,10 @@ ui <- dashboardPage(
                 icon("github"), " GitHub")
             ),
 
-            # ── Funnel: Genes → DEGs → Pathways → Super-Pathways → Interpretation ──
+            # ── Funnel: Genes → DEGs → Pathways → Super-Pathways ──
             div(class = "funnel-viz",
-              # Stage 1: All genes (many scattered dots)
-              div(class = "funnel-stage", style = "left: 0;",
+              # Stage 1: All genes (scattered gray dots)
+              div(class = "funnel-stage",
                 div(class = "gene-cloud",
                   div(class="gene-dot", style="top:8%;left:12%;background:#94a3b8;animation-delay:0s;"),
                   div(class="gene-dot", style="top:60%;left:5%;background:#94a3b8;animation-delay:0.3s;"),
@@ -2824,31 +2778,15 @@ ui <- dashboardPage(
                   div(class="gene-dot", style="top:50%;left:20%;background:#94a3b8;animation-delay:1.05s;"),
                   div(class="gene-dot", style="top:35%;left:90%;background:#94a3b8;animation-delay:0.2s;"),
                   div(class="gene-dot", style="top:80%;left:78%;background:#94a3b8;animation-delay:1.4s;"),
-                  div(class="gene-dot", style="top:18%;left:55%;background:#94a3b8;animation-delay:0.5s;"),
-                  div(class="gene-dot", style="top:68%;left:48%;background:#94a3b8;animation-delay:0.85s;"),
-                  div(class="gene-dot", style="top:40%;left:8%;background:#94a3b8;animation-delay:1.1s;"),
-                  div(class="gene-dot", style="top:90%;left:25%;background:#94a3b8;animation-delay:0.35s;"),
-                  div(class="gene-dot", style="top:2%;left:38%;background:#94a3b8;animation-delay:1.3s;"),
-                  div(class="gene-dot", style="top:55%;left:82%;background:#94a3b8;animation-delay:0.65s;"),
-                  div(class="gene-dot", style="top:30%;left:25%;background:#94a3b8;animation-delay:0.95s;"),
-                  div(class="gene-dot", style="top:75%;left:60%;background:#94a3b8;animation-delay:0.1s;"),
-                  div(class="gene-dot", style="top:10%;left:2%;background:#94a3b8;animation-delay:1.5s;"),
-                  div(class="gene-dot", style="top:48%;left:45%;background:#94a3b8;animation-delay:0.55s;"),
-                  div(class="gene-dot", style="top:65%;left:15%;background:#94a3b8;animation-delay:1.25s;"),
-                  div(class="gene-dot", style="top:20%;left:72%;background:#94a3b8;animation-delay:0.4s;"),
-                  div(class="gene-dot", style="top:88%;left:88%;background:#94a3b8;animation-delay:0.8s;")
+                  div(class="gene-dot", style="top:18%;left:55%;background:#94a3b8;animation-delay:0.5s;")
                 ),
                 div(class = "funnel-stage-number", "20,000+"),
                 div(class = "funnel-stage-label", "Genes")
               ),
               # Arrow 1
-              div(class = "funnel-arrow", style = "left: 100px; width: 60px;",
-                div(class = "funnel-arrow-line"),
-                div(class = "funnel-arrow-particle", style = "animation-delay: 0s;"),
-                div(class = "funnel-arrow-particle", style = "animation-delay: 1.2s;")
-              ),
-              # Stage 2: DEGs (fewer, colored UP/DOWN dots)
-              div(class = "funnel-stage", style = "left: 170px;",
+              div(class = "funnel-arrow"),
+              # Stage 2: DEGs (colored UP/DOWN dots)
+              div(class = "funnel-stage",
                 div(class = "deg-cloud",
                   div(class="deg-dot", style="top:5%;left:10%;background:#e11d48;animation-delay:0.1s;"),
                   div(class="deg-dot", style="top:25%;left:50%;background:#6366f1;animation-delay:0.4s;"),
@@ -2857,77 +2795,37 @@ ui <- dashboardPage(
                   div(class="deg-dot", style="top:45%;left:35%;background:#e11d48;animation-delay:0.9s;"),
                   div(class="deg-dot", style="top:75%;left:60%;background:#6366f1;animation-delay:0.35s;"),
                   div(class="deg-dot", style="top:35%;left:82%;background:#e11d48;animation-delay:0.6s;"),
-                  div(class="deg-dot", style="top:85%;left:30%;background:#6366f1;animation-delay:1.0s;"),
-                  div(class="deg-dot", style="top:60%;left:68%;background:#e11d48;animation-delay:0.15s;"),
-                  div(class="deg-dot", style="top:15%;left:30%;background:#6366f1;animation-delay:0.55s;"),
-                  div(class="deg-dot", style="top:70%;left:85%;background:#e11d48;animation-delay:0.8s;"),
-                  div(class="deg-dot", style="top:40%;left:15%;background:#6366f1;animation-delay:0.25s;"),
-                  div(class="deg-dot", style="top:90%;left:50%;background:#e11d48;animation-delay:1.1s;"),
-                  div(class="deg-dot", style="top:50%;left:45%;background:#6366f1;animation-delay:0.5s;")
+                  div(class="deg-dot", style="top:85%;left:30%;background:#6366f1;animation-delay:1.0s;")
                 ),
-                div(class = "funnel-stage-number", "~5,000"),
+                div(class = "funnel-stage-number", "~3,500"),
                 div(class = "funnel-stage-label", "DE Genes")
               ),
               # Arrow 2
-              div(class = "funnel-arrow", style = "left: 260px; width: 60px;",
-                div(class = "funnel-arrow-line"),
-                div(class = "funnel-arrow-particle", style = "animation-delay: 0.3s;"),
-                div(class = "funnel-arrow-particle", style = "animation-delay: 1.5s;")
-              ),
-              # Stage 3: Pathways (medium clusters)
-              div(class = "funnel-stage", style = "left: 335px;",
+              div(class = "funnel-arrow"),
+              # Stage 3: Pathways (colored pips)
+              div(class = "funnel-stage",
                 div(class = "pathway-cluster",
                   div(class="pathway-pip", style="background:#e11d48;animation-delay:0.1s;"),
                   div(class="pathway-pip", style="background:#6366f1;animation-delay:0.3s;"),
                   div(class="pathway-pip", style="background:#60a5fa;animation-delay:0.5s;"),
                   div(class="pathway-pip", style="background:#e11d48;animation-delay:0.2s;"),
-                  div(class="pathway-pip", style="background:#6366f1;animation-delay:0.7s;"),
-                  div(class="pathway-pip", style="background:#60a5fa;animation-delay:0.4s;"),
-                  div(class="pathway-pip", style="background:#e11d48;animation-delay:0.6s;"),
-                  div(class="pathway-pip", style="background:#6366f1;animation-delay:0.15s;"),
-                  div(class="pathway-pip", style="background:#60a5fa;animation-delay:0.8s;"),
-                  div(class="pathway-pip", style="background:#e11d48;animation-delay:0.45s;"),
-                  div(class="pathway-pip", style="background:#6366f1;animation-delay:0.9s;"),
-                  div(class="pathway-pip", style="background:#60a5fa;animation-delay:0.35s;")
+                  div(class="pathway-pip", style="background:#6366f1;animation-delay:0.7s;")
                 ),
                 div(class = "funnel-stage-number", "~2,000"),
-                div(class = "funnel-stage-label", "Pathways")
+                div(class = "funnel-stage-label", "Pathways"),
+                div(class = "funnel-stage-sublabel", "AGR + AFC")
               ),
               # Arrow 3
-              div(class = "funnel-arrow", style = "left: 415px; width: 60px;",
-                div(class = "funnel-arrow-line"),
-                div(class = "funnel-arrow-particle", style = "animation-delay: 0.6s;"),
-                div(class = "funnel-arrow-particle", style = "animation-delay: 1.8s;")
-              ),
-              # Stage 4: Super-Pathways (few bold blocks)
-              div(class = "funnel-stage", style = "left: 490px;",
+              div(class = "funnel-arrow"),
+              # Stage 4: Super-Pathways (bold blocks)
+              div(class = "funnel-stage",
                 div(class = "sp-block-row",
                   div(class="sp-block", style="background:#2563eb;animation-delay:0s;"),
                   div(class="sp-block", style="background:#3b82f6;animation-delay:0.15s;"),
-                  div(class="sp-block", style="background:#1d4ed8;animation-delay:0.3s;"),
-                  div(class="sp-block", style="background:#2563eb;animation-delay:0.1s;"),
-                  div(class="sp-block", style="background:#3b82f6;animation-delay:0.25s;"),
-                  div(class="sp-block", style="background:#1d4ed8;animation-delay:0.4s;"),
-                  div(class="sp-block", style="background:#2563eb;animation-delay:0.2s;"),
-                  div(class="sp-block", style="background:#3b82f6;animation-delay:0.35s;"),
-                  div(class="sp-block", style="background:#1d4ed8;animation-delay:0.05s;")
+                  div(class="sp-block", style="background:#1d4ed8;animation-delay:0.3s;")
                 ),
                 div(class = "funnel-stage-number", "29"),
                 div(class = "funnel-stage-label", "Super-Pathways")
-              ),
-              # Arrow 4
-              div(class = "funnel-arrow", style = "left: 570px; width: 60px;",
-                div(class = "funnel-arrow-line"),
-                div(class = "funnel-arrow-particle", style = "animation-delay: 0.9s;"),
-                div(class = "funnel-arrow-particle", style = "animation-delay: 2.0s;")
-              ),
-              # Stage 5: Biological Interpretation (insight icon + gene ratio sublabel)
-              div(class = "funnel-stage", style = "left: 650px;",
-                div(class = "insight-icon",
-                  HTML('<svg viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 1 4 12.7V17a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-2.3A7 7 0 0 1 12 2z"/></svg>')
-                ),
-                div(class = "funnel-stage-number", style = "font-size: 15px;", "Interpretation"),
-                div(class = "funnel-stage-sublabel", "Gene Ratio")
               )
             )
           )
@@ -2948,9 +2846,9 @@ ui <- dashboardPage(
           div(style = "flex: 1; min-width: 280px;",
             div(style = "display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; background: #eff6ff; border-radius: 12px; margin-bottom: 16px;",
               span(style = "color: #2563eb; font-size: 20px; font-weight: 800;", "1")),
-            h3(style = "color: #0f172a; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 8px;", "Input Transcriptomics Data"),
+            h3(style = "color: #0f172a; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 8px;", "Upload Your Data"),
             p(style = "color: #64748b; font-size: 15px; line-height: 1.7; margin: 0;",
-              "Upload results from any differential expression tool \u2014 DESeq2, limma, edgeR, or Seurat. Column names are auto-detected. Supports CSV, Excel, and TSV formats.")
+              "DESeq2, limma, edgeR, or Seurat. Any DE results file. Columns are auto-detected. CSV, Excel, or TSV.")
           ),
           div(style = "flex: 1; min-width: 280px; background: #0f172a; border-radius: 16px; padding: 24px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #94a3b8; line-height: 2;",
             HTML("<span style='color:#64748b;'># Your DE results file</span><br><span style='color:#60a5fa;'>gene</span> &nbsp; <span style='color:#60a5fa;'>log2FC</span> &nbsp; <span style='color:#60a5fa;'>padj</span><br><span style='color:#f1f5f9;'>Acta2</span> &nbsp; <span style='color:#e11d48;'>+2.45</span> &nbsp;&nbsp; <span style='color:#94a3b8;'>0.0003</span><br><span style='color:#f1f5f9;'>Myh11</span> &nbsp; <span style='color:#6366f1;'>-1.82</span> &nbsp;&nbsp; <span style='color:#94a3b8;'>0.012</span><br><span style='color:#f1f5f9;'>Fn1</span> &nbsp;&nbsp;&nbsp; <span style='color:#e11d48;'>+3.10</span> &nbsp;&nbsp; <span style='color:#94a3b8;'>0.0001</span><br><span style='color:#64748b;'>... ~3,500 significant genes</span>")
@@ -2961,9 +2859,19 @@ ui <- dashboardPage(
         div(class = "reveal-right", style = "display: flex; align-items: center; gap: 48px; margin-bottom: 64px; flex-wrap: wrap-reverse;",
           div(style = "flex: 1; min-width: 280px; text-align: center;",
             HTML(paste0(
-              "<div style='display: inline-flex; gap: 20px; align-items: end;'>",
-              "<div style='text-align: center;'><div style='width: 60px; height: 100px; background: linear-gradient(to top, #e11d48, #fda4af); border-radius: 8px;'></div><div style='font-size: 11px; color: #64748b; margin-top: 6px;'>UP</div><div style='font-size: 18px; font-weight: 800; color: #e11d48;'>1,894</div></div>",
-              "<div style='text-align: center;'><div style='width: 60px; height: 80px; background: linear-gradient(to top, #6366f1, #a5b4fc); border-radius: 8px;'></div><div style='font-size: 11px; color: #64748b; margin-top: 6px;'>DOWN</div><div style='font-size: 18px; font-weight: 800; color: #6366f1;'>2,086</div></div>",
+              "<div style='display: inline-grid; grid-template-columns: auto auto; column-gap: 12px; row-gap: 0;'>",
+              "<div style='align-self: end; text-align: center;'>",
+              "<div style='font-size: 18px; font-weight: 800; color: #e11d48; line-height: 1.2;'>1,894</div>",
+              "<div style='font-size: 11px; color: #64748b; margin: 3px 0 5px;'>UP</div>",
+              "<div style='width: 56px; height: 90px; background: linear-gradient(to top, #fda4af, #e11d48); border-radius: 8px 8px 0 0;'></div>",
+              "</div>",
+              "<div></div>",
+              "<div></div>",
+              "<div style='align-self: start; text-align: center;'>",
+              "<div style='width: 56px; height: 100px; background: linear-gradient(to bottom, #a5b4fc, #6366f1); border-radius: 0 0 8px 8px;'></div>",
+              "<div style='font-size: 11px; color: #64748b; margin: 5px 0 3px;'>DOWN</div>",
+              "<div style='font-size: 18px; font-weight: 800; color: #6366f1; line-height: 1.2;'>2,086</div>",
+              "</div>",
               "</div>"))
           ),
           div(style = "flex: 1; min-width: 280px;",
@@ -2980,14 +2888,17 @@ ui <- dashboardPage(
           div(style = "flex: 1; min-width: 280px;",
             div(style = "display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; background: #eff6ff; border-radius: 12px; margin-bottom: 16px;",
               span(style = "color: #2563eb; font-size: 20px; font-weight: 800;", "3")),
-            h3(style = "color: #0f172a; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 8px;", "Map to Reactome Pathways"),
+            h3(style = "color: #0f172a; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 8px;", "Measure Pathway Change"),
             p(style = "color: #64748b; font-size: 15px; line-height: 1.7; margin: 0;",
-              "Each gene is mapped onto ~2,600 pathways in the Reactome database. For every pathway, we calculate the Range of Change \u2014 what fraction of its genes are differentially expressed \u2014 and the Magnitude of Change \u2014 the average fold-change intensity among DE genes.")
+              HTML("Every gene maps onto Reactome's ~2,000 pathways. Two metrics per pathway: <b>Range of Change</b> (AGR), total fraction of DE genes, and <b>Magnitude of Change</b> (AFC), mean absolute log2 fold-change."))
           ),
           div(style = "flex: 1; min-width: 280px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 28px; text-align: center;",
-            div(style = "font-family: 'JetBrains Mono', monospace; font-size: 14px; color: #0f172a; background: #f8fafc; padding: 16px; border-radius: 10px; margin-bottom: 12px;",
-              HTML("GR = DE<sub>pathway</sub> / Total<sub>pathway</sub>")),
-            p(style = "color: #64748b; font-size: 12px; margin: 0;", "Gene Ratio: fraction of pathway genes that are DE")
+            div(style = "font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #0f172a; background: #f8fafc; padding: 14px; border-radius: 10px; margin-bottom: 10px;",
+              HTML("AGR = GR-UP + |GR-DOWN|")),
+            p(style = "color: #64748b; font-size: 11px; margin: 0 0 12px;", "Range of Change: total fraction of DE genes"),
+            div(style = "font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #0f172a; background: #f8fafc; padding: 14px; border-radius: 10px; margin-bottom: 10px;",
+              HTML("AFC = (1/n<sub>DE</sub>) &Sigma;|log<sub>2</sub>FC<sub>i</sub>|")),
+            p(style = "color: #64748b; font-size: 11px; margin: 0;", "Magnitude of Change: mean absolute log2 fold-change")
           )
         ),
 
@@ -2995,21 +2906,43 @@ ui <- dashboardPage(
         div(class = "reveal-right", style = "display: flex; align-items: center; gap: 48px; margin-bottom: 64px; flex-wrap: wrap-reverse;",
           div(style = "flex: 1; min-width: 280px; text-align: center;",
             HTML(paste0(
-              "<div style='padding: 20px;'>",
-              "<div style='display: flex; justify-content: center; gap: 4px; margin-bottom: 6px;'>",
-              "<div style='background: #2563eb; color: #fff; padding: 8px 20px; border-radius: 10px; font-size: 13px; font-weight: 600;'>Tier 1: Super-Pathway</div></div>",
-              "<div style='width: 2px; height: 20px; background: #e2e8f0; margin: 0 auto;'></div>",
-              "<div style='display: flex; justify-content: center; gap: 4px; margin-bottom: 6px;'>",
-              "<div style='background: #dbeafe; color: #1e40af; padding: 6px 14px; border-radius: 8px; font-size: 11px; font-weight: 500;'>Tier 2</div>",
-              "<div style='background: #dbeafe; color: #1e40af; padding: 6px 14px; border-radius: 8px; font-size: 11px; font-weight: 500;'>Tier 2</div>",
-              "<div style='background: #dbeafe; color: #1e40af; padding: 6px 14px; border-radius: 8px; font-size: 11px; font-weight: 500;'>Tier 2</div></div>",
-              "<div style='display: flex; justify-content: center; gap: 2px; margin-top: 6px;'>",
-              "<div style='background: #f1f5f9; color: #64748b; padding: 4px 8px; border-radius: 6px; font-size: 9px;'>Tier 3</div>",
-              "<div style='background: #f1f5f9; color: #64748b; padding: 4px 8px; border-radius: 6px; font-size: 9px;'>Tier 3</div>",
-              "<div style='background: #f1f5f9; color: #64748b; padding: 4px 8px; border-radius: 6px; font-size: 9px;'>Tier 3</div>",
-              "<div style='background: #f1f5f9; color: #64748b; padding: 4px 8px; border-radius: 6px; font-size: 9px;'>Tier 3</div>",
-              "<div style='background: #f1f5f9; color: #64748b; padding: 4px 8px; border-radius: 6px; font-size: 9px;'>Tier 3</div>",
-              "</div></div>"))
+              "<div style='padding: 24px 12px;'>",
+              # Tier 1: Root node
+              "<div style='display: inline-block; background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff; padding: 12px 32px; border-radius: 14px; font-size: 16px; font-weight: 700; box-shadow: 0 4px 14px rgba(37,99,235,0.25);'>Metabolism</div>",
+              "<div style='font-size: 10px; color: #94a3b8; letter-spacing: 0.08em; margin-top: 4px;'><span style='text-transform: uppercase; letter-spacing: 0.12em;'>Tier 1</span> &middot; Super-Pathway</div>",
+              # Vertical connector from Tier 1
+              "<div style='width: 2px; height: 20px; background: linear-gradient(to bottom, #3b82f6, #93c5fd); margin: 0 auto;'></div>",
+              # Horizontal branch bar
+              "<div style='position: relative; max-width: 320px; margin: 0 auto;'>",
+              "<div style='height: 2px; background: #93c5fd; margin: 0 16%;'></div>",
+              # Tier 2 row
+              "<div style='display: flex; justify-content: space-between;'>",
+              # Branch A
+              "<div style='text-align: center; flex: 1;'>",
+              "<div style='width: 2px; height: 16px; background: #93c5fd; margin: 0 auto;'></div>",
+              "<div style='background: #dbeafe; color: #1e40af; padding: 8px 14px; border-radius: 10px; font-size: 12px; font-weight: 600; display: inline-block;'>Lipid Metabolism</div>",
+              "<div style='font-size: 10px; color: #94a3b8; letter-spacing: 0.08em; margin-top: 3px;'><span style='text-transform: uppercase; letter-spacing: 0.12em;'>Tier 2</span> &middot; Sub-Pathway</div>",
+              "<div style='width: 2px; height: 14px; background: #cbd5e1; margin: 4px auto 0;'></div>",
+              "<div style='display: flex; gap: 5px; justify-content: center;'>",
+              "<div style='background: #f1f5f9; color: #475569; padding: 5px 9px; border-radius: 6px; font-size: 10px; font-weight: 500;'>FA Synthesis</div>",
+              "<div style='background: #f1f5f9; color: #475569; padding: 5px 9px; border-radius: 6px; font-size: 10px; font-weight: 500;'>Cholesterol</div>",
+              "</div>",
+              "<div style='font-size: 10px; color: #94a3b8; letter-spacing: 0.08em; margin-top: 3px;'><span style='text-transform: uppercase; letter-spacing: 0.12em;'>Tier 3</span> &middot; Pathway</div>",
+              "</div>",
+              # Branch B
+              "<div style='text-align: center; flex: 1;'>",
+              "<div style='width: 2px; height: 16px; background: #93c5fd; margin: 0 auto;'></div>",
+              "<div style='background: #dbeafe; color: #1e40af; padding: 8px 14px; border-radius: 10px; font-size: 12px; font-weight: 600; display: inline-block;'>Amino Acid</div>",
+              "<div style='font-size: 10px; color: #94a3b8; letter-spacing: 0.08em; margin-top: 3px;'><span style='text-transform: uppercase; letter-spacing: 0.12em;'>Tier 2</span> &middot; Sub-Pathway</div>",
+              "<div style='width: 2px; height: 14px; background: #cbd5e1; margin: 4px auto 0;'></div>",
+              "<div style='display: flex; gap: 5px; justify-content: center;'>",
+              "<div style='background: #f1f5f9; color: #475569; padding: 5px 9px; border-radius: 6px; font-size: 10px; font-weight: 500;'>Branched</div>",
+              "<div style='background: #f1f5f9; color: #475569; padding: 5px 9px; border-radius: 6px; font-size: 10px; font-weight: 500;'>Urea Cycle</div>",
+              "</div>",
+              "<div style='font-size: 10px; color: #94a3b8; letter-spacing: 0.08em; margin-top: 3px;'><span style='text-transform: uppercase; letter-spacing: 0.12em;'>Tier 3</span> &middot; Pathway</div>",
+              "</div>",
+              "</div></div>",
+              "</div>"))
           ),
           div(style = "flex: 1; min-width: 280px;",
             div(style = "display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; background: #eff6ff; border-radius: 12px; margin-bottom: 16px;",
@@ -3027,7 +2960,7 @@ ui <- dashboardPage(
               span(style = "color: #2563eb; font-size: 20px; font-weight: 800;", "5")),
             h3(style = "color: #0f172a; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 8px;", "Visualize & Explore"),
             p(style = "color: #64748b; font-size: 15px; line-height: 1.7; margin: 0;",
-              "Interactive heatmaps, lollipop plots, strip charts, and a hierarchical pathway browser. Explore results at every level, customize colors, and download publication-ready figures.")
+              "Scatter plots, heatmaps, lollipop charts, and a hierarchical pathway browser. Every visualization is interactive and publication-ready.")
           ),
           div(style = "flex: 1; min-width: 280px; display: flex; gap: 8px; justify-content: center;",
             div(style = "background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px 20px; text-align: center; flex: 1;",
@@ -3055,167 +2988,6 @@ ui <- dashboardPage(
               p(style = "color: #64748b; font-size: 13px; margin: 0;",
                 "Click any super-pathway to explore its sub-pathways")
             ),
-
-              HTML('
-              <!-- SVG removed — pipeline is now scroll-based steps above -->
-              <svg viewBox="0 0 1 1" xmlns="http://www.w3.org/2000/svg" style="display:none;">
-                <defs>
-                  <filter id="ds" x="-4%" y="-4%" width="108%" height="116%">
-                    <feDropShadow dx="0" dy="1" stdDeviation="2" flood-opacity="0.05"/>
-                  </filter>
-                  <filter id="pglow" x="-25%" y="-25%" width="150%" height="150%">
-                    <feDropShadow dx="0" dy="0" stdDeviation="10" flood-color="#60a5fa" flood-opacity="0.35"/>
-                  </filter>
-                </defs>
-
-                <style>
-                  .pipe-node { transform-box: fill-box; transform-origin: center; }
-                  @keyframes nodeReveal {
-                    0%  { opacity: 0; transform: scale(0.45); }
-                    65% { transform: scale(1.07); }
-                    100%{ opacity: 1; transform: scale(1); }
-                  }
-                  @keyframes connFade { from { opacity: 0; } to { opacity: 1; } }
-                  @keyframes labelUp {
-                    from { opacity: 0; transform: translateY(8px); }
-                    to   { opacity: 1; transform: translateY(0); }
-                  }
-                  .pn1 { animation: nodeReveal 0.7s cubic-bezier(0.34,1.56,0.64,1) 0.1s both; }
-                  .pn2 { animation: nodeReveal 0.7s cubic-bezier(0.34,1.56,0.64,1) 0.32s both; }
-                  .pn3 { animation: nodeReveal 0.7s cubic-bezier(0.34,1.56,0.64,1) 0.54s both; }
-                  .pn4 { animation: nodeReveal 0.7s cubic-bezier(0.34,1.56,0.64,1) 0.76s both; }
-                  .pn5 { animation: nodeReveal 0.7s cubic-bezier(0.34,1.56,0.64,1) 0.98s both; }
-                  .pc1 { animation: connFade 0.35s ease 0.22s both; }
-                  .pc2 { animation: connFade 0.35s ease 0.44s both; }
-                  .pc3 { animation: connFade 0.35s ease 0.66s both; }
-                  .pc4 { animation: connFade 0.35s ease 0.88s both; }
-                  .plbl { animation: labelUp 0.5s ease 1.15s both; }
-                  .pbdg { animation: labelUp 0.55s ease 1.35s both; }
-                </style>
-
-                <!-- ══════════════════════════════════════ -->
-                <!-- PART 1: PIPELINE FUNNEL (y: 10-250)   -->
-                <!-- ══════════════════════════════════════ -->
-
-                <!-- Tapered connectors between circles (drawn first, behind circles) -->
-                <g class="pc1">
-                  <path d="M 192,50 L 248,78 L 248,162 L 192,190" fill="#60a5fa" opacity="0.45"/>
-                  <path d="M 218,115 L 226,120 L 218,125" fill="none" stroke="#0f172a" stroke-width="1.5" opacity="0.18"/>
-                </g>
-                <g class="pc2">
-                  <path d="M 352,78 L 396,92 L 396,148 L 352,162" fill="#60a5fa" opacity="0.4"/>
-                  <path d="M 372,116 L 380,120 L 372,124" fill="none" stroke="#0f172a" stroke-width="1.5" opacity="0.15"/>
-                </g>
-                <g class="pc3">
-                  <path d="M 496,92 L 538,103 L 538,137 L 496,148" fill="#60a5fa" opacity="0.35"/>
-                  <path d="M 516,116 L 524,120 L 516,124" fill="none" stroke="#0f172a" stroke-width="1.5" opacity="0.12"/>
-                </g>
-                <g class="pc4">
-                  <path d="M 612,103 L 648,110 L 648,130 L 612,137" fill="#60a5fa" opacity="0.3"/>
-                  <path d="M 628,116 L 636,120 L 628,124" fill="none" stroke="#0f172a" stroke-width="1.5" opacity="0.1"/>
-                </g>
-
-                <!-- Circle 1: Transcriptomics (~20,000 genes) -->
-                <g class="pipe-node pn1" filter="url(#pglow)">
-                  <circle cx="110" cy="120" r="82" fill="#0f172a" opacity="0.95"/>
-                  <circle cx="110" cy="120" r="82" fill="none" stroke="#60a5fa" stroke-width="1.5" opacity="0.2"/>
-                  <g opacity="0.1" fill="#60a5fa">
-                    <circle cx="82" cy="88" r="1.5"/><circle cx="135" cy="75" r="1.3"/><circle cx="60" cy="110" r="1.4"/>
-                    <circle cx="148" cy="100" r="1.2"/><circle cx="95" cy="150" r="1.5"/><circle cx="125" cy="155" r="1.3"/>
-                    <circle cx="70" cy="138" r="1.4"/><circle cx="155" cy="130" r="1.2"/><circle cx="100" cy="68" r="1.3"/>
-                    <circle cx="140" cy="145" r="1.5"/><circle cx="75" cy="95" r="1.2"/><circle cx="128" cy="108" r="1.4"/>
-                    <circle cx="90" cy="125" r="1.3"/><circle cx="110" cy="90" r="1.5"/><circle cx="65" cy="125" r="1.2"/>
-                    <circle cx="145" cy="115" r="1.4"/><circle cx="88" cy="105" r="1.3"/><circle cx="120" cy="140" r="1.5"/>
-                    <circle cx="80" cy="72" r="1.2"/><circle cx="158" cy="118" r="1.3"/><circle cx="105" cy="160" r="1.4"/>
-                    <circle cx="130" cy="85" r="1.5"/><circle cx="72" cy="148" r="1.2"/><circle cx="115" cy="115" r="1.3"/>
-                    <circle cx="98" cy="78" r="1.4"/><circle cx="142" cy="128" r="1.3"/><circle cx="85" cy="160" r="1.2"/>
-                    <circle cx="160" cy="108" r="1.4"/><circle cx="68" cy="105" r="1.3"/><circle cx="120" cy="68" r="1.5"/>
-                    <circle cx="55" cy="120" r="1.2"/><circle cx="150" cy="90" r="1.4"/><circle cx="105" cy="145" r="1.3"/>
-                    <circle cx="80" cy="82" r="1.5"/><circle cx="138" cy="160" r="1.2"/><circle cx="92" cy="138" r="1.4"/>
-                  </g>
-                  <text x="110" y="114" text-anchor="middle" fill="#f1f5f9" font-size="18" font-weight="700">~20,000</text>
-                  <text x="110" y="132" text-anchor="middle" fill="#60a5fa" font-size="10" font-weight="500">genes</text>
-                </g>
-
-                <!-- Circle 2: DE Genes -->
-                <g class="pipe-node pn2" filter="url(#pglow)">
-                  <circle cx="300" cy="120" r="52" fill="#0f172a"/>
-                  <circle cx="300" cy="120" r="52" fill="none" stroke="#60a5fa" stroke-width="1.5" opacity="0.25"/>
-                  <g opacity="0.1" fill="#60a5fa">
-                    <circle cx="280" cy="95" r="1.3"/><circle cx="315" cy="88" r="1.4"/><circle cx="290" cy="140" r="1.3"/>
-                    <circle cx="320" cy="130" r="1.2"/><circle cx="275" cy="120" r="1.5"/><circle cx="310" cy="110" r="1.3"/>
-                    <circle cx="295" cy="100" r="1.4"/><circle cx="330" cy="118" r="1.2"/><circle cx="285" cy="148" r="1.3"/>
-                    <circle cx="308" cy="145" r="1.4"/><circle cx="270" cy="108" r="1.3"/><circle cx="325" cy="100" r="1.2"/>
-                  </g>
-                  <text x="300" y="116" text-anchor="middle" fill="#f1f5f9" font-size="15" font-weight="700">~3,500</text>
-                  <text x="300" y="132" text-anchor="middle" fill="#60a5fa" font-size="9" font-weight="500">DE genes</text>
-                </g>
-
-                <!-- Circle 3: Tier 3 Pathways -->
-                <g class="pipe-node pn3" filter="url(#pglow)">
-                  <circle cx="460" cy="120" r="36" fill="#0f172a"/>
-                  <circle cx="460" cy="120" r="36" fill="none" stroke="#60a5fa" stroke-width="1.5" opacity="0.3"/>
-                  <text x="460" y="117" text-anchor="middle" fill="#f1f5f9" font-size="13" font-weight="700">~2,600</text>
-                  <text x="460" y="131" text-anchor="middle" fill="#60a5fa" font-size="8" font-weight="500">pathways</text>
-                </g>
-
-                <!-- Circle 4: Sub-pathways -->
-                <g class="pipe-node pn4" filter="url(#pglow)">
-                  <circle cx="575" cy="120" r="22" fill="#0f172a"/>
-                  <circle cx="575" cy="120" r="22" fill="none" stroke="#60a5fa" stroke-width="1.5" opacity="0.4"/>
-                  <text x="575" y="124" text-anchor="middle" fill="#f1f5f9" font-size="11" font-weight="700">186</text>
-                </g>
-
-                <!-- Circle 5: Super-pathways -->
-                <g class="pipe-node pn5" filter="url(#pglow)">
-                  <circle cx="660" cy="120" r="14" fill="#0f172a"/>
-                  <circle cx="660" cy="120" r="14" fill="none" stroke="#60a5fa" stroke-width="1.5" opacity="0.6"/>
-                  <text x="660" y="124" text-anchor="middle" fill="#f1f5f9" font-size="9" font-weight="700">29</text>
-                </g>
-
-                <!-- Labels below circles -->
-                <g class="plbl">
-                  <text x="110" y="218" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="600">Transcriptomics</text>
-                  <text x="110" y="233" text-anchor="middle" fill="#64748b" font-size="9.5">RNA-seq / scRNA-seq</text>
-
-                  <text x="300" y="218" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="600">Significant DE Genes</text>
-                  <text x="300" y="233" text-anchor="middle" fill="#64748b" font-size="9.5">padj &lt; 0.05</text>
-
-                  <text x="460" y="218" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="600">Tier 3 Pathways</text>
-                  <text x="460" y="233" text-anchor="middle" fill="#64748b" font-size="9.5">Tier 3</text>
-
-                  <text x="575" y="218" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="600">Sub-pathways</text>
-                  <text x="575" y="233" text-anchor="middle" fill="#64748b" font-size="9.5">Tier 2</text>
-
-                  <text x="660" y="218" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="600">Super-pathways</text>
-                  <text x="660" y="233" text-anchor="middle" fill="#64748b" font-size="9.5">Tier 1</text>
-                </g>
-
-                <!-- Step labels between circles (above connectors) -->
-                <g class="plbl">
-                  <text x="218" y="58" text-anchor="middle" fill="#0f172a" font-size="9" font-weight="600" letter-spacing="0.03em">DE ANALYSIS</text>
-                  <text x="218" y="70" text-anchor="middle" fill="#64748b" font-size="8">DESeq2 &bull; limma &bull; edgeR</text>
-
-                  <text x="380" y="68" text-anchor="middle" fill="#0f172a" font-size="9" font-weight="600" letter-spacing="0.03em">PATHWAY MAPPING</text>
-                  <text x="380" y="80" text-anchor="middle" fill="#64748b" font-size="8">Reactome database</text>
-
-                  <text x="518" y="78" text-anchor="middle" fill="#0f172a" font-size="9" font-weight="600" letter-spacing="0.03em">GROUP</text>
-                  <text x="518" y="90" text-anchor="middle" fill="#64748b" font-size="8">3-tier hierarchy</text>
-
-                  <text x="618" y="88" text-anchor="middle" fill="#0f172a" font-size="9" font-weight="600" letter-spacing="0.03em">AGGREGATE</text>
-                  <text x="618" y="100" text-anchor="middle" fill="#64748b" font-size="8">Gene ratios</text>
-                </g>
-
-                <!-- Right-side summary badge -->
-                <g class="pbdg">
-                  <rect x="710" y="88" width="240" height="64" rx="16" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
-                  <text x="830" y="110" text-anchor="middle" fill="#0f172a" font-size="10" font-weight="700" letter-spacing="0.04em">SUPERPATHWAY ANALYSIS</text>
-                  <text x="830" y="125" text-anchor="middle" fill="#64748b" font-size="9">Complexity &#8594; Clarity</text>
-                  <text x="830" y="142" text-anchor="middle" fill="#64748b" font-size="8.5">GR-UP &amp; GR-DOWN at every level</text>
-                </g>
-
-              </svg>
-              '),
 
               # CSS for the interactive constellation
                 tags$style(HTML("
@@ -3498,7 +3270,7 @@ ui <- dashboardPage(
 
         # ── SECTION 4: CTA ──
         div(class = "reveal", style = "text-align: center; padding: 48px 20px; background: #ffffff; border-radius: 20px; border: 1px solid #e2e8f0;",
-          h3(style = "color: #0f172a; font-size: 24px; font-weight: 800; letter-spacing: -0.03em; margin: 0 0 12px;", "Ready to explore your data?"),
+          h3(style = "color: #0f172a; font-size: 24px; font-weight: 800; letter-spacing: -0.03em; margin: 0 0 12px;", "Your data has a story. Let's find it."),
           p(style = "color: #64748b; font-size: 15px; margin: 0 0 24px; max-width: 480px; margin-left: auto; margin-right: auto;",
             "Upload your differential expression results and discover the biological themes driving your transcriptomic changes."),
           tags$a(href = "#", onclick = "switchToTab('upload'); return false;",
@@ -3510,140 +3282,169 @@ ui <- dashboardPage(
         div(style = "height: 48px;"),
 
         # ── SECTION 5: Methodology & Credits ──
-        fluidRow(
+        div(
           class = "reveal",
-          box(
-            title = span(icon("calculator"), " Methodology"),
-            status = "primary",
-            solidHeader = TRUE,
-            width = 8,
+          style = "display: flex; gap: 24px; flex-wrap: wrap;",
 
-            div(class = "section-header", icon("chart-line"), "Gene Ratio Calculations"),
-            p("For each Tier 3 pathway, the following metrics are calculated:"),
+          # ── Left column: Methodology ──
+          div(style = "flex: 2; min-width: 420px;",
+            div(class = "methodology-card",
+              div(style = "display: flex; align-items: center; gap: 10px; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid #e2e8f0;",
+                icon("calculator", style = "color: #2563eb; font-size: 18px;"),
+                h3(style = "color: #0f172a; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; margin: 0;", "Methodology")
+              ),
 
-            h5(icon("arrow-up", style = "color: #e11d48;"), " 1. Upregulated Gene Ratio (GR-UP)"),
-            div(class = "equation-box",
-                span(class = "equation-label", "Eq. 1"),
-                HTML("GR-UP<sub>X</sub> = (# Upregulated Genes) / Pathway Size<sub>X</sub>")
-            ),
+              div(class = "section-header", icon("chart-line"), "Gene Ratio Calculations"),
+              p(style = "color: #64748b; font-size: 14px;", "For each pathway, the following metrics are calculated:"),
 
-            h5(icon("arrow-down", style = "color: #6366f1;"), " 2. Downregulated Gene Ratio (GR-DOWN)"),
-            div(class = "equation-box",
-                span(class = "equation-label", "Eq. 2"),
-                HTML("GR-DOWN<sub>X</sub> = (-1) &times; (# Downregulated Genes) / Pathway Size<sub>X</sub>")
-            ),
+              h5(icon("arrow-up", style = "color: #e11d48;"), " 1. Upregulated Gene Ratio (GR-UP)"),
+              div(class = "equation-box",
+                  span(class = "equation-label", "Eq. 1"),
+                  HTML("GR-UP<sub>X</sub> = n<sub>&uarr;</sub> / n<sub>X</sub>")
+              ),
 
-            h5(icon("equals", style = "color: #0f172a;"), " 3. Net Gene Ratio (GR)"),
-            div(class = "equation-box",
-                span(class = "equation-label", "Eq. 3"),
-                HTML("GR<sub>X</sub> = GR-UP<sub>X</sub> + GR-DOWN<sub>X</sub>")
-            ),
+              h5(icon("arrow-down", style = "color: #6366f1;"), " 2. Downregulated Gene Ratio (GR-DOWN)"),
+              div(class = "equation-box",
+                  span(class = "equation-label", "Eq. 2"),
+                  HTML("GR-DOWN<sub>X</sub> = &minus;n<sub>&darr;</sub> / n<sub>X</sub>")
+              ),
+              p(style = "font-size: 12px; color: #64748b; margin-top: -4px;",
+                HTML("n<sub>&uarr;</sub>, n<sub>&darr;</sub> = upregulated and downregulated DE genes in X; n<sub>X</sub> = pathway size")),
 
-            h5(icon("divide", style = "color: #0f172a;"), " 4. Mean Gene Ratio (MGR)"),
-            p("For super-pathways or sub-pathways (aggregated from Tier 3):"),
-            div(class = "equation-box",
-                span(class = "equation-label", "Eq. 4"),
-                HTML("MGR<sub>X</sub> = (&Sigma; GR<sub>Y</sub>) / n &nbsp;&nbsp; where {Y<sub>1</sub>, ..., Y<sub>n</sub>} &isin; X")
-            ),
+              h5(icon("equals", style = "color: #0f172a;"), " 3. Net Gene Ratio (GR)"),
+              div(class = "equation-box",
+                  span(class = "equation-label", "Eq. 3"),
+                  HTML("GR<sub>X</sub> = GR-UP<sub>X</sub> + GR-DOWN<sub>X</sub>")
+              ),
 
-            h5(icon("plus", style = "color: #0f172a;"), " 5. Sum of Gene Ratios (SGR)"),
-            div(class = "equation-box",
-                span(class = "equation-label", "Eq. 5"),
-                HTML("SGR<sub>X</sub> = &Sigma; GR<sub>Y</sub> &nbsp;&nbsp; where {Y<sub>1</sub>, ..., Y<sub>n</sub>} &isin; X")
-            ),
+              h5(icon("divide", style = "color: #0f172a;"), " 4. Mean Gene Ratio (MGR)"),
+              p(style = "color: #64748b; font-size: 14px;", "For super-pathways or sub-pathways (aggregated):"),
+              div(class = "equation-box",
+                  span(class = "equation-label", "Eq. 4"),
+                  HTML("MGR<sub>X</sub> = (1/n) &Sigma;<sub>j=1</sub><sup>n</sup> GR<sub>Y<sub>j</sub></sub> &nbsp;&nbsp; {Y<sub>1</sub>, ..., Y<sub>n</sub>} &sub; X")
+              ),
 
-            div(class = "section-header", icon("arrows-alt-h"), "Pathway Change Metrics"),
-            p("These metrics are plotted on the Pathway Change scatter:"),
+              h5(icon("plus", style = "color: #0f172a;"), " 5. Sum of Gene Ratios (SGR)"),
+              div(class = "equation-box",
+                  span(class = "equation-label", "Eq. 5"),
+                  HTML("SGR<sub>X</sub> = &Sigma;<sub>j=1</sub><sup>n</sup> GR<sub>Y<sub>j</sub></sub> &nbsp;&nbsp; {Y<sub>1</sub>, ..., Y<sub>n</sub>} &sub; X")
+              ),
 
-            h5(icon("ruler-horizontal", style = "color: #0f172a;"), " 6. Range of Change"),
-            div(class = "equation-box",
-                span(class = "equation-label", "Eq. 6"),
-                HTML("AGR<sub>X</sub> = GR-UP<sub>X</sub> + |GR-DOWN<sub>X</sub>| = DE genes<sub>X</sub> / PathwaySize<sub>X</sub>")
-            ),
-            p(style = "font-size: 12px; color: #64748b; margin-top: -4px;",
-              "Quantifies how broadly a pathway is affected (X-axis in Pathway Change scatter)."),
+              div(class = "section-header", icon("arrows-alt-h"), "Pathway Change Metrics"),
+              p(style = "color: #64748b; font-size: 14px;", "Plotted on the Pathway Change scatter:"),
 
-            h5(icon("weight-hanging", style = "color: #0f172a;"), " 7. Magnitude of Change"),
-            div(class = "equation-box",
-                span(class = "equation-label", "Eq. 7"),
-                HTML("AFC<sub>X</sub> = (&Sigma;|log2FC<sub>i</sub>|) / n<sub>DE</sub>")
-            ),
-            p(style = "font-size: 12px; color: #64748b; margin-top: -4px;",
-              "Quantifies average intensity of regulation among DE genes (Y-axis)."),
+              h5(icon("ruler-horizontal", style = "color: #0f172a;"), " 6. Range of Change (AGR)"),
+              div(class = "equation-box",
+                  span(class = "equation-label", "Eq. 6"),
+                  HTML("AGR<sub>X</sub> = GR-UP<sub>X</sub> + |GR-DOWN<sub>X</sub>|")
+              ),
+              p(style = "font-size: 12px; color: #64748b; margin-top: -4px;",
+                "Total fraction of pathway genes that are DE, regardless of direction (X-axis)."),
 
-            h5(icon("star", style = "color: #0f172a;"), " 8. Pathway Impact Score"),
-            div(class = "equation-box",
-                span(class = "equation-label", "Eq. 8"),
-                HTML("PIS<sub>X</sub> = AGR<sub>X</sub> &times; AFC<sub>X</sub>")
-            ),
-            p(style = "font-size: 12px; color: #64748b; margin-top: -4px;",
-              "Composite metric ranking pathways by both breadth and intensity of change. Used for default ranking in tables."),
+              h5(icon("weight-hanging", style = "color: #0f172a;"), " 7. Magnitude of Change (AFC)"),
+              div(class = "equation-box",
+                  span(class = "equation-label", "Eq. 7"),
+                  HTML("AFC<sub>X</sub> = (1/n<sub>DE</sub>) &Sigma;<sub>i=1</sub><sup>n<sub>DE</sub></sup> |log<sub>2</sub>FC<sub>i</sub>|")
+              ),
+              p(style = "font-size: 12px; color: #64748b; margin-top: -4px;",
+                HTML("Mean absolute log<sub>2</sub> fold-change of the n<sub>DE</sub> differentially expressed genes in pathway X (Y-axis).")),
 
-            div(class = "section-header", icon("filter"), "Filtering Criteria"),
-            p("Pathways are considered significantly changed if:"),
-            tags$ol(
-              tags$li("Pathway size >= minimum pathway size (default: 10 genes)"),
-              tags$li("At least minimum DE genes present (default: 2)"),
-              tags$li("GR-UP >= threshold OR |GR-DOWN| >= threshold (default: 0.2) \u2014 equivalently, AGR >= threshold in at least one direction")
-            ),
-            div(
-              style = "background: #fef2f2; border-left: 3px solid #e11d48; padding: 12px 15px; border-radius: 0 6px 6px 0; margin-top: 12px;",
-              tags$em(icon("info-circle", style = "color: #e11d48;"),
-                      " UP and DOWN gene ratios are filtered independently.")
-            ),
+              h5(icon("star", style = "color: #0f172a;"), " 8. Pathway Impact Score (PIS)"),
+              div(class = "equation-box",
+                  span(class = "equation-label", "Eq. 8"),
+                  HTML("PIS<sub>X</sub> = AGR<sub>X</sub> &times; AFC<sub>X</sub>")
+              ),
+              p(style = "font-size: 12px; color: #64748b; margin-top: -4px;",
+                "Composite score ranking pathways by both breadth and intensity of change."),
 
-            div(class = "section-header", icon("database"), "Data Source"),
-            p("Pathway annotations from the ",
-              tags$a(href = "https://reactome.org", "Reactome Pathway Database", target = "_blank",
-                     style = "color: #0f172a; font-weight: 600;"),
-              " (current version: 95). ",
-              tags$a(href = "https://reactome.org/PathwayBrowser/#/", "Explore Reactome",
-                     target = "_blank", style = "color: #0f172a;"))
+              div(class = "section-header", icon("filter"), "3-Stage Enrichment Pipeline"),
+              p(style = "color: #64748b; font-size: 14px;", "Pathways pass through three progressive filters:"),
+
+              # Stage 1
+              div(style = "background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px; margin-bottom: 10px;",
+                div(style = "display: flex; align-items: center; gap: 8px; margin-bottom: 6px;",
+                  span(style = "background: #2563eb; color: #fff; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 6px;", "STAGE 1"),
+                  span(style = "font-size: 13px; font-weight: 600; color: #0f172a;", "QC Cutoff")
+                ),
+                p(style = "font-size: 12px; color: #64748b; margin: 0;",
+                  "Pathway size \u2265 10 genes AND \u2265 2 DE genes. Fixed, non-adjustable gate.")
+              ),
+
+              # Stage 2
+              div(style = "background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px; margin-bottom: 10px;",
+                div(style = "display: flex; align-items: center; gap: 8px; margin-bottom: 6px;",
+                  span(style = "background: #2563eb; color: #fff; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 6px;", "STAGE 2"),
+                  span(style = "font-size: 13px; font-weight: 600; color: #0f172a;", "Enrichment Cutoff")
+                ),
+                p(style = "font-size: 12px; color: #64748b; margin: 0;",
+                  "AGR \u2265 0.2 AND AFC \u2265 0.5 (defaults, adjustable in Expert Settings).")
+              ),
+
+              # Stage 3
+              div(style = "background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px; margin-bottom: 16px;",
+                div(style = "display: flex; align-items: center; gap: 8px; margin-bottom: 6px;",
+                  span(style = "background: #2563eb; color: #fff; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 6px;", "STAGE 3"),
+                  span(style = "font-size: 13px; font-weight: 600; color: #0f172a;", "Pathway Prioritization")
+                ),
+                p(style = "font-size: 12px; color: #64748b; margin: 0;",
+                  "AGR AND AFC above the Nth percentile (default: 75th). Adjustable via slider.")
+              ),
+
+              div(class = "section-header", icon("database"), "Data Source"),
+              p(style = "color: #64748b; font-size: 14px;",
+                "Pathway annotations from the ",
+                tags$a(href = "https://reactome.org", "Reactome Pathway Database", target = "_blank",
+                       style = "color: #2563eb; font-weight: 600;"),
+                " (current version: 95). ",
+                tags$a(href = "https://reactome.org/PathwayBrowser/#/", "Explore Reactome",
+                       target = "_blank", style = "color: #2563eb;"))
+            )
           ),
 
-          # Right column: Developer info + Quick Start
-          column(
-            width = 4,
-            div(class = "developer-card",
-                h4(icon("university"), " Developed at"),
-                p(
-                  tags$a(href = "https://www.cvrc.virginia.edu/Owens/",
-                         "Gary K. Owens Laboratory", target = "_blank",
-                         style = "font-size: 1.1em; font-weight: 600;"),
-                  tags$br(),
-                  span(style = "color: #64748b;", "Robert M. Berne Cardiovascular Research Center"),
-                  tags$br(),
-                  span(style = "color: #64748b;", "University of Virginia")
-                ),
-                hr(),
-                h5(icon("users"), " Lead Developers"),
-                div(style = "margin: 12px 0;",
-                    p(style = "margin-bottom: 4px;", tags$b("Anita Salamon, PhD")),
-                    p(style = "font-size: 0.9em;",
-                      tags$a(href = "mailto:as3gd@virginia.edu", icon("envelope"), " as3gd@virginia.edu", target = "_blank"),
+          # ── Right column: Developer info + Citation ──
+          div(style = "flex: 1; min-width: 280px;",
+            div(class = "methodology-card",
+              div(style = "display: flex; align-items: center; gap: 10px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid #e2e8f0;",
+                icon("university", style = "color: #2563eb; font-size: 18px;"),
+                h3(style = "color: #0f172a; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; margin: 0;", "Developed at")
+              ),
+              p(style = "margin: 0 0 4px;",
+                tags$a(href = "https://www.cvrc.virginia.edu/Owens/",
+                       "Gary K. Owens Laboratory", target = "_blank",
+                       style = "font-size: 15px; font-weight: 600; color: #0f172a; text-decoration: none;")
+              ),
+              p(style = "color: #64748b; font-size: 13px; margin: 0 0 2px;", "Robert M. Berne Cardiovascular Research Center"),
+              p(style = "color: #64748b; font-size: 13px; margin: 0 0 20px;", "University of Virginia"),
+
+              div(style = "border-top: 1px solid #e2e8f0; padding-top: 16px; margin-bottom: 16px;",
+                h4(style = "color: #0f172a; font-size: 14px; font-weight: 600; margin: 0 0 12px;", icon("users", style = "color: #2563eb;"), " Lead Developers"),
+                div(style = "margin-bottom: 14px;",
+                    p(style = "margin: 0 0 4px; font-weight: 600; color: #0f172a; font-size: 14px;", "Anita Salamon, PhD"),
+                    p(style = "font-size: 13px; margin: 0; line-height: 1.8;",
+                      tags$a(href = "mailto:as3gd@virginia.edu", style = "color: #64748b; text-decoration: none;", icon("envelope", style = "color: #94a3b8; width: 14px;"), " as3gd@virginia.edu"),
                       tags$br(),
                       tags$a(href = "https://scholar.google.com/citations?user=5SLvIw0AAAAJ&hl=en&inst=13751854044476728232",
-                             icon("graduation-cap"), " Google Scholar", target = "_blank"))
+                             target = "_blank", style = "color: #64748b; text-decoration: none;", icon("graduation-cap", style = "color: #94a3b8; width: 14px;"), " Google Scholar"))
                 ),
-                div(style = "margin: 12px 0;",
-                    p(style = "margin-bottom: 4px;", tags$b("Vlad Serbulea, PhD")),
-                    p(style = "font-size: 0.9em;",
-                      tags$a(href = "mailto:vs9ck@virginia.edu", icon("envelope"), " vs9ck@virginia.edu", target = "_blank"),
+                div(style = "margin-bottom: 0;",
+                    p(style = "margin: 0 0 4px; font-weight: 600; color: #0f172a; font-size: 14px;", "Vlad Serbulea, PhD"),
+                    p(style = "font-size: 13px; margin: 0; line-height: 1.8;",
+                      tags$a(href = "mailto:vs9ck@virginia.edu", style = "color: #64748b; text-decoration: none;", icon("envelope", style = "color: #94a3b8; width: 14px;"), " vs9ck@virginia.edu"),
                       tags$br(),
                       tags$a(href = "https://scholar.google.com/citations?user=Jb7HzpMAAAAJ&hl=en&inst=13751854044476728232",
-                             icon("graduation-cap"), " Google Scholar", target = "_blank"))
+                             target = "_blank", style = "color: #64748b; text-decoration: none;", icon("graduation-cap", style = "color: #94a3b8; width: 14px;"), " Google Scholar"))
                 )
+              )
             ),
 
-            box(
-              title = span(icon("quote-left"), " Citation"),
-              status = "info",
-              solidHeader = TRUE,
-              width = 12,
-              collapsible = TRUE,
-              collapsed = TRUE,
-              p("If you use this tool in your research, please cite:"),
-              p(tags$em("[Citation information will be added upon publication]"))
+            # Citation card
+            div(class = "methodology-card", style = "margin-top: 16px;",
+              div(style = "display: flex; align-items: center; gap: 10px; margin-bottom: 12px;",
+                icon("quote-left", style = "color: #2563eb; font-size: 16px;"),
+                h4(style = "color: #0f172a; font-size: 16px; font-weight: 600; margin: 0;", "Citation")
+              ),
+              p(style = "color: #64748b; font-size: 13px; margin: 0 0 8px;", "If you use this tool in your research, please cite:"),
+              p(style = "color: #94a3b8; font-size: 13px; font-style: italic; margin: 0;", "[Citation information will be added upon publication]")
             )
           )
         )
@@ -3747,7 +3548,7 @@ ui <- dashboardPage(
                   tags$p(style = "color: #94a3b8; font-size: 11px; margin: 8px 0 4px;",
                     icon("shield-alt"), " Quality gate (fixed): pathway size ", HTML("&ge;"), " 10 genes, DE genes ", HTML("&ge;"), " 2"),
                   tags$p(style = "color: #94a3b8; font-size: 11px; margin: 0;",
-                    icon("filter"), " Enrichment floor (default): AGR ", HTML("&ge;"), " 0.2, AFC ", HTML("&ge;"), " 0.5")
+                    icon("filter"), " Enrichment cutoff (default): AGR ", HTML("&ge;"), " 0.2, AFC ", HTML("&ge;"), " 0.5")
                 )
               ),
               tags$details(
@@ -4018,7 +3819,7 @@ ui <- dashboardPage(
 
           div(class = "afc-plot-footnote",
             icon("info-circle", style = "opacity: 0.5;"),
-            " Each point is a pathway. X = fraction of pathway genes that are DE. Y = average |log2FC| of DE genes. See Methodology (Eq. 6\u20138). Size = DE gene count. ",
+            " Each point is a pathway. X = total fraction of DE genes (AGR). Y = mean absolute log2FC (AFC). See Methodology (Eq. 6\u20138). Size = DE gene count. ",
             span(style = "color: #94a3b8;", "Solid lines = enrichment cutoff. Dashed lines = percentile cutoffs.")
           ),
 
@@ -6004,7 +5805,7 @@ output$l1_net_heatmap <- renderPlotly({
     base <- rv$combined_all %>%
       dplyr::filter(!is.na(afc), !is.na(agr), agr > 0)
 
-    # Stage 2: enrichment floor
+    # Stage 2: enrichment cutoff
     enriched <- base %>%
       dplyr::filter(agr >= agr_floor, afc >= afc_floor)
 
@@ -7019,7 +6820,7 @@ output$l1_net_heatmap <- renderPlotly({
         # Stage 1: QC gate (pathway_size >= 10, DE >= 2) — always TRUE if in combined_all
         s1_pass <- TRUE
 
-        # Stage 2: Enrichment floor
+        # Stage 2: Enrichment cutoff
         s2_pass <- !is.na(pw_agr) && !is.na(pw_afc) && pw_agr >= agr_floor && pw_afc >= afc_floor
 
         # Stage 3: Percentile — compute cutoffs from the current group's enriched data

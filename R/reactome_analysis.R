@@ -81,8 +81,8 @@ load_prebuilt_reactome <- function(version, species, base_dir = NULL) {
 #' @param cache_dir Character. Directory to cache Reactome data (default: package cache)
 #' @param output_dir Character. Directory for output files (default: current directory)
 #' @param max_pathway_size Integer. Maximum genes per pathway (default: NULL, no limit)
-#' @param agr_threshold Numeric. Minimum AGR for enrichment floor (default: 0.2).
-#' @param afc_threshold Numeric. Minimum AFC for enrichment floor (default: 0.5).
+#' @param agr_threshold Numeric. Minimum AGR for enrichment cutoff (default: 0.2).
+#' @param afc_threshold Numeric. Minimum AFC for enrichment cutoff (default: 0.5).
 #' @param group_name Character. Name for this analysis group (default: "Analysis")
 #' @param force_download Logical. Force re-download of Reactome data (default: FALSE)
 #'

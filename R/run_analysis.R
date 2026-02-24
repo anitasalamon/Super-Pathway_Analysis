@@ -132,7 +132,7 @@ run_superpathway_analysis <- function(config) {
     full_pathway_table = databases$full_pathway_table
   )
 
-  # Filter pathways (quality gate + enrichment floor)
+  # Filter pathways (quality gate + enrichment cutoff)
   pathway_results_filtered <- filter_pathways(
     pathway_level = pathway_level,
     agr_threshold = config$agr_threshold,
