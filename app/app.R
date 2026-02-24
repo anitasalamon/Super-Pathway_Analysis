@@ -240,6 +240,63 @@ ui <- dashboardPage(
           font-weight: 600;
         }
 
+        /* Nav dropdown panels for Step 3/4 */
+        .top-nav-dropdown-wrap {
+          position: relative;
+        }
+        .top-nav-dropdown {
+          display: none;
+          position: absolute;
+          top: 100%;
+          left: 50%;
+          transform: translateX(-50%);
+          background: #1e293b;
+          border: 1px solid #334155;
+          border-radius: 8px;
+          padding: 6px 0;
+          min-width: 170px;
+          z-index: 10001;
+          box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+        }
+        .top-nav-dropdown-wrap:hover .top-nav-dropdown,
+        .top-nav-dropdown-wrap.open .top-nav-dropdown {
+          display: block;
+        }
+        .top-nav-dropdown a {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          padding: 8px 16px;
+          color: #94a3b8;
+          font-size: 13px;
+          font-weight: 500;
+          text-decoration: none;
+          white-space: nowrap;
+          transition: background 0.1s, color 0.1s;
+        }
+        .top-nav-dropdown a:hover {
+          background: #334155;
+          color: #f1f5f9;
+          text-decoration: none;
+        }
+        .top-nav-dropdown a i {
+          width: 16px;
+          text-align: center;
+          font-size: 12px;
+          opacity: 0.7;
+        }
+
+        /* File format details toggle */
+        #file-format-details > summary::-webkit-details-marker { display: none; }
+        #file-format-details > summary::marker { display: none; content: ''; }
+        #file-format-details[open] > summary .expand-hint { display: none; }
+
+        /* Success banner button hover */
+        #upload-success-banner a:hover {
+          filter: brightness(1.15);
+          text-decoration: none !important;
+        }
+
         /* --- Content Area --- */
         .content-wrapper {
           background: #f1f5f9 !important;
@@ -636,24 +693,34 @@ ui <- dashboardPage(
           right: 24px;
           left: auto;
           transform: none;
-          background: #0f172a;
-          color: #f1f5f9;
-          border: 1px solid rgba(255,255,255,0.1);
+          background: #ffffff;
+          color: #0f172a;
+          border: 1px solid #e2e8f0;
+          border-left: 4px solid #2563eb;
           border-radius: 12px;
-          padding: 16px 20px;
-          box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25);
-          font-size: 13px;
-          max-width: 380px;
+          padding: 20px 24px;
+          box-shadow: 0 20px 40px -8px rgba(0,0,0,0.15), 0 4px 12px rgba(0,0,0,0.08);
+          font-size: 14px;
+          max-width: 440px;
+          min-width: 320px;
+          z-index: 99999;
         }
-        .shiny-notification-close { color: #64748b; }
+        .shiny-notification .shiny-notification-content-text {
+          font-weight: 500;
+          letter-spacing: -0.01em;
+        }
+        .shiny-notification-close { color: #94a3b8; font-size: 16px; }
+        .shiny-notification-close:hover { color: #0f172a; }
         .progress-bar {
-          background: #0f172a;
+          background: linear-gradient(90deg, #2563eb, #60a5fa);
           border-radius: 9999px;
+          transition: width 0.4s ease;
         }
         .progress {
-          background: rgba(255,255,255,0.1);
+          background: #e2e8f0;
           border-radius: 9999px;
           height: 6px;
+          margin-top: 8px;
         }
 
         /* --- Verbatim/Code Output --- */
@@ -1498,6 +1565,26 @@ ui <- dashboardPage(
           // Scroll to top
           window.scrollTo(0, 0);
         }
+
+        // Switch visualization sub-tab within a tabBox
+        function switchVizTab(tabBoxId, tabValue) {
+          // Close any open dropdown
+          $('.top-nav-dropdown-wrap').removeClass('open');
+          // Small delay to let the page tab switch complete first
+          setTimeout(function() {
+            var tabLink = $('#' + tabBoxId + ' a[data-value=\"' + tabValue + '\"]');
+            if (tabLink.length) {
+              tabLink.tab('show');
+            }
+          }, 100);
+        }
+
+        // Close nav dropdowns when clicking elsewhere
+        $(document).on('click', function(e) {
+          if (!$(e.target).closest('.top-nav-dropdown-wrap').length) {
+            $('.top-nav-dropdown-wrap').removeClass('open');
+          }
+        });
         // Make the header logo navigate to Home
         $(document).on('click', '.main-header .logo', function(e) {
           e.preventDefault();
@@ -2447,12 +2534,32 @@ ui <- dashboardPage(
         tags$a(href = "#", onclick = "switchToTab('afc_scatter'); return false;",
                class = "top-nav-item", `data-tab` = "afc_scatter",
                span(class = "top-nav-step", "Step 2"), "Pathway Change"),
-        tags$a(href = "#", onclick = "switchToTab('heatmap_level1'); return false;",
-               class = "top-nav-item", `data-tab` = "heatmap_level1",
-               span(class = "top-nav-step", "Step 3"), "Super-Pathways"),
-        tags$a(href = "#", onclick = "switchToTab('heatmap_level2'); return false;",
-               class = "top-nav-item", `data-tab` = "heatmap_level2",
-               span(class = "top-nav-step", "Step 4"), "Sub-pathways"),
+        div(class = "top-nav-dropdown-wrap",
+          tags$a(href = "#", onclick = "switchToTab('heatmap_level1'); return false;",
+                 class = "top-nav-item", `data-tab` = "heatmap_level1",
+                 span(class = "top-nav-step", "Step 3"), "Super-Pathways"),
+          div(class = "top-nav-dropdown",
+            tags$a(href = "#", onclick = "switchToTab('heatmap_level1'); switchVizTab('l1_viz_tabs','strip'); return false;",
+                   icon("braille"), "Faceted Strip"),
+            tags$a(href = "#", onclick = "switchToTab('heatmap_level1'); switchVizTab('l1_viz_tabs','heatmap'); return false;",
+                   icon("th"), "Heatmap")
+          )
+        ),
+        div(class = "top-nav-dropdown-wrap",
+          tags$a(href = "#", onclick = "switchToTab('heatmap_level2'); return false;",
+                 class = "top-nav-item", `data-tab` = "heatmap_level2",
+                 span(class = "top-nav-step", "Step 4"), "Sub-pathways"),
+          div(class = "top-nav-dropdown",
+            tags$a(href = "#", onclick = "switchToTab('heatmap_level2'); switchVizTab('l2_viz_tabs','strip'); return false;",
+                   icon("braille"), "Faceted Strip"),
+            tags$a(href = "#", onclick = "switchToTab('heatmap_level2'); switchVizTab('l2_viz_tabs','heatmap'); return false;",
+                   icon("th"), "Heatmap"),
+            tags$a(href = "#", onclick = "switchToTab('heatmap_level2'); switchVizTab('l2_viz_tabs','lollipop'); return false;",
+                   icon("chart-bar"), "Grouped Lollipop"),
+            tags$a(href = "#", onclick = "switchToTab('heatmap_level2'); switchVizTab('l2_viz_tabs','circular'); return false;",
+                   icon("circle-notch"), "Circular")
+          )
+        ),
         tags$a(href = "#", onclick = "switchToTab('lollipop'); return false;",
                class = "top-nav-item", `data-tab` = "lollipop",
                span(class = "top-nav-step", "Step 5"), "Lollipop Plots"),
@@ -3345,7 +3452,28 @@ ui <- dashboardPage(
       tabItem(
         tabName = "upload",
 
-        # Step 1: Context — What is a DE file?
+        # Success banner (hidden until analysis completes, shown via JS)
+        div(
+          id = "upload-success-banner",
+          style = "display: none;",
+          div(
+            style = "background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%); border-radius: 16px; padding: 32px 36px; margin-bottom: 24px; color: #fff; position: relative;",
+            # Species / Version / Date badges (top-right)
+            uiOutput("success_meta_badges"),
+            div(style = "display: flex; align-items: center; gap: 12px; margin-bottom: 16px;",
+              icon("check-circle", style = "font-size: 28px; color: #34d399;"),
+              h3(style = "margin: 0; font-weight: 700; font-size: 22px; color: #fff;", "Analysis Complete")
+            ),
+            uiOutput("success_group_summary"),
+            tags$a(
+              href = "#", onclick = "switchToTab('afc_scatter'); return false;",
+              style = "display: flex; align-items: center; justify-content: center; gap: 10px; background: #2563eb; color: #fff; padding: 10px 0; border-radius: 10px; font-size: 14px; font-weight: 600; text-decoration: none; transition: background 0.15s; width: 100%; margin-top: 20px;",
+              icon("chart-area"), "Explore Changed Pathways", icon("arrow-right", style = "margin-left: 4px;")
+            )
+          )
+        ),
+
+        # Page header
         fluidRow(
           column(
             width = 12,
@@ -3374,8 +3502,6 @@ ui <- dashboardPage(
               placeholder = "CSV, Excel, or TSV"
             ),
 
-            hr(),
-
             textInput(
               "group_names",
               "Group labels (optional):",
@@ -3385,7 +3511,7 @@ ui <- dashboardPage(
 
             hr(),
 
-            # Analysis settings (moved from sidebar)
+            # Analysis settings
             fluidRow(
               column(width = 6,
                 selectInput(
@@ -3449,105 +3575,112 @@ ui <- dashboardPage(
             )
           ),
 
-          # Middle: What your file should look like
-          box(
-            title = span(icon("table"), " Expected File Format"),
+          # Right: File format reference (collapsible)
+          column(
             width = 7,
-
-            p(style = "color: #64748b; font-size: 13px; margin-bottom: 14px;",
-              "Your file should be the output of a differential expression tool. Each row is a gene, with columns for gene name, fold change, and significance."),
-
-            # Example table
             div(
-              style = "overflow-x: auto; margin-bottom: 16px;",
-              HTML('
-                <table style="width: 100%; border-collapse: collapse; font-size: 12.5px; font-family: JetBrains Mono, monospace;">
-                  <thead>
-                    <tr style="border-bottom: 2px solid #e2e8f0;">
-                      <th style="padding: 8px 12px; text-align: left; color: #0f172a; font-weight: 600;">gene</th>
-                      <th style="padding: 8px 12px; text-align: right; color: #0f172a; font-weight: 600;">log2FC</th>
-                      <th style="padding: 8px 12px; text-align: right; color: #0f172a; font-weight: 600;">padj</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr style="border-bottom: 1px solid #f8fafc;">
-                      <td style="padding: 7px 12px; color: #0f172a;">Acta2</td>
-                      <td style="padding: 7px 12px; text-align: right; color: #e11d48;">2.45</td>
-                      <td style="padding: 7px 12px; text-align: right; color: #64748b;">0.0003</td>
-                    </tr>
-                    <tr style="border-bottom: 1px solid #f8fafc;">
-                      <td style="padding: 7px 12px; color: #0f172a;">Myh11</td>
-                      <td style="padding: 7px 12px; text-align: right; color: #6366f1;">-1.82</td>
-                      <td style="padding: 7px 12px; text-align: right; color: #64748b;">0.0120</td>
-                    </tr>
-                    <tr style="border-bottom: 1px solid #f8fafc;">
-                      <td style="padding: 7px 12px; color: #0f172a;">Fn1</td>
-                      <td style="padding: 7px 12px; text-align: right; color: #e11d48;">3.10</td>
-                      <td style="padding: 7px 12px; text-align: right; color: #64748b;">0.0001</td>
-                    </tr>
-                    <tr>
-                      <td style="padding: 7px 12px; color: #0f172a;">Lgals3</td>
-                      <td style="padding: 7px 12px; text-align: right; color: #e11d48;">1.67</td>
-                      <td style="padding: 7px 12px; text-align: right; color: #64748b;">0.0410</td>
-                    </tr>
-                  </tbody>
-                </table>
-              ')
-            ),
+              style = "background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0; margin-bottom: 20px;",
+              tags$details(
+                id = "file-format-details",
+                open = NA,
+                style = "padding: 0;",
+                tags$summary(
+                  style = "padding: 16px 20px; font-weight: 600; color: #0f172a; font-size: 14px; cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px;",
+                  icon("table", style = "color: #64748b;"),
+                  "Expected File Format",
+                  span(style = "margin-left: auto; color: #94a3b8; font-size: 11px; font-weight: 400;", "click to expand")
+                ),
+                div(
+                  style = "padding: 0 20px 20px;",
+                  p(style = "color: #64748b; font-size: 13px; margin-bottom: 14px;",
+                    "Your file should be the output of a differential expression tool. Each row is a gene, with columns for gene name, fold change, and significance."),
 
-            # Accepted column names
-            div(
-              style = "background: #f8fafc; border: none; border-radius: 10px; padding: 16px 20px;",
-              p(style = "font-weight: 600; color: #0f172a; font-size: 13px; margin-bottom: 10px;",
-                icon("check-circle", style = "color: #059669; margin-right: 4px;"),
-                "Accepted column names (auto-detected)"),
-              fluidRow(
-                column(width = 4,
-                  p(style = "font-size: 11.5px; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; font-weight: 600;", "Gene"),
-                  p(style = "font-size: 12.5px; color: #475569; font-family: 'JetBrains Mono', monospace; line-height: 1.8; margin: 0;",
-                    "gene, symbol, gene_symbol, Gene, SYMBOL, mgi_symbol, gene_name")
-                ),
-                column(width = 4,
-                  p(style = "font-size: 11.5px; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; font-weight: 600;", "Log2 Fold Change"),
-                  p(style = "font-size: 12.5px; color: #475569; font-family: 'JetBrains Mono', monospace; line-height: 1.8; margin: 0;",
-                    "log2FC, log2FoldChange, avg_log2FC, logFC, FC*")
-                ),
-                column(width = 4,
-                  p(style = "font-size: 11.5px; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; font-weight: 600;", "Adjusted P-value"),
-                  p(style = "font-size: 12.5px; color: #475569; font-family: 'JetBrains Mono', monospace; line-height: 1.8; margin: 0;",
-                    "padj, p_val_adj, FDR, adj.P.Val, qvalue, p.adjust")
+                  # Example table
+                  div(
+                    style = "overflow-x: auto; margin-bottom: 16px;",
+                    HTML('
+                      <table style="width: 100%; border-collapse: collapse; font-size: 12.5px; font-family: JetBrains Mono, monospace;">
+                        <thead>
+                          <tr style="border-bottom: 2px solid #e2e8f0;">
+                            <th style="padding: 8px 12px; text-align: left; color: #0f172a; font-weight: 600;">gene</th>
+                            <th style="padding: 8px 12px; text-align: right; color: #0f172a; font-weight: 600;">log2FC</th>
+                            <th style="padding: 8px 12px; text-align: right; color: #0f172a; font-weight: 600;">padj</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr style="border-bottom: 1px solid #f1f5f9;">
+                            <td style="padding: 7px 12px; color: #0f172a;">Acta2</td>
+                            <td style="padding: 7px 12px; text-align: right; color: #e11d48;">2.45</td>
+                            <td style="padding: 7px 12px; text-align: right; color: #64748b;">0.0003</td>
+                          </tr>
+                          <tr style="border-bottom: 1px solid #f1f5f9;">
+                            <td style="padding: 7px 12px; color: #0f172a;">Myh11</td>
+                            <td style="padding: 7px 12px; text-align: right; color: #6366f1;">-1.82</td>
+                            <td style="padding: 7px 12px; text-align: right; color: #64748b;">0.0120</td>
+                          </tr>
+                          <tr style="border-bottom: 1px solid #f1f5f9;">
+                            <td style="padding: 7px 12px; color: #0f172a;">Fn1</td>
+                            <td style="padding: 7px 12px; text-align: right; color: #e11d48;">3.10</td>
+                            <td style="padding: 7px 12px; text-align: right; color: #64748b;">0.0001</td>
+                          </tr>
+                          <tr>
+                            <td style="padding: 7px 12px; color: #0f172a;">Lgals3</td>
+                            <td style="padding: 7px 12px; text-align: right; color: #e11d48;">1.67</td>
+                            <td style="padding: 7px 12px; text-align: right; color: #64748b;">0.0410</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    ')
+                  ),
+
+                  # Accepted column names
+                  div(
+                    style = "background: #f8fafc; border-radius: 8px; padding: 14px 16px;",
+                    p(style = "font-weight: 600; color: #0f172a; font-size: 12px; margin-bottom: 8px;",
+                      icon("check-circle", style = "color: #059669; margin-right: 4px;"),
+                      "Accepted column names (auto-detected)"),
+                    fluidRow(
+                      column(width = 4,
+                        p(style = "font-size: 10px; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px; font-weight: 600;", "Gene"),
+                        p(style = "font-size: 11px; color: #475569; font-family: 'JetBrains Mono', monospace; line-height: 1.7; margin: 0;",
+                          "gene, symbol, gene_symbol, Gene, SYMBOL, mgi_symbol, gene_name")
+                      ),
+                      column(width = 4,
+                        p(style = "font-size: 10px; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px; font-weight: 600;", "Log2 Fold Change"),
+                        p(style = "font-size: 11px; color: #475569; font-family: 'JetBrains Mono', monospace; line-height: 1.7; margin: 0;",
+                          "log2FC, log2FoldChange, avg_log2FC, logFC, FC*")
+                      ),
+                      column(width = 4,
+                        p(style = "font-size: 10px; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px; font-weight: 600;", "Adjusted P-value"),
+                        p(style = "font-size: 11px; color: #475569; font-family: 'JetBrains Mono', monospace; line-height: 1.7; margin: 0;",
+                          "padj, p_val_adj, FDR, adj.P.Val, qvalue, p.adjust")
+                      )
+                    )
+                  ),
+
+                  div(
+                    style = "margin-top: 12px; background: #f8fafc; border-left: 3px solid #0f172a; padding: 10px 14px; border-radius: 0 8px 8px 0;",
+                    p(style = "color: #475569; font-size: 12px; margin: 0;",
+                      icon("info-circle", style = "color: #0f172a; margin-right: 4px;"),
+                      "Positive log2FC = upregulated, negative = downregulated. ",
+                      "Adjusted p-value column is required \u2014 genes are filtered by padj < 0.05."),
+                    p(style = "color: #64748b; font-size: 11px; margin: 4px 0 0 0; font-style: italic;",
+                      "*FC and foldchange columns are automatically converted to log2 scale.")
+                  )
                 )
               )
             ),
 
+            # Analysis log (inline, no box wrapper)
             div(
-              style = "margin-top: 14px; background: #f8fafc; border-left: 3px solid #0f172a; padding: 10px 14px; border-radius: 0 8px 8px 0;",
-              p(style = "color: #475569; font-size: 12.5px; margin: 0;",
-                icon("info-circle", style = "color: #0f172a; margin-right: 4px;"),
-                "Positive log2FC = upregulated, negative = downregulated. ",
-                "Adjusted p-value column is required \u2014 genes are filtered by padj < 0.05."),
-              p(style = "color: #64748b; font-size: 11.5px; margin: 6px 0 0 0; font-style: italic;",
-                "*FC and foldchange columns are automatically converted to log2 scale.")
-            )
-          )
-        ),
-
-        # Analysis status
-        fluidRow(
-          box(
-            title = span(icon("terminal"), " Analysis Log"),
-            width = 12,
-            collapsible = TRUE,
-
-            fluidRow(
-              column(
-                width = 8,
-                uiOutput("analysis_log")
+              id = "analysis-log-section",
+              style = "background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 20px; margin-bottom: 20px;",
+              div(
+                style = "display: flex; align-items: center; gap: 8px; margin-bottom: 12px;",
+                icon("terminal", style = "color: #64748b;"),
+                span(style = "font-weight: 600; color: #0f172a; font-size: 14px;", "Analysis Log")
               ),
-              column(
-                width = 4,
-                uiOutput("analysis_summary_boxes")
-              )
+              uiOutput("analysis_log")
             )
           )
         ),
@@ -3904,7 +4037,41 @@ ui <- dashboardPage(
             id = "l1_viz_tabs",
             width = 12,
 
-            # Tab 1: Heatmap
+            # Tab 1: Faceted Strip Plot
+            tabPanel(
+              title = span(icon("braille"), " Faceted Strip"),
+              value = "strip",
+
+              fluidRow(
+                column(
+                  width = 3,
+                  sliderInput(
+                    "l1_strip_height",
+                    "Plot Height (px):",
+                    min = 400, max = 1200, value = 600, step = 50
+                  )
+                ),
+                column(
+                  width = 3,
+                  sliderInput(
+                    "l1_strip_width",
+                    "Plot Width (px):",
+                    min = 600, max = 1600, value = 1000, step = 50
+                  )
+                ),
+                column(
+                  width = 3,
+                  div(
+                    style = "margin-top: 25px;",
+                    downloadButton("download_l1_strip_pdf", "Download PDF",
+                                   class = "btn-primary")
+                  )
+                )
+              ),
+              uiOutput("l1_strip_plot_ui")
+            ),
+
+            # Tab 2: Heatmap
             tabPanel(
               title = span(icon("th"), " Heatmap"),
               value = "heatmap",
@@ -3984,40 +4151,6 @@ ui <- dashboardPage(
                   uiOutput("l1_down_heatmap_ui")
                 )
               )
-            ),
-
-            # Tab 2: Faceted Strip Plot
-            tabPanel(
-              title = span(icon("braille"), " Faceted Strip"),
-              value = "strip",
-
-              fluidRow(
-                column(
-                  width = 3,
-                  sliderInput(
-                    "l1_strip_height",
-                    "Plot Height (px):",
-                    min = 400, max = 1200, value = 600, step = 50
-                  )
-                ),
-                column(
-                  width = 3,
-                  sliderInput(
-                    "l1_strip_width",
-                    "Plot Width (px):",
-                    min = 600, max = 1600, value = 1000, step = 50
-                  )
-                ),
-                column(
-                  width = 3,
-                  div(
-                    style = "margin-top: 25px;",
-                    downloadButton("download_l1_strip_pdf", "Download PDF",
-                                   class = "btn-primary")
-                  )
-                )
-              ),
-              uiOutput("l1_strip_plot_ui")
             )
           )
         )
@@ -4076,7 +4209,41 @@ ui <- dashboardPage(
             id = "l2_viz_tabs",
             width = 12,
 
-            # Tab 1: Heatmap
+            # Tab 1: Faceted Strip Plot
+            tabPanel(
+              title = span(icon("braille"), " Faceted Strip"),
+              value = "strip",
+
+              fluidRow(
+                column(
+                  width = 3,
+                  sliderInput(
+                    "l2_strip_height",
+                    "Plot Height (px):",
+                    min = 400, max = 1200, value = 600, step = 50
+                  )
+                ),
+                column(
+                  width = 3,
+                  sliderInput(
+                    "l2_strip_width",
+                    "Plot Width (px):",
+                    min = 600, max = 1600, value = 1000, step = 50
+                  )
+                ),
+                column(
+                  width = 3,
+                  div(
+                    style = "margin-top: 25px;",
+                    downloadButton("download_strip_pdf", "Download PDF",
+                                   class = "btn-primary")
+                  )
+                )
+              ),
+              uiOutput("l2_strip_plot_ui")
+            ),
+
+            # Tab 2: Heatmap
             tabPanel(
               title = span(icon("th"), " Heatmap"),
               value = "heatmap",
@@ -4158,7 +4325,7 @@ ui <- dashboardPage(
               )
             ),
 
-            # Tab 2: Grouped Lollipop Plot
+            # Tab 3: Grouped Lollipop Plot
             tabPanel(
               title = span(icon("chart-bar"), " Grouped Lollipop"),
               value = "lollipop",
@@ -4173,40 +4340,6 @@ ui <- dashboardPage(
                 )
               ),
               plotlyOutput("l2_grouped_lollipop", height = "800px")
-            ),
-
-            # Tab 3: Faceted Strip Plot
-            tabPanel(
-              title = span(icon("braille"), " Faceted Strip"),
-              value = "strip",
-
-              fluidRow(
-                column(
-                  width = 3,
-                  sliderInput(
-                    "l2_strip_height",
-                    "Plot Height (px):",
-                    min = 400, max = 1200, value = 600, step = 50
-                  )
-                ),
-                column(
-                  width = 3,
-                  sliderInput(
-                    "l2_strip_width",
-                    "Plot Width (px):",
-                    min = 600, max = 1600, value = 1000, step = 50
-                  )
-                ),
-                column(
-                  width = 3,
-                  div(
-                    style = "margin-top: 25px;",
-                    downloadButton("download_strip_pdf", "Download PDF",
-                                   class = "btn-primary")
-                  )
-                )
-              ),
-              uiOutput("l2_strip_plot_ui")
             ),
 
             # Tab 4: Circular Plot
@@ -4537,10 +4670,10 @@ server <- function(input, output, session) {
 
     rv$de_data <- de_list
 
-    # Update group names
-    if (nchar(input$group_names) > 0) {
+    # Apply custom group labels if provided
+    if (nchar(trimws(input$group_names)) > 0) {
       custom_names <- trimws(strsplit(input$group_names, ",")[[1]])
-      if (length(custom_names) == length(de_list)) {
+      if (length(custom_names) == length(rv$de_data)) {
         names(rv$de_data) <- custom_names
       }
     }
@@ -4553,6 +4686,21 @@ server <- function(input, output, session) {
       type = "message"
     )
   })
+
+  # Re-apply group labels when user changes the input after uploading
+  observeEvent(input$group_names, {
+    req(rv$de_data)
+    label_text <- trimws(input$group_names)
+
+    if (nchar(label_text) > 0) {
+      custom_names <- trimws(strsplit(label_text, ",")[[1]])
+      if (length(custom_names) == length(rv$de_data)) {
+        names(rv$de_data) <- custom_names
+        rv$groups <- custom_names
+        rv$group_colors <- setNames(default_group_colors[seq_along(rv$groups)], rv$groups)
+      }
+    }
+  }, ignoreInit = TRUE)
 
   # Preview uploaded data
   output$uploaded_preview <- DT::renderDataTable({
@@ -4578,6 +4726,17 @@ server <- function(input, output, session) {
   observeEvent(input$run_analysis, {
     req(rv$de_data)
 
+    # Re-apply custom group labels at analysis time (in case user typed them after upload)
+    label_text <- trimws(input$group_names)
+    if (nchar(label_text) > 0) {
+      custom_names <- trimws(strsplit(label_text, ",")[[1]])
+      if (length(custom_names) == length(rv$de_data)) {
+        names(rv$de_data) <- custom_names
+        rv$groups <- custom_names
+        rv$group_colors <- setNames(default_group_colors[seq_along(rv$groups)], rv$groups)
+      }
+    }
+
     rv$log_messages <- ""
     rv$analysis_complete <- FALSE
     rv$analysis_success <- FALSE
@@ -4587,6 +4746,13 @@ server <- function(input, output, session) {
 
       all_results <- list()
       std_de_list <- list()
+
+      # Log species and version at start
+      species_label <- tools::toTitleCase(input$species)
+      version_label <- input$reactome_version
+      rv$log_messages <- paste0(
+        "Species: ", species_label, " | Reactome ", version_label,
+        " | ", format(Sys.Date(), "%B %d, %Y"))
 
       n_groups <- length(rv$de_data)
 
@@ -4616,6 +4782,17 @@ server <- function(input, output, session) {
             std_result <- process_de_dataframe(de_data,
               padj_threshold = input$padj_threshold, group_name = group_name)
             std_de_list[[group_name]] <- std_result[[group_name]]
+
+            # Log DE gene counts
+            de_df <- std_result[[group_name]]
+            n_up <- sum(de_df$log2FC > 0, na.rm = TRUE)
+            n_down <- sum(de_df$log2FC < 0, na.rm = TRUE)
+            rv$log_messages <- paste0(
+              rv$log_messages, "\n  ",
+              "Found \u2191", format(n_up, big.mark = ","),
+              " and \u2193", format(n_down, big.mark = ","),
+              " DE genes"
+            )
           }, error = function(e) {
             message("Note: Could not standardize DE data for ", group_name, ": ", e$message)
           })
@@ -4676,51 +4853,81 @@ server <- function(input, output, session) {
   # Analysis log output
   output$analysis_log <- renderUI({
     msg <- rv$log_messages
-    if (is.null(msg) || msg == "") return(NULL)
+    if (is.null(msg) || msg == "") {
+      return(div(
+        style = "color: #94a3b8; font-size: 13px; padding: 12px 0;",
+        icon("info-circle", style = "margin-right: 4px;"),
+        "Upload a file and click Run Analysis to begin."
+      ))
+    }
 
     if (isTRUE(rv$analysis_success)) {
-      # Split at the success marker
       parts <- strsplit(msg, "=== Analysis Complete ===", fixed = TRUE)[[1]]
+
       tagList(
-        tags$pre(style = "background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px; font-size: 12px; white-space: pre-wrap; margin: 0;",
+        tags$pre(style = "background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; font-size: 11px; white-space: pre-wrap; margin: 0; max-height: 300px; overflow-y: auto;",
                  parts[1]),
-        div(style = "background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; padding: 16px; margin-top: 8px;",
-          div(style = "display: flex; align-items: center; gap: 8px; margin-bottom: 6px;",
-            icon("check-circle", style = "color: #059669; font-size: 18px;"),
-            span(style = "color: #065f46; font-size: 14px; font-weight: 700;", "Analysis Complete")
-          ),
-          tags$pre(style = "background: transparent; border: none; padding: 0; margin: 0; font-size: 12px; color: #065f46; white-space: pre-wrap;",
-                   trimws(parts[2]))
-        ),
-        div(style = "margin-top: 12px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 16px; display: flex; align-items: center; justify-content: space-between; cursor: pointer;",
-            onclick = "switchToTab('afc_scatter');",
-            div(
-              span(style = "font-weight: 700; color: #1e40af;", "Next: Pathway Change"),
-              tags$br(),
-              span(style = "font-size: 12px; color: #3b82f6;",
-                   "Explore range and magnitude of change across all pathways")
-            ),
-            icon("arrow-right", style = "font-size: 20px; color: #2563eb;")
-        )
+        # Show banner via JS
+        tags$script(HTML("
+          $('#upload-success-banner').slideDown(300);
+          $('#file-format-details').removeAttr('open');
+        "))
       )
     } else {
-      tags$pre(style = "background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px; font-size: 12px; white-space: pre-wrap; margin: 0;",
+      tags$pre(style = "background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; font-size: 11px; white-space: pre-wrap; margin: 0; max-height: 300px; overflow-y: auto;",
                msg)
     }
   })
 
-  # Summary boxes
-  output$analysis_summary_boxes <- renderUI({
+  # Success banner: group summary
+  output$success_group_summary <- renderUI({
     req(rv$analysis_complete)
+    groups <- rv$groups
 
-    n_pathways <- nrow(rv$combined_all)
-    n_groups <- length(rv$groups)
-    n_superpathways <- length(unique(rv$combined_all$super_pathway))
+    div(
+      style = "display: flex; flex-direction: column; gap: 10px;",
+      lapply(groups, function(g) {
+        # Get DE gene counts
+        n_up_genes <- 0
+        n_down_genes <- 0
+        if (!is.null(rv$de_data_std) && g %in% names(rv$de_data_std)) {
+          de_df <- rv$de_data_std[[g]]
+          n_up_genes <- sum(de_df$log2FC > 0, na.rm = TRUE)
+          n_down_genes <- sum(de_df$log2FC < 0, na.rm = TRUE)
+        }
+        div(
+          div(style = "font-size: 13px; color: #94a3b8; margin-bottom: 4px;",
+            "Group: ",
+            span(style = "color: #fff; font-weight: 600;", gsub("_", " ", g))
+          ),
+          div(style = "font-size: 14px; color: #cbd5e1;",
+            "Found ",
+            span(style = "color: #fb7185; font-weight: 700;",
+              icon("arrow-up", style = "font-size: 12px;"), " ", format(n_up_genes, big.mark = ",")),
+            " and ",
+            span(style = "color: #a5b4fc; font-weight: 700;",
+              icon("arrow-down", style = "font-size: 12px;"), " ", format(n_down_genes, big.mark = ",")),
+            " DE genes"
+          )
+        )
+      })
+    )
+  })
 
-    tagList(
-      infoBox("QC-Passing Pathways", n_pathways, icon = icon("chart-line"), color = "blue", width = 12),
-      infoBox("Groups", n_groups, icon = icon("layer-group"), color = "green", width = 12),
-      infoBox("Super-pathways", n_superpathways, icon = icon("sitemap"), color = "blue", width = 12)
+  # Success banner: meta badges (species, version, date) — top-right corner
+  output$success_meta_badges <- renderUI({
+    req(rv$analysis_complete)
+    species_label <- if (!is.null(input$species)) tools::toTitleCase(input$species) else "Unknown"
+    version_label <- if (!is.null(input$reactome_version)) input$reactome_version else "Unknown"
+    today_label <- format(Sys.Date(), "%b %d, %Y")
+
+    div(style = "position: absolute; top: 20px; right: 24px; display: flex; gap: 8px; align-items: center;",
+      span(style = "display: inline-flex; align-items: center; gap: 5px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15); border-radius: 20px; padding: 5px 12px; font-size: 11px; color: #94a3b8;",
+        icon("paw", style = "font-size: 10px; color: #34d399;"), species_label),
+      span(style = "display: inline-flex; align-items: center; gap: 5px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15); border-radius: 20px; padding: 5px 12px; font-size: 11px; color: #94a3b8;",
+        icon("database", style = "font-size: 10px; color: #60a5fa;"), paste0("Reactome ", version_label)),
+      span(style = "display: inline-flex; align-items: center; gap: 5px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15); border-radius: 20px; padding: 5px 12px; font-size: 11px; color: #94a3b8;",
+        icon("calendar", style = "font-size: 10px; color: #fbbf24;"), today_label)
     )
   })
 
