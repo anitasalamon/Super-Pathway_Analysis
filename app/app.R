@@ -92,6 +92,7 @@ ui <- dashboardPage(
       menuItem("Home", tabName = "about", icon = icon("home")),
       menuItem("Upload & Analyze", tabName = "upload", icon = icon("cloud-upload-alt")),
       menuItem("Pathway Change", tabName = "afc_scatter", icon = icon("crosshairs")),
+      menuItem("Cross-Compare", tabName = "cross_compare", icon = icon("arrows-left-right")),
       menuItem("Super-Pathways", tabName = "heatmap_level1", icon = icon("th")),
       menuItem("Sub-pathways", tabName = "heatmap_level2", icon = icon("th-large")),
       menuItem("Lollipop Plots", tabName = "lollipop", icon = icon("chart-bar")),
@@ -1643,6 +1644,23 @@ ui <- dashboardPage(
           font-size: 13px; font-style: italic;
         }
 
+        /* ── Cross-Comparison Module ── */
+        .cc-stat-row {
+          display: flex;
+          justify-content: space-between;
+          padding: 4px 0;
+          font-size: 13px;
+        }
+        .cc-empty-state {
+          text-align: center;
+          padding: 80px 20px;
+          color: #94a3b8;
+        }
+        .cc-empty-state .fa {
+          font-size: 48px;
+          margin-bottom: 16px;
+        }
+
       ")),
       # Tab switching — horizontal top nav + hidden sidebar sync
       tags$script(HTML("
@@ -2809,6 +2827,13 @@ ui <- dashboardPage(
           });
 
         })();
+      ")),
+      # Cross-Comparison tab visibility toggle
+      tags$script(HTML("
+        Shiny.addCustomMessageHandler('toggleCompareTab', function(data) {
+          var tab = document.querySelector('.top-nav-item[data-tab=\"cross_compare\"]');
+          if (tab) tab.style.display = data.show ? '' : 'none';
+        });
       "))
     ),
 
@@ -2825,6 +2850,10 @@ ui <- dashboardPage(
         tags$a(href = "#", onclick = "switchToTab('afc_scatter'); return false;",
                class = "top-nav-item", `data-tab` = "afc_scatter",
                span(class = "top-nav-step", "Step 2"), "Pathway Change"),
+        tags$a(href = "#", onclick = "switchToTab('cross_compare'); return false;",
+               class = "top-nav-item", `data-tab` = "cross_compare",
+               style = "display: none;",
+               span(class = "top-nav-step", "2b"), "Compare"),
         div(class = "top-nav-dropdown-wrap",
           tags$a(href = "#", onclick = "switchToTab('heatmap_level1'); return false;",
                  class = "top-nav-item", `data-tab` = "heatmap_level1",
@@ -2846,9 +2875,7 @@ ui <- dashboardPage(
             tags$a(href = "#", onclick = "switchToTab('heatmap_level2'); switchVizTab('l2_viz_tabs','heatmap'); return false;",
                    icon("th"), "Heatmap"),
             tags$a(href = "#", onclick = "switchToTab('heatmap_level2'); switchVizTab('l2_viz_tabs','lollipop'); return false;",
-                   icon("chart-bar"), "Grouped Lollipop"),
-            tags$a(href = "#", onclick = "switchToTab('heatmap_level2'); switchVizTab('l2_viz_tabs','circular'); return false;",
-                   icon("circle-notch"), "Circular")
+                   icon("chart-bar"), "Grouped Lollipop")
           )
         ),
         tags$a(href = "#", onclick = "switchToTab('lollipop'); return false;",
@@ -4141,6 +4168,98 @@ ui <- dashboardPage(
       ),
 
       # ============================================================
+      # Tab 2b: Cross-Comparison
+      # ============================================================
+      tabItem(
+        tabName = "cross_compare",
+
+        # ── Header bar ──
+        div(
+          style = "margin-bottom: 18px;",
+          div(
+            style = "display: flex; align-items: center; gap: 12px;",
+            tags$h2(style = "margin: 0; font-size: 22px; font-weight: 700; color: #0f172a;",
+                    "Cross-Comparison"),
+            tags$span(style = "background: #e2e8f0; color: #475569; font-size: 11px; font-weight: 600; padding: 2px 10px; border-radius: 9999px;",
+                      "Step 2b")
+          ),
+          tags$p(style = "color: #64748b; font-size: 14px; margin-top: 4px;",
+                 "Compare pathway metrics between two experimental groups")
+        ),
+
+        # ── Controls row ──
+        fluidRow(
+          column(3,
+            selectInput("cc_group_x", "Group (X-axis)",
+              choices = NULL, selected = NULL)
+          ),
+          column(1, style = "padding-top: 32px; text-align: center;",
+            actionButton("cc_swap_groups", "",
+              icon = icon("arrows-left-right"),
+              class = "btn-sm",
+              title = "Swap groups")
+          ),
+          column(3,
+            selectInput("cc_group_y", "Group (Y-axis)",
+              choices = NULL, selected = NULL)
+          ),
+          column(2,
+            selectInput("cc_metric", "Metric",
+              choices = c("AFC" = "afc", "AGR" = "agr", "PIS" = "pis"),
+              selected = "afc")
+          ),
+          column(2,
+            selectInput("cc_color_by", "Color by",
+              choices = c("Super-Pathway" = "super_pathway", "Quadrant" = "quadrant"),
+              selected = "super_pathway")
+          ),
+          column(1, style = "padding-top: 26px;",
+            downloadButton("cc_download_plot", "", class = "btn-sm",
+              title = "Download plot")
+          )
+        ),
+
+        # ── Main content: scatter + side panel ──
+        fluidRow(
+          column(9,
+            div(
+              style = "background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px;",
+              # Empty state (shown when <2 groups)
+              conditionalPanel(
+                condition = "output.cc_has_groups == false",
+                div(class = "cc-empty-state",
+                  icon("layer-group"),
+                  tags$h3("Upload multiple groups"),
+                  tags$p("Upload 2+ DE files to enable cross-comparison")
+                )
+              ),
+              # Scatter plot (shown when >=2 groups)
+              conditionalPanel(
+                condition = "output.cc_has_groups == true",
+                plotly::plotlyOutput("cc_scatter_plot", height = "580px")
+              )
+            )
+          ),
+          column(3,
+            # ── Summary panel ──
+            div(
+              style = "background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px;",
+              tags$h4(style = "margin: 0 0 12px; font-size: 15px; font-weight: 600; color: #0f172a;",
+                      "Summary"),
+              uiOutput("cc_summary_stats")
+            ),
+            # ── Diverging bar chart ──
+            div(
+              style = "background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-top: 12px;",
+              tags$h4(style = "margin: 0 0 12px; font-size: 15px; font-weight: 600; color: #0f172a;",
+                      "Top Differences"),
+              plotly::plotlyOutput("cc_diff_bar", height = "300px")
+            )
+          )
+        )
+      ),
+
+      # ============================================================
       # Tab 3: Heatmap
       # ============================================================
       # Level 1 Analysis Tab (Super-pathways)
@@ -4274,7 +4393,7 @@ ui <- dashboardPage(
             uiOutput("l1_strip_plot_ui"),
             div(class = "afc-plot-footnote",
               icon("info-circle", style = "opacity: 0.5;"),
-              " Each dot is a pathway. Position = gene ratio (UP positive, DOWN negative). Size = AFC."
+              " Each dot is a pathway. Y position = gene ratio (UP positive, DOWN negative). Dot size = |AFC|."
             )
           ),
 
@@ -4461,7 +4580,7 @@ ui <- dashboardPage(
             uiOutput("l2_strip_plot_ui"),
             div(class = "afc-plot-footnote",
               icon("info-circle", style = "opacity: 0.5;"),
-              " Each dot is a pathway. Position = gene ratio (UP positive, DOWN negative). Size = AFC."
+              " Each dot is a pathway. Y position = gene ratio (UP positive, DOWN negative). Dot size = |AFC|."
             )
           ),
 
@@ -4523,18 +4642,6 @@ ui <- dashboardPage(
             div(class = "afc-plot-footnote",
               icon("info-circle", style = "opacity: 0.5;"),
               " Pathway counts per sub-pathway. Left = downregulated, right = upregulated. Circle size = selected metric."
-            )
-          ),
-
-          # Tab 4: Circular Plot
-          tabPanel(
-            title = span(icon("circle-notch"), " Circular"),
-            value = "circular",
-
-            plotlyOutput("l2_circular_plot", height = "700px"),
-            div(class = "afc-plot-footnote",
-              icon("info-circle", style = "opacity: 0.5;"),
-              " Bar height = gene ratio. Color: UP / DOWN."
             )
           )
         )
@@ -5329,8 +5436,9 @@ output$l1_net_heatmap <- renderPlotly({
       dplyr::mutate(
         direction = ifelse(direction == "gene_ratio_up", "UP", "DOWN"),
         abs_ratio = abs(gene_ratio),
-        afc_dir = ifelse(direction == "UP", afc_up, abs(afc_down)),
-        afc_dir = ifelse(is.na(afc_dir), 0, afc_dir)
+        afc_signed = ifelse(direction == "UP", afc_up, -abs(afc_down)),
+        afc_signed = ifelse(is.na(afc_signed), 0, afc_signed),
+        afc_dir = abs(afc_signed)
       )
 
     # Apply direction filter
@@ -5463,7 +5571,7 @@ output$l1_net_heatmap <- renderPlotly({
           "Super-pathway: ", super_pathway, "<br>",
           "Direction: ", direction, "<br>",
           "Gene Ratio: ", round(gene_ratio, 3), "<br>",
-          "AFC: ", round(afc_dir, 2)
+          "AFC: ", round(afc_signed, 2)
         )
       )
 
@@ -5822,8 +5930,9 @@ output$l1_net_heatmap <- renderPlotly({
       dplyr::mutate(
         direction = ifelse(direction == "gene_ratio_up", "UP", "DOWN"),
         abs_ratio = abs(gene_ratio),
-        afc_dir = ifelse(direction == "UP", afc_up, abs(afc_down)),
-        afc_dir = ifelse(is.na(afc_dir), 0, afc_dir)
+        afc_signed = ifelse(direction == "UP", afc_up, -abs(afc_down)),
+        afc_signed = ifelse(is.na(afc_signed), 0, afc_signed),
+        afc_dir = abs(afc_signed)
       )
 
     # Select top N pathways
@@ -5855,7 +5964,7 @@ output$l1_net_heatmap <- renderPlotly({
                                  "Pathway: ", pathway, "\n",
                                  "Direction: ", direction, "\n",
                                  "Gene Ratio: ", round(gene_ratio, 3), "\n",
-                                 "AFC: ", round(afc_dir, 2), "\n",
+                                 "AFC: ", round(afc_signed, 2), "\n",
                                  "Super-pathway: ", super_pathway
                                ))) +
       geom_segment(aes(x = 0, xend = gene_ratio, y = pathway, yend = pathway),
@@ -5938,6 +6047,243 @@ output$l1_net_heatmap <- renderPlotly({
       ) %>%
       dplyr::ungroup()
   })
+
+  # ============================================================
+  # Cross-Comparison Module — Server
+  # ============================================================
+
+  # ── Data reactive: pivot prioritized data wide for pairwise comparison ──
+  cross_compare_data <- reactive({
+    req(input$cc_group_x, input$cc_group_y, input$cc_metric)
+    pdata <- prioritized_all_groups()
+    req(nrow(pdata) > 0)
+
+    metric <- input$cc_metric
+
+    df <- pdata %>%
+      dplyr::filter(group %in% c(input$cc_group_x, input$cc_group_y)) %>%
+      dplyr::select(pathway, super_pathway, sub_pathway, group, !!rlang::sym(metric))
+
+    wide <- df %>%
+      tidyr::pivot_wider(
+        id_cols = c(pathway, super_pathway, sub_pathway),
+        names_from = group,
+        values_from = !!rlang::sym(metric)
+      )
+
+    grp_x <- input$cc_group_x
+    grp_y <- input$cc_group_y
+    wide$x_val <- wide[[grp_x]]
+    wide$y_val <- wide[[grp_y]]
+
+    wide$presence <- dplyr::case_when(
+      !is.na(wide$x_val) & !is.na(wide$y_val) ~ "both",
+      !is.na(wide$x_val) ~ "x_only",
+      !is.na(wide$y_val) ~ "y_only",
+      TRUE ~ NA_character_
+    )
+
+    wide
+  })
+
+  # ── Conditional output: do we have >=2 groups? ──
+  output$cc_has_groups <- reactive({ length(rv$groups) >= 2 })
+  outputOptions(output, "cc_has_groups", suspendWhenHidden = FALSE)
+
+  # ── Populate group dropdowns when groups change ──
+  observeEvent(rv$groups, {
+    grps <- rv$groups
+    if (length(grps) >= 2) {
+      updateSelectInput(session, "cc_group_x", choices = grps, selected = grps[1])
+      updateSelectInput(session, "cc_group_y", choices = grps, selected = grps[2])
+      session$sendCustomMessage("toggleCompareTab", list(show = TRUE))
+    } else {
+      session$sendCustomMessage("toggleCompareTab", list(show = FALSE))
+    }
+  })
+
+  # ── Swap button ──
+  observeEvent(input$cc_swap_groups, {
+    old_x <- input$cc_group_x
+    old_y <- input$cc_group_y
+    updateSelectInput(session, "cc_group_x", selected = old_y)
+    updateSelectInput(session, "cc_group_y", selected = old_x)
+  })
+
+  # ── Scatter plot ──
+  output$cc_scatter_plot <- plotly::renderPlotly({
+    req(cross_compare_data())
+    wide <- cross_compare_data()
+
+    shared <- wide %>% dplyr::filter(presence == "both")
+    x_only <- wide %>% dplyr::filter(presence == "x_only")
+    y_only <- wide %>% dplyr::filter(presence == "y_only")
+
+    metric_label <- switch(input$cc_metric,
+      "afc" = "AFC", "agr" = "AGR", "pis" = "PIS")
+
+    if (input$cc_color_by == "super_pathway") {
+      color_col <- "super_pathway"
+      colors <- sp_colors_reactive()
+    } else {
+      shared <- shared %>% dplyr::mutate(
+        quadrant = dplyr::case_when(
+          x_val > y_val * 1.2 ~ paste0("Higher in ", input$cc_group_x),
+          y_val > x_val * 1.2 ~ paste0("Higher in ", input$cc_group_y),
+          TRUE ~ "Similar"
+        )
+      )
+      color_col <- "quadrant"
+      colors <- c(
+        setNames("#e11d48", paste0("Higher in ", input$cc_group_x)),
+        setNames("#6366f1", paste0("Higher in ", input$cc_group_y)),
+        "Similar" = "#94a3b8"
+      )
+    }
+
+    shared$tooltip <- paste0(
+      "<b>", shared$pathway, "</b><br>",
+      shared$super_pathway, "<br>",
+      input$cc_group_x, ": ", round(shared$x_val, 3), "<br>",
+      input$cc_group_y, ": ", round(shared$y_val, 3)
+    )
+
+    all_vals <- c(shared$x_val, shared$y_val, x_only$x_val, y_only$y_val)
+    axis_max <- max(all_vals, na.rm = TRUE) * 1.1
+
+    p <- ggplot2::ggplot(shared, ggplot2::aes(x = x_val, y = y_val,
+        color = .data[[color_col]], text = tooltip)) +
+      ggplot2::geom_abline(slope = 1, intercept = 0,
+        linetype = "dashed", color = "#cbd5e1", linewidth = 0.5) +
+      ggplot2::geom_point(size = 2.5, alpha = 0.75) +
+      ggplot2::scale_color_manual(values = colors) +
+      ggplot2::labs(
+        x = paste0(metric_label, " \u2014 ", input$cc_group_x),
+        y = paste0(metric_label, " \u2014 ", input$cc_group_y),
+        color = NULL
+      ) +
+      ggplot2::coord_fixed(ratio = 1) +
+      ggplot2::theme_minimal(base_size = 12) +
+      ggplot2::theme(
+        legend.position = "bottom",
+        panel.grid.minor = ggplot2::element_blank()
+      )
+
+    if (nrow(x_only) > 0) {
+      p <- p + ggplot2::geom_rug(
+        data = x_only, ggplot2::aes(x = x_val, y = NULL),
+        sides = "b", color = "#94a3b8", alpha = 0.5, inherit.aes = FALSE
+      )
+    }
+    if (nrow(y_only) > 0) {
+      p <- p + ggplot2::geom_rug(
+        data = y_only, ggplot2::aes(x = NULL, y = y_val),
+        sides = "l", color = "#94a3b8", alpha = 0.5, inherit.aes = FALSE
+      )
+    }
+
+    plotly::ggplotly(p, tooltip = "text") %>%
+      plotly::layout(
+        legend = list(orientation = "h", y = -0.15),
+        annotations = list(
+          list(x = 0.95, y = 0.02, xref = "paper", yref = "paper",
+            text = paste0("| = ", input$cc_group_x, " only"),
+            showarrow = FALSE, font = list(size = 10, color = "#94a3b8")),
+          list(x = 0.02, y = 0.95, xref = "paper", yref = "paper",
+            text = paste0("\u2014 = ", input$cc_group_y, " only"),
+            showarrow = FALSE, font = list(size = 10, color = "#94a3b8"))
+        )
+      )
+  })
+
+  # ── Summary stats panel ──
+  output$cc_summary_stats <- renderUI({
+    req(cross_compare_data())
+    wide <- cross_compare_data()
+
+    n_shared <- sum(wide$presence == "both", na.rm = TRUE)
+    n_x_only <- sum(wide$presence == "x_only", na.rm = TRUE)
+    n_y_only <- sum(wide$presence == "y_only", na.rm = TRUE)
+
+    shared <- wide %>% dplyr::filter(presence == "both")
+    cor_val <- if (nrow(shared) >= 3) {
+      round(cor(shared$x_val, shared$y_val, use = "complete.obs"), 3)
+    } else "N/A"
+
+    tagList(
+      tags$div(class = "cc-stat-row",
+        tags$span("Shared pathways:"), tags$strong(n_shared)),
+      tags$div(class = "cc-stat-row",
+        tags$span(paste0(input$cc_group_x, " only:")), tags$strong(n_x_only)),
+      tags$div(class = "cc-stat-row",
+        tags$span(paste0(input$cc_group_y, " only:")), tags$strong(n_y_only)),
+      tags$hr(),
+      tags$div(class = "cc-stat-row",
+        tags$span("Correlation (r):"), tags$strong(cor_val))
+    )
+  })
+
+  # ── Top differences diverging bar chart ──
+  output$cc_diff_bar <- plotly::renderPlotly({
+    req(cross_compare_data())
+    shared <- cross_compare_data() %>%
+      dplyr::filter(presence == "both") %>%
+      dplyr::mutate(diff = x_val - y_val) %>%
+      dplyr::arrange(dplyr::desc(abs(diff))) %>%
+      utils::head(15)
+
+    req(nrow(shared) > 0)
+
+    shared$pathway <- factor(shared$pathway, levels = shared$pathway[order(shared$diff)])
+
+    p <- ggplot2::ggplot(shared, ggplot2::aes(x = diff, y = pathway,
+        fill = ifelse(diff > 0, input$cc_group_x, input$cc_group_y))) +
+      ggplot2::geom_col(alpha = 0.85) +
+      ggplot2::scale_fill_manual(values = c(
+        setNames("#e11d48", input$cc_group_x),
+        setNames("#6366f1", input$cc_group_y)
+      )) +
+      ggplot2::labs(x = paste0("\u0394 ", toupper(input$cc_metric)), y = NULL, fill = NULL) +
+      ggplot2::theme_minimal(base_size = 10) +
+      ggplot2::theme(legend.position = "none")
+
+    plotly::ggplotly(p, tooltip = c("x", "y")) %>%
+      plotly::layout(margin = list(l = 120))
+  })
+
+  # ── Download handler (PDF) ──
+  output$cc_download_plot <- downloadHandler(
+    filename = function() {
+      paste0("cross_compare_", input$cc_group_x, "_vs_", input$cc_group_y,
+             "_", input$cc_metric, ".pdf")
+    },
+    content = function(file) {
+      wide <- cross_compare_data()
+      shared <- wide %>% dplyr::filter(presence == "both")
+      metric_label <- switch(input$cc_metric,
+        "afc" = "AFC", "agr" = "AGR", "pis" = "PIS")
+      colors <- sp_colors_reactive()
+
+      p <- ggplot2::ggplot(shared, ggplot2::aes(x = x_val, y = y_val,
+          color = super_pathway)) +
+        ggplot2::geom_abline(slope = 1, intercept = 0,
+          linetype = "dashed", color = "#cbd5e1") +
+        ggplot2::geom_point(size = 2, alpha = 0.75) +
+        ggplot2::scale_color_manual(values = colors) +
+        ggplot2::labs(
+          x = paste0(metric_label, " \u2014 ", input$cc_group_x),
+          y = paste0(metric_label, " \u2014 ", input$cc_group_y)
+        ) +
+        ggplot2::coord_fixed(ratio = 1) +
+        ggplot2::theme_minimal(base_size = 12)
+
+      ggplot2::ggsave(file, p, width = 8, height = 8)
+    }
+  )
+
+  # ============================================================
+  # End Cross-Comparison Module
+  # ============================================================
 
   # Stage count badges
   output$afc_stage_counts_ui <- renderUI({
@@ -6432,8 +6778,9 @@ output$l1_net_heatmap <- renderPlotly({
       dplyr::mutate(
         direction = ifelse(direction == "gene_ratio_up", "UP", "DOWN"),
         abs_ratio = abs(gene_ratio),
-        afc_dir = ifelse(direction == "UP", afc_up, abs(afc_down)),
-        afc_dir = ifelse(is.na(afc_dir), 0, afc_dir)
+        afc_signed = ifelse(direction == "UP", afc_up, -abs(afc_down)),
+        afc_signed = ifelse(is.na(afc_signed), 0, afc_signed),
+        afc_dir = abs(afc_signed)
       )
 
     # Apply direction filter
@@ -6685,7 +7032,7 @@ output$l1_net_heatmap <- renderPlotly({
           "Sub-pathway: ", sub_pathway, "<br>",
           "Direction: ", direction, "<br>",
           "Gene Ratio: ", round(gene_ratio, 3), "<br>",
-          "AFC: ", round(afc_dir, 2)
+          "AFC: ", round(afc_signed, 2)
         )
       )
 
@@ -6773,106 +7120,6 @@ output$l1_net_heatmap <- renderPlotly({
       }
     }
   )
-
-  # Level 2 Plot: Circular/Polar Bar Plot (using plotly directly)
-  output$l2_circular_plot <- renderPlotly({
-    plot_long <- l2_plot_data()
-    subcat_colors <- get_l2_subpathway_colors()
-
-    if (is.null(plot_long) || nrow(plot_long) == 0) {
-      return(plotly_empty() %>%
-               layout(title = "No data for selected filters"))
-    }
-
-    # Prepare data for polar plot - order by sub_pathway and ratio
-    plot_long <- plot_long %>%
-      dplyr::arrange(sub_pathway, dplyr::desc(abs_ratio))
-
-    # Add pathway_id as sequence
-    plot_long$pathway_id <- seq_len(nrow(plot_long))
-
-    # Calculate theta (angle) for each bar
-    n_bars <- nrow(plot_long)
-    plot_long$theta <- (plot_long$pathway_id - 0.5) * (360 / n_bars)
-
-    # Determine title
-    sp_title <- if (!is.null(input$l2_superpathway) &&
-                    input$l2_superpathway != "all") {
-      input$l2_superpathway
-    } else {
-      "All Super-pathways"
-    }
-
-    # Create polar bar chart using plotly barpolar
-    fig <- plot_ly() %>%
-      add_trace(
-        type = "barpolar",
-        r = plot_long$abs_ratio,
-        theta = plot_long$theta,
-        marker = list(
-          color = ifelse(plot_long$direction == "UP", "#e11d48", "#6366f1"),
-          line = list(color = "white", width = 0.5)
-        ),
-        text = paste0(
-          "<b>", plot_long$pathway, "</b><br>",
-          "Sub-pathway: ", plot_long$sub_pathway, "<br>",
-          "Direction: ", plot_long$direction, "<br>",
-          "Gene Ratio: ", round(plot_long$gene_ratio, 3)
-        ),
-        hoverinfo = "text",
-        showlegend = FALSE
-      ) %>%
-      # Add dummy traces for legend
-      add_trace(
-        type = "barpolar",
-        r = 0, theta = 0,
-        marker = list(color = "#e11d48"),
-        name = "UP",
-        showlegend = TRUE
-      ) %>%
-      add_trace(
-        type = "barpolar",
-        r = 0, theta = 0,
-        marker = list(color = "#6366f1"),
-        name = "DOWN",
-        showlegend = TRUE
-      ) %>%
-      layout(
-        title = list(
-          text = paste0("Circular View: ", sp_title, " (", input$l2_group, ")"),
-          font = list(size = 14)
-        ),
-        polar = list(
-          radialaxis = list(
-            visible = TRUE,
-            title = "Gene Ratio",
-            tickfont = list(size = 10)
-          ),
-          angularaxis = list(
-            visible = FALSE,
-            direction = "clockwise"
-          )
-        ),
-        showlegend = TRUE,
-        legend = list(
-          title = list(text = "Direction"),
-          orientation = "v",
-          x = 1.05, y = 0.5
-        ),
-        annotations = list(
-          list(
-            x = 0.5, y = -0.1,
-            text = paste("Sub-pathways:",
-                         paste(unique(plot_long$sub_pathway), collapse = " | ")),
-            showarrow = FALSE,
-            xref = "paper", yref = "paper",
-            font = list(size = 9)
-          )
-        )
-      )
-
-    fig
-  })
 
   # ============================================================
   # Pathway Browser: Click handler → gene list
