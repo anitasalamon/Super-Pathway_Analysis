@@ -1483,6 +1483,17 @@ ui <- dashboardPage(
         .afc-toolbar .btn-sm { padding: 5px 10px; font-size: 12px; }
         .afc-toolbar .checkbox { margin: 0; }
         .afc-toolbar .checkbox label { font-size: 12px; color: #64748b; font-weight: 500; padding-left: 20px; }
+        .afc-toolbar .radio-inline { font-size: 12px; color: #64748b; font-weight: 500; padding-top: 0; }
+        .afc-toolbar .shiny-input-radiogroup { margin-bottom: 0; }
+        .afc-toolbar .shiny-options-group { margin-top: 0; }
+        .afc-toolbar .irs { margin-top: 0; margin-bottom: 0; }
+        .afc-toolbar .irs--shiny .irs-bar { background: #2563eb; }
+        .afc-settings-panel {
+          padding: 16px; background: #f8fafc; border: 1px solid #e2e8f0;
+          border-radius: 8px; margin-bottom: 12px; display: none;
+        }
+        .afc-settings-panel .form-group { margin-bottom: 8px; }
+        .afc-settings-panel .control-label { font-size: 11px; color: #64748b; font-weight: 500; }
         .afc-counts-badge {
           display: flex; align-items: center; gap: 10px;
           padding: 8px 14px; background: #f8fafc; border: 1px solid #e2e8f0;
@@ -1521,7 +1532,7 @@ ui <- dashboardPage(
           min-width: 24px;
         }
 
-        /* Color panel — two-mode (palette / highlight) */
+        /* Color panel — three-mode (palette / highlight / custom) */
         .afc-color-panel-wrap {
           padding: 16px; background: #f8fafc; border: 1px solid #e2e8f0;
           border-radius: 8px; margin-bottom: 12px;
@@ -1587,6 +1598,26 @@ ui <- dashboardPage(
           padding: 5px 8px; border: 1px solid #d4d4d8; border-radius: 6px;
           font-size: 12px; background: #fff; min-width: 180px;
         }
+        .afc-highlight-row .irs { width: 120px; }
+        /* Custom mode */
+        .afc-custom-section { display: none; }
+        .afc-custom-grid {
+          max-height: 280px; overflow-y: auto; padding: 4px 0;
+          display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px;
+        }
+        .afc-custom-item {
+          display: flex; align-items: center; gap: 8px;
+        }
+        .afc-custom-item label {
+          font-size: 11px; font-weight: 500; color: #475569; margin: 0;
+          flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .afc-custom-item .colourpicker-input-container { width: 50px; }
+        .afc-custom-item .form-group { margin-bottom: 0; }
+        .afc-custom-actions {
+          display: flex; gap: 8px; margin-top: 10px;
+        }
+        .afc-custom-actions .btn { font-size: 11px; padding: 4px 14px; }
 
         /* Plot footnote */
         .afc-plot-footnote {
@@ -2524,11 +2555,12 @@ ui <- dashboardPage(
           // ------ Color panel message handlers ------
 
           Shiny.addCustomMessageHandler('initPaletteSwatches', function(data) {
-            // data = {palettes: [{name:'Set2', colors:['#66c2a5',...]}, ...], active: 'Set2'}
+            // data = {prefix: 'afc', palettes: [{name:'Set2', colors:[...]}, ...], active: 'Set2'}
+            var prefix = data.prefix || 'afc';
             var palettes = data.palettes || [];
             for (var i = 0; i < palettes.length; i++) {
               var pal = palettes[i];
-              var el = document.getElementById('afc_swatch_' + pal.name);
+              var el = document.getElementById(prefix + '_swatch_' + pal.name);
               if (!el) continue;
               var dotsEl = el.querySelector('.afc-swatch-dots');
               if (!dotsEl) continue;
@@ -2539,30 +2571,40 @@ ui <- dashboardPage(
               }
               dotsEl.innerHTML = dotsHtml;
             }
-            // Mark active
-            var swatches = document.querySelectorAll('.afc-palette-swatch');
-            for (var s = 0; s < swatches.length; s++) {
-              swatches[s].classList.toggle('active', swatches[s].id === 'afc_swatch_' + data.active);
-            }
+            colorPanelActiveSwatch(prefix, data.active);
           });
 
           Shiny.addCustomMessageHandler('afcActivePalette', function(data) {
-            var swatches = document.querySelectorAll('.afc-palette-swatch');
-            for (var s = 0; s < swatches.length; s++) {
-              swatches[s].classList.toggle('active', swatches[s].id === 'afc_swatch_' + data.name);
-            }
+            colorPanelActiveSwatch(data.prefix || 'afc', data.name);
           });
 
+          // Generic color panel functions for any prefix (afc, l1, l2)
+          window.colorPanelSwitch = function(prefix, mode) {
+            ['palette','highlight','custom'].forEach(function(m) {
+              var btn = document.getElementById(prefix + '_mode_' + m);
+              var sec = document.getElementById(prefix + '_' + m + '_section');
+              if (btn) btn.classList.toggle('afc-mode-active', m === mode);
+              if (sec) sec.style.display = m === mode ? 'block' : 'none';
+            });
+            Shiny.setInputValue(prefix + '_color_mode_js', mode, {priority: 'event'});
+          };
+
+          window.colorPanelActiveSwatch = function(prefix, name) {
+            var panel = document.getElementById(prefix + '_color_panel');
+            if (!panel) panel = document;
+            var swatches = panel.querySelectorAll('.afc-palette-swatch');
+            for (var s = 0; s < swatches.length; s++) {
+              swatches[s].classList.toggle('active', swatches[s].id === prefix + '_swatch_' + name);
+            }
+          };
+
+          window.colorPanelToggle = function(prefix) {
+            var panel = document.getElementById(prefix + '_color_panel');
+            if (panel) panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+          };
+
           Shiny.addCustomMessageHandler('afcColorModeSwitch', function(data) {
-            var mode = data.mode; // 'palette' or 'highlight'
-            var palBtn = document.getElementById('afc_mode_palette');
-            var hlBtn = document.getElementById('afc_mode_highlight');
-            var palSec = document.getElementById('afc_palette_section');
-            var hlSec = document.getElementById('afc_highlight_section');
-            if (palBtn) palBtn.classList.toggle('afc-mode-active', mode === 'palette');
-            if (hlBtn) hlBtn.classList.toggle('afc-mode-active', mode === 'highlight');
-            if (palSec) palSec.style.display = mode === 'palette' ? 'block' : 'none';
-            if (hlSec) hlSec.style.display = mode === 'highlight' ? 'block' : 'none';
+            colorPanelSwitch(data.prefix || 'afc', data.mode);
           });
 
           Shiny.addCustomMessageHandler('afcUpdatePreview', function(data) {
@@ -3844,7 +3886,7 @@ ui <- dashboardPage(
               tags$button(
                 id = "afc_toggle_colors",
                 class = "btn btn-default btn-sm",
-                onclick = "document.getElementById('afc_color_panel').style.display = document.getElementById('afc_color_panel').style.display === 'none' ? 'block' : 'none';",
+                onclick = "colorPanelToggle('afc')",
                 icon("palette"), " Colors"
               ),
               downloadButton("download_afc_scatter", "",
@@ -3861,12 +3903,14 @@ ui <- dashboardPage(
           div(id = "afc_color_panel", class = "afc-color-panel-wrap",
               style = "display:none;",
 
-              # Mode toggle: Palette / Highlight
+              # Mode toggle: Palette / Highlight / Custom
               div(class = "afc-color-mode-toggle",
                 tags$button(id = "afc_mode_palette", class = "afc-mode-btn afc-mode-active action-button",
-                  "Palette"),
+                  onclick = "colorPanelSwitch('afc','palette')", "Palette"),
                 tags$button(id = "afc_mode_highlight", class = "afc-mode-btn action-button",
-                  "Highlight")
+                  onclick = "colorPanelSwitch('afc','highlight')", "Highlight"),
+                tags$button(id = "afc_mode_custom", class = "afc-mode-btn action-button",
+                  onclick = "colorPanelSwitch('afc','custom')", "Custom")
               ),
 
               # Palette mode section
@@ -3897,7 +3941,18 @@ ui <- dashboardPage(
                   selectInput("afc_highlight_sp", NULL, choices = NULL, width = "180px"),
                   tags$label("Color:"),
                   colourpicker::colourInput("afc_highlight_color", NULL, value = "#2563eb",
-                    showColour = "background", palette = "limited")
+                    showColour = "background", palette = "limited"),
+                  tags$label("Opacity:"),
+                  sliderInput("afc_highlight_opacity", NULL, min = 10, max = 100, value = 30, step = 5, post = "%", width = "120px")
+                )
+              ),
+
+              # Custom mode section (hidden by default)
+              div(id = "afc_custom_section", class = "afc-custom-section",
+                uiOutput("afc_custom_colors_ui"),
+                div(class = "afc-custom-actions",
+                  actionButton("afc_apply_custom", "Apply", class = "btn-primary btn-sm"),
+                  actionButton("afc_reset_custom", "Reset", class = "btn-warning btn-sm")
                 )
               )
           ),
@@ -4093,169 +4148,180 @@ ui <- dashboardPage(
       tabItem(
         tabName = "heatmap_level1",
 
-        # Primary controls
-        fluidRow(
-          box(
-            title = span(icon("sliders-h"), " Super-Pathways Analysis Options"),
-            status = "primary",
-            solidHeader = TRUE,
-            width = 12,
+        # Message shown before analysis
+        conditionalPanel(
+          condition = "!output.analysis_done",
+          div(style = "text-align: center; padding: 60px 20px;",
+            icon("layer-group", style = "font-size: 48px; color: #cbd5e1; margin-bottom: 16px;"),
+            h3(style = "color: #0f172a; font-weight: 700; margin-bottom: 8px;", "No Results Yet"),
+            p(style = "color: #64748b; font-size: 14px; max-width: 400px; margin: 0 auto 24px;",
+              "Run an analysis first to explore super-pathway visualizations."),
+            tags$a(href = "#", onclick = "switchToTab('upload'); return false;",
+              class = "btn btn-success", icon("arrow-left"), " Go to Upload & Analyze")
+          )
+        ),
 
-            fluidRow(
-              column(width = 3, selectInput("l1_group", "Select Group:", choices = NULL)),
-              column(width = 3, selectInput("l1_direction_filter", "Direction:",
-                                            choices = c("All" = "all", "UP only" = "up", "DOWN only" = "down")))
+        conditionalPanel(
+          condition = "output.analysis_done",
+
+        # --- Toolbar: group + direction + settings/colors ---
+        div(class = "afc-toolbar",
+          div(style = "min-width: 180px;",
+            tags$label("Group", class = "afc-toolbar-label"),
+            selectInput("l1_group", NULL, choices = NULL, width = "100%")
+          ),
+          div(class = "afc-toolbar-sep"),
+          div(style = "min-width: 160px;",
+            tags$label("Direction", class = "afc-toolbar-label"),
+            selectInput("l1_direction_filter", NULL,
+                        choices = c("All" = "all", "UP only" = "up", "DOWN only" = "down"),
+                        width = "100%")
+          ),
+          div(class = "afc-toolbar-actions",
+            tags$button(
+              class = "btn btn-default btn-sm",
+              onclick = "var p = document.getElementById('l1_display_settings'); p.style.display = p.style.display === 'none' ? 'block' : 'none';",
+              icon("cog")
             ),
-            # Secondary controls (collapsible)
-            tags$details(
-              style = "margin-top: 10px;",
-              tags$summary(style = "color: #64748b; font-size: 13px; cursor: pointer; font-weight: 500;",
-                           icon("cog"), " Display settings"),
-              fluidRow(
-                style = "margin-top: 10px;",
-                column(width = 2, sliderInput("l1_min_pathways", "Min Pathways:", min = 1, max = 10, value = 1, step = 1)),
-                column(width = 2, sliderInput("l1_max_pathways", "Max Pathways:", min = 5, max = 50, value = 20, step = 5)),
-                column(width = 2, checkboxInput("l1_show_values", "Show Values", value = TRUE)),
-                column(width = 3, spectrumInput(
-                  inputId = "l1_sp_color", label = "Color Palette:",
-                  choices = list(
-                    list("#66C2A5", "#FC8D62", "#8DA0CB", "#E78AC3", "#A6D854", "#FFD92F", "#E5C494", "#B3B3B3"),
-                    list("#E41A1C", "#377EB8", "#4DAF4A", "#984EA3", "#FF7F00", "#FFFF33", "#A65628", "#F781BF"),
-                    list("#1B9E77", "#D95F02", "#7570B3", "#E7298A", "#66A61E", "#E6AB02", "#A6761D", "#666666")
-                  ),
-                  selected = "#66C2A5", options = list(`toggle-palette-more-text` = "More colors")
-                )),
-                column(width = 3, div(style = "margin-top: 25px;",
-                  actionButton("l1_customize_colors", label = span(icon("palette"), " Custom Colors"), class = "btn-info")
-                ))
-              )
+            tags$button(
+              class = "btn btn-default btn-sm",
+              onclick = "colorPanelToggle('l1')",
+              icon("palette"), " Colors"
             )
           )
         ),
 
-        # Tabbed visualizations
-        fluidRow(
-          tabBox(
-            id = "l1_viz_tabs",
-            width = 12,
-
-            # Tab 1: Faceted Strip Plot
-            tabPanel(
-              title = span(icon("braille"), " Faceted Strip"),
-              value = "strip",
-
-              fluidRow(
-                column(
-                  width = 3,
-                  sliderInput(
-                    "l1_strip_height",
-                    "Plot Height (px):",
-                    min = 400, max = 1200, value = 600, step = 50
-                  )
-                ),
-                column(
-                  width = 3,
-                  sliderInput(
-                    "l1_strip_width",
-                    "Plot Width (px):",
-                    min = 600, max = 1600, value = 1000, step = 50
-                  )
-                ),
-                column(
-                  width = 3,
-                  div(
-                    style = "margin-top: 25px;",
-                    downloadButton("download_l1_strip_pdf", "Download PDF",
-                                   class = "btn-primary")
-                  )
-                )
-              ),
-              uiOutput("l1_strip_plot_ui")
+        # --- L1 Color panel (hidden by default) ---
+        div(id = "l1_color_panel", class = "afc-color-panel-wrap",
+            style = "display:none;",
+            div(class = "afc-color-mode-toggle",
+              tags$button(id = "l1_mode_palette", class = "afc-mode-btn afc-mode-active action-button",
+                onclick = "colorPanelSwitch('l1','palette')", "Palette"),
+              tags$button(id = "l1_mode_highlight", class = "afc-mode-btn action-button",
+                onclick = "colorPanelSwitch('l1','highlight')", "Highlight"),
+              tags$button(id = "l1_mode_custom", class = "afc-mode-btn action-button",
+                onclick = "colorPanelSwitch('l1','custom')", "Custom")
             ),
-
-            # Tab 2: Heatmap
-            tabPanel(
-              title = span(icon("th"), " Heatmap"),
-              value = "heatmap",
-
-              fluidRow(
-                column(
-                  width = 3,
-                  selectInput(
-                    "l1_net_value",
-                    "Display Value:",
-                    choices = c(
-                      "Mean Gene Ratio" = "mean_gr",
-                      "Sum of Gene Ratios" = "sum_gr",
-                      "Pathway Count" = "n_pathways"
-                    ),
-                    selected = "mean_gr"
-                  )
-                ),
-                column(
-                  width = 2,
-                  sliderInput(
-                    "l1_heatmap_height",
-                    "Plot Height (px):",
-                    min = 300, max = 800, value = 400, step = 50
-                  )
-                ),
-                column(
-                  width = 2,
-                  sliderInput(
-                    "l1_heatmap_width",
-                    "Plot Width (px):",
-                    min = 400, max = 1200, value = 800, step = 50
-                  )
-                ),
-                column(
-                  width = 3,
-                  div(
-                    style = "margin-top: 25px;",
-                    downloadButton("download_l1_heatmap", "Download Plot",
-                                   class = "btn-primary")
-                  )
-                )
-              ),
-              hr(),
-              h4("Net Gene Ratios"),
-              uiOutput("l1_net_heatmap_ui"),
-              hr(),
-              fluidRow(
-                column(
-                  width = 6,
-                  h4(icon("arrow-up"), " Upregulated"),
-                  selectInput(
-                    "l1_up_value",
-                    "Display Value:",
-                    choices = c(
-                      "Mean UP Gene Ratio" = "mean_gr_up",
-                      "Sum of UP Gene Ratios" = "sum_gr_up",
-                      "UP Pathway Count" = "n_pathways_up"
-                    ),
-                    selected = "mean_gr_up"
-                  ),
-                  uiOutput("l1_up_heatmap_ui")
-                ),
-                column(
-                  width = 6,
-                  h4(icon("arrow-down"), " Downregulated"),
-                  selectInput(
-                    "l1_down_value",
-                    "Display Value:",
-                    choices = c(
-                      "Mean DOWN Gene Ratio" = "mean_gr_down",
-                      "Sum of DOWN Gene Ratios" = "sum_gr_down",
-                      "DOWN Pathway Count" = "n_pathways_down"
-                    ),
-                    selected = "mean_gr_down"
-                  ),
-                  uiOutput("l1_down_heatmap_ui")
-                )
+            div(id = "l1_palette_section", class = "afc-palette-section",
+              div(class = "afc-palette-row",
+                tags$button(id = "l1_swatch_Set2", class = "afc-palette-swatch active action-button",
+                  onclick = "colorPanelActiveSwatch('l1','Set2')",
+                  div(class = "afc-swatch-dots"), span(class = "afc-swatch-label", "Set2")),
+                tags$button(id = "l1_swatch_Paired", class = "afc-palette-swatch action-button",
+                  onclick = "colorPanelActiveSwatch('l1','Paired')",
+                  div(class = "afc-swatch-dots"), span(class = "afc-swatch-label", "Paired")),
+                tags$button(id = "l1_swatch_Dark2", class = "afc-palette-swatch action-button",
+                  onclick = "colorPanelActiveSwatch('l1','Dark2')",
+                  div(class = "afc-swatch-dots"), span(class = "afc-swatch-label", "Dark2")),
+                tags$button(id = "l1_swatch_Set1", class = "afc-palette-swatch action-button",
+                  onclick = "colorPanelActiveSwatch('l1','Set1')",
+                  div(class = "afc-swatch-dots"), span(class = "afc-swatch-label", "Set1")),
+                tags$button(id = "l1_swatch_Set3", class = "afc-palette-swatch action-button",
+                  onclick = "colorPanelActiveSwatch('l1','Set3')",
+                  div(class = "afc-swatch-dots"), span(class = "afc-swatch-label", "Set3")),
+                tags$button(id = "l1_swatch_Pastel1", class = "afc-palette-swatch action-button",
+                  onclick = "colorPanelActiveSwatch('l1','Pastel1')",
+                  div(class = "afc-swatch-dots"), span(class = "afc-swatch-label", "Pastel1"))
               )
+            ),
+            div(id = "l1_highlight_section", class = "afc-highlight-section",
+              div(class = "afc-highlight-row",
+                tags$label("Base color:"),
+                colourpicker::colourInput("l1_base_color", NULL, value = "#cbd5e1",
+                  showColour = "background", palette = "limited"),
+                tags$label("Highlight:"),
+                selectInput("l1_highlight_sp", NULL, choices = NULL, width = "180px"),
+                tags$label("Color:"),
+                colourpicker::colourInput("l1_highlight_color", NULL, value = "#2563eb",
+                  showColour = "background", palette = "limited"),
+                tags$label("Opacity:"),
+                sliderInput("l1_highlight_opacity", NULL, min = 10, max = 100, value = 30, step = 5, post = "%", width = "120px")
+              )
+            ),
+            div(id = "l1_custom_section", class = "afc-custom-section",
+              uiOutput("l1_custom_colors_ui"),
+              div(class = "afc-custom-actions",
+                actionButton("l1_apply_custom", "Apply", class = "btn-primary btn-sm"),
+                actionButton("l1_reset_custom", "Reset", class = "btn-warning btn-sm")
+              )
+            )
+        ),
+
+        # --- Hidden display settings panel ---
+        div(id = "l1_display_settings", class = "afc-settings-panel",
+          fluidRow(
+            column(width = 2, checkboxInput("l1_show_values", "Show Values", value = TRUE)),
+            column(width = 2, sliderInput("l1_strip_height", "Strip Height:", min = 400, max = 1200, value = 600, step = 50)),
+            column(width = 2, sliderInput("l1_strip_width", "Strip Width:", min = 600, max = 1600, value = 1000, step = 50)),
+            column(width = 2, sliderInput("l1_heatmap_height", "Heatmap Height:", min = 300, max = 800, value = 400, step = 50)),
+            column(width = 2, sliderInput("l1_heatmap_width", "Heatmap Width:", min = 400, max = 1200, value = 800, step = 50))
+          )
+        ),
+
+        # --- Tabbed visualizations ---
+        tabsetPanel(
+          id = "l1_viz_tabs",
+          type = "pills",
+
+          # Tab 1: Strip Plot
+          tabPanel(
+            title = span(icon("braille"), " Strip"),
+            value = "strip",
+
+            div(style = "display: flex; justify-content: flex-end; margin-bottom: 8px;",
+              downloadButton("download_l1_strip_pdf", "", class = "btn-default btn-sm", icon = icon("image"))
+            ),
+            uiOutput("l1_strip_plot_ui"),
+            div(class = "afc-plot-footnote",
+              icon("info-circle", style = "opacity: 0.5;"),
+              " Each dot is a pathway. Position = gene ratio (UP positive, DOWN negative). Size = AFC."
+            )
+          ),
+
+          # Tab 2: Heatmap
+          tabPanel(
+            title = span(icon("th"), " Heatmap"),
+            value = "heatmap",
+
+            div(style = "display: flex; align-items: center; gap: 12px; margin-bottom: 8px;",
+              div(style = "min-width: 180px;",
+                tags$label("Display Value", class = "afc-toolbar-label"),
+                selectInput("l1_net_value", NULL,
+                  choices = c("Mean Gene Ratio" = "mean_gr", "Sum of Gene Ratios" = "sum_gr", "Pathway Count" = "n_pathways"),
+                  selected = "mean_gr", width = "100%")
+              ),
+              div(style = "margin-left: auto;",
+                downloadButton("download_l1_heatmap", "", class = "btn-default btn-sm", icon = icon("image"))
+              )
+            ),
+            h4("Net Gene Ratios"),
+            uiOutput("l1_net_heatmap_ui"),
+            hr(),
+            fluidRow(
+              column(
+                width = 6,
+                h4(icon("arrow-up"), " Upregulated"),
+                selectInput("l1_up_value", "Display Value:",
+                  choices = c("Mean UP Gene Ratio" = "mean_gr_up", "Sum of UP Gene Ratios" = "sum_gr_up", "UP Pathway Count" = "n_pathways_up"),
+                  selected = "mean_gr_up"),
+                uiOutput("l1_up_heatmap_ui")
+              ),
+              column(
+                width = 6,
+                h4(icon("arrow-down"), " Downregulated"),
+                selectInput("l1_down_value", "Display Value:",
+                  choices = c("Mean DOWN Gene Ratio" = "mean_gr_down", "Sum of DOWN Gene Ratios" = "sum_gr_down", "DOWN Pathway Count" = "n_pathways_down"),
+                  selected = "mean_gr_down"),
+                uiOutput("l1_down_heatmap_ui")
+              )
+            ),
+            div(class = "afc-plot-footnote",
+              icon("info-circle", style = "opacity: 0.5;"),
+              " Cells show aggregated gene ratios across groups."
             )
           )
         )
+        ) # end conditionalPanel(analysis_done) for L1
       ),
 
       # ============================================================
@@ -4264,204 +4330,215 @@ ui <- dashboardPage(
       tabItem(
         tabName = "heatmap_level2",
 
-        # Primary controls
-        fluidRow(
-          box(
-            title = span(icon("sliders-h"), " Sub-pathways Analysis Options"),
-            status = "primary",
-            solidHeader = TRUE,
-            width = 12,
+        # Message shown before analysis
+        conditionalPanel(
+          condition = "!output.analysis_done",
+          div(style = "text-align: center; padding: 60px 20px;",
+            icon("project-diagram", style = "font-size: 48px; color: #cbd5e1; margin-bottom: 16px;"),
+            h3(style = "color: #0f172a; font-weight: 700; margin-bottom: 8px;", "No Results Yet"),
+            p(style = "color: #64748b; font-size: 14px; max-width: 400px; margin: 0 auto 24px;",
+              "Run an analysis first to explore sub-pathway visualizations."),
+            tags$a(href = "#", onclick = "switchToTab('upload'); return false;",
+              class = "btn btn-success", icon("arrow-left"), " Go to Upload & Analyze")
+          )
+        ),
 
-            fluidRow(
-              column(width = 3, selectInput("l2_group", "Select Group:", choices = NULL)),
-              column(width = 3, selectInput("l2_superpathway", "Super-pathway:", choices = c("All" = "all"))),
-              column(width = 3, selectInput("l2_direction_filter", "Direction:",
-                                            choices = c("All" = "all", "UP only" = "up", "DOWN only" = "down")))
+        conditionalPanel(
+          condition = "output.analysis_done",
+
+        # --- Toolbar: group + super-pathway + direction + settings/colors ---
+        div(class = "afc-toolbar",
+          div(style = "min-width: 180px;",
+            tags$label("Group", class = "afc-toolbar-label"),
+            selectInput("l2_group", NULL, choices = NULL, width = "100%")
+          ),
+          div(class = "afc-toolbar-sep"),
+          div(style = "min-width: 180px;",
+            tags$label("Super-pathway", class = "afc-toolbar-label"),
+            selectInput("l2_superpathway", NULL, choices = c("All" = "all"), width = "100%")
+          ),
+          div(class = "afc-toolbar-sep"),
+          div(style = "min-width: 160px;",
+            tags$label("Direction", class = "afc-toolbar-label"),
+            selectInput("l2_direction_filter", NULL,
+                        choices = c("All" = "all", "UP only" = "up", "DOWN only" = "down"),
+                        width = "100%")
+          ),
+          div(class = "afc-toolbar-actions",
+            tags$button(
+              class = "btn btn-default btn-sm",
+              onclick = "var p = document.getElementById('l2_display_settings'); p.style.display = p.style.display === 'none' ? 'block' : 'none';",
+              icon("cog")
             ),
-            # Secondary controls (collapsible)
-            tags$details(
-              style = "margin-top: 10px;",
-              tags$summary(style = "color: #64748b; font-size: 13px; cursor: pointer; font-weight: 500;",
-                           icon("cog"), " Display settings"),
-              fluidRow(
-                style = "margin-top: 10px;",
-                column(width = 2, sliderInput("l2_min_pathways", "Min Pathways:", min = 1, max = 10, value = 1, step = 1)),
-                column(width = 2, sliderInput("l2_max_pathways", "Max Pathways:", min = 5, max = 50, value = 20, step = 5)),
-                column(width = 2, checkboxInput("l2_show_values", "Show Values", value = TRUE)),
-                column(width = 3, spectrumInput(
-                  inputId = "l2_subp_color", label = "Color Palette:",
-                  choices = list(
-                    list("#66C2A5", "#FC8D62", "#8DA0CB", "#E78AC3", "#A6D854", "#FFD92F", "#E5C494", "#B3B3B3"),
-                    list("#E41A1C", "#377EB8", "#4DAF4A", "#984EA3", "#FF7F00", "#FFFF33", "#A65628", "#F781BF"),
-                    list("#1B9E77", "#D95F02", "#7570B3", "#E7298A", "#66A61E", "#E6AB02", "#A6761D", "#666666")
-                  ),
-                  selected = "#66C2A5", options = list(`toggle-palette-more-text` = "More colors")
-                )),
-                column(width = 3, div(style = "margin-top: 25px;",
-                  actionButton("l2_customize_colors", label = span(icon("palette"), " Custom Colors"), class = "btn-info")
-                ))
-              )
+            tags$button(
+              class = "btn btn-default btn-sm",
+              onclick = "colorPanelToggle('l2')",
+              icon("palette"), " Colors"
             )
           )
         ),
 
-        # Tabbed visualizations
-        fluidRow(
-          tabBox(
-            id = "l2_viz_tabs",
-            width = 12,
-
-            # Tab 1: Faceted Strip Plot
-            tabPanel(
-              title = span(icon("braille"), " Faceted Strip"),
-              value = "strip",
-
-              fluidRow(
-                column(
-                  width = 3,
-                  sliderInput(
-                    "l2_strip_height",
-                    "Plot Height (px):",
-                    min = 400, max = 1200, value = 600, step = 50
-                  )
-                ),
-                column(
-                  width = 3,
-                  sliderInput(
-                    "l2_strip_width",
-                    "Plot Width (px):",
-                    min = 600, max = 1600, value = 1000, step = 50
-                  )
-                ),
-                column(
-                  width = 3,
-                  div(
-                    style = "margin-top: 25px;",
-                    downloadButton("download_strip_pdf", "Download PDF",
-                                   class = "btn-primary")
-                  )
-                )
-              ),
-              uiOutput("l2_strip_plot_ui")
+        # --- L2 Color panel (hidden by default) ---
+        div(id = "l2_color_panel", class = "afc-color-panel-wrap",
+            style = "display:none;",
+            div(class = "afc-color-mode-toggle",
+              tags$button(id = "l2_mode_palette", class = "afc-mode-btn afc-mode-active action-button",
+                onclick = "colorPanelSwitch('l2','palette')", "Palette"),
+              tags$button(id = "l2_mode_highlight", class = "afc-mode-btn action-button",
+                onclick = "colorPanelSwitch('l2','highlight')", "Highlight"),
+              tags$button(id = "l2_mode_custom", class = "afc-mode-btn action-button",
+                onclick = "colorPanelSwitch('l2','custom')", "Custom")
             ),
-
-            # Tab 2: Heatmap
-            tabPanel(
-              title = span(icon("th"), " Heatmap"),
-              value = "heatmap",
-
-              fluidRow(
-                column(
-                  width = 3,
-                  selectInput(
-                    "l2_net_value",
-                    "Display Value:",
-                    choices = c(
-                      "Mean Gene Ratio" = "mean_gr",
-                      "Sum of Gene Ratios" = "sum_gr",
-                      "Pathway Count" = "n_pathways"
-                    ),
-                    selected = "mean_gr"
-                  )
-                ),
-                column(
-                  width = 2,
-                  sliderInput(
-                    "l2_heatmap_height",
-                    "Plot Height (px):",
-                    min = 300, max = 800, value = 400, step = 50
-                  )
-                ),
-                column(
-                  width = 2,
-                  sliderInput(
-                    "l2_heatmap_width",
-                    "Plot Width (px):",
-                    min = 400, max = 1200, value = 800, step = 50
-                  )
-                ),
-                column(
-                  width = 3,
-                  div(
-                    style = "margin-top: 25px;",
-                    downloadButton("download_l2_heatmap", "Download Plot",
-                                   class = "btn-primary")
-                  )
-                )
-              ),
-              hr(),
-              h4("Net Gene Ratios"),
-              uiOutput("l2_net_heatmap_ui"),
-              hr(),
-              fluidRow(
-                column(
-                  width = 6,
-                  h4(icon("arrow-up"), " Upregulated"),
-                  selectInput(
-                    "l2_up_value",
-                    "Display Value:",
-                    choices = c(
-                      "Mean UP Gene Ratio" = "mean_gr_up",
-                      "Sum of UP Gene Ratios" = "sum_gr_up",
-                      "UP Pathway Count" = "n_pathways_up"
-                    ),
-                    selected = "mean_gr_up"
-                  ),
-                  uiOutput("l2_up_heatmap_ui")
-                ),
-                column(
-                  width = 6,
-                  h4(icon("arrow-down"), " Downregulated"),
-                  selectInput(
-                    "l2_down_value",
-                    "Display Value:",
-                    choices = c(
-                      "Mean DOWN Gene Ratio" = "mean_gr_down",
-                      "Sum of DOWN Gene Ratios" = "sum_gr_down",
-                      "DOWN Pathway Count" = "n_pathways_down"
-                    ),
-                    selected = "mean_gr_down"
-                  ),
-                  uiOutput("l2_down_heatmap_ui")
-                )
+            div(id = "l2_palette_section", class = "afc-palette-section",
+              div(class = "afc-palette-row",
+                tags$button(id = "l2_swatch_Set2", class = "afc-palette-swatch active action-button",
+                  onclick = "colorPanelActiveSwatch('l2','Set2')",
+                  div(class = "afc-swatch-dots"), span(class = "afc-swatch-label", "Set2")),
+                tags$button(id = "l2_swatch_Paired", class = "afc-palette-swatch action-button",
+                  onclick = "colorPanelActiveSwatch('l2','Paired')",
+                  div(class = "afc-swatch-dots"), span(class = "afc-swatch-label", "Paired")),
+                tags$button(id = "l2_swatch_Dark2", class = "afc-palette-swatch action-button",
+                  onclick = "colorPanelActiveSwatch('l2','Dark2')",
+                  div(class = "afc-swatch-dots"), span(class = "afc-swatch-label", "Dark2")),
+                tags$button(id = "l2_swatch_Set1", class = "afc-palette-swatch action-button",
+                  onclick = "colorPanelActiveSwatch('l2','Set1')",
+                  div(class = "afc-swatch-dots"), span(class = "afc-swatch-label", "Set1")),
+                tags$button(id = "l2_swatch_Set3", class = "afc-palette-swatch action-button",
+                  onclick = "colorPanelActiveSwatch('l2','Set3')",
+                  div(class = "afc-swatch-dots"), span(class = "afc-swatch-label", "Set3")),
+                tags$button(id = "l2_swatch_Pastel1", class = "afc-palette-swatch action-button",
+                  onclick = "colorPanelActiveSwatch('l2','Pastel1')",
+                  div(class = "afc-swatch-dots"), span(class = "afc-swatch-label", "Pastel1"))
               )
             ),
-
-            # Tab 3: Grouped Lollipop Plot
-            tabPanel(
-              title = span(icon("chart-bar"), " Grouped Lollipop"),
-              value = "lollipop",
-
-              div(
-                style = "margin-bottom: 10px;",
-                p(
-                  icon("info-circle"),
-                  " Pathway counts per sub-pathway. Left = downregulated, ",
-                  "Right = upregulated. Circle size indicates mean gene ratio.",
-                  style = "color: #64748b; font-size: 12px;"
-                )
-              ),
-              plotlyOutput("l2_grouped_lollipop", height = "800px")
+            div(id = "l2_highlight_section", class = "afc-highlight-section",
+              div(class = "afc-highlight-row",
+                tags$label("Base color:"),
+                colourpicker::colourInput("l2_base_color", NULL, value = "#cbd5e1",
+                  showColour = "background", palette = "limited"),
+                tags$label("Highlight:"),
+                selectInput("l2_highlight_sp", NULL, choices = NULL, width = "180px"),
+                tags$label("Color:"),
+                colourpicker::colourInput("l2_highlight_color", NULL, value = "#2563eb",
+                  showColour = "background", palette = "limited"),
+                tags$label("Opacity:"),
+                sliderInput("l2_highlight_opacity", NULL, min = 10, max = 100, value = 30, step = 5, post = "%", width = "120px")
+              )
             ),
+            div(id = "l2_custom_section", class = "afc-custom-section",
+              uiOutput("l2_custom_colors_ui"),
+              div(class = "afc-custom-actions",
+                actionButton("l2_apply_custom", "Apply", class = "btn-primary btn-sm"),
+                actionButton("l2_reset_custom", "Reset", class = "btn-warning btn-sm")
+              )
+            )
+        ),
 
-            # Tab 4: Circular Plot
-            tabPanel(
-              title = span(icon("circle-notch"), " Circular"),
-              value = "circular",
+        # --- Hidden display settings panel ---
+        div(id = "l2_display_settings", class = "afc-settings-panel",
+          fluidRow(
+            column(width = 2, checkboxInput("l2_show_values", "Show Values", value = TRUE)),
+            column(width = 2, sliderInput("l2_strip_height", "Strip Height:", min = 400, max = 1200, value = 600, step = 50)),
+            column(width = 2, sliderInput("l2_strip_width", "Strip Width:", min = 600, max = 1600, value = 1000, step = 50)),
+            column(width = 2, sliderInput("l2_heatmap_height", "Heatmap Height:", min = 300, max = 800, value = 400, step = 50)),
+            column(width = 2, sliderInput("l2_heatmap_width", "Heatmap Width:", min = 400, max = 1200, value = 800, step = 50))
+          )
+        ),
 
-              div(
-                style = "margin-bottom: 10px;",
-                p(
-                  icon("info-circle"),
-                  " Circular view with sub-pathways as segments. ",
-                  "Bar height shows gene ratio magnitude, color shows direction.",
-                  style = "color: #64748b; font-size: 12px;"
-                )
+        # --- Tabbed visualizations ---
+        tabsetPanel(
+          id = "l2_viz_tabs",
+          type = "pills",
+
+          # Tab 1: Strip Plot
+          tabPanel(
+            title = span(icon("braille"), " Strip"),
+            value = "strip",
+
+            div(style = "display: flex; justify-content: flex-end; margin-bottom: 8px;",
+              downloadButton("download_strip_pdf", "", class = "btn-default btn-sm", icon = icon("image"))
+            ),
+            uiOutput("l2_strip_plot_ui"),
+            div(class = "afc-plot-footnote",
+              icon("info-circle", style = "opacity: 0.5;"),
+              " Each dot is a pathway. Position = gene ratio (UP positive, DOWN negative). Size = AFC."
+            )
+          ),
+
+          # Tab 2: Heatmap
+          tabPanel(
+            title = span(icon("th"), " Heatmap"),
+            value = "heatmap",
+
+            div(style = "display: flex; align-items: center; gap: 12px; margin-bottom: 8px;",
+              div(style = "min-width: 180px;",
+                tags$label("Display Value", class = "afc-toolbar-label"),
+                selectInput("l2_net_value", NULL,
+                  choices = c("Mean Gene Ratio" = "mean_gr", "Sum of Gene Ratios" = "sum_gr", "Pathway Count" = "n_pathways"),
+                  selected = "mean_gr", width = "100%")
               ),
-              plotlyOutput("l2_circular_plot", height = "700px")
+              div(style = "margin-left: auto;",
+                downloadButton("download_l2_heatmap", "", class = "btn-default btn-sm", icon = icon("image"))
+              )
+            ),
+            h4("Net Gene Ratios"),
+            uiOutput("l2_net_heatmap_ui"),
+            hr(),
+            fluidRow(
+              column(
+                width = 6,
+                h4(icon("arrow-up"), " Upregulated"),
+                selectInput("l2_up_value", "Display Value:",
+                  choices = c("Mean UP Gene Ratio" = "mean_gr_up", "Sum of UP Gene Ratios" = "sum_gr_up", "UP Pathway Count" = "n_pathways_up"),
+                  selected = "mean_gr_up"),
+                uiOutput("l2_up_heatmap_ui")
+              ),
+              column(
+                width = 6,
+                h4(icon("arrow-down"), " Downregulated"),
+                selectInput("l2_down_value", "Display Value:",
+                  choices = c("Mean DOWN Gene Ratio" = "mean_gr_down", "Sum of DOWN Gene Ratios" = "sum_gr_down", "DOWN Pathway Count" = "n_pathways_down"),
+                  selected = "mean_gr_down"),
+                uiOutput("l2_down_heatmap_ui")
+              )
+            ),
+            div(class = "afc-plot-footnote",
+              icon("info-circle", style = "opacity: 0.5;"),
+              " Cells show aggregated gene ratios across groups."
+            )
+          ),
+
+          # Tab 3: Lollipop
+          tabPanel(
+            title = span(icon("chart-bar"), " Lollipop"),
+            value = "lollipop",
+
+            div(style = "display: flex; align-items: center; gap: 12px; margin-bottom: 8px;",
+              tags$label("Circle size", class = "afc-toolbar-label"),
+              radioButtons("l2_lollipop_size", NULL,
+                choices = c("Mean Gene Ratio" = "mean_gr", "Mean AFC" = "mean_afc"),
+                selected = "mean_gr", inline = TRUE)
+            ),
+            plotlyOutput("l2_grouped_lollipop", height = "800px"),
+            div(class = "afc-plot-footnote",
+              icon("info-circle", style = "opacity: 0.5;"),
+              " Pathway counts per sub-pathway. Left = downregulated, right = upregulated. Circle size = selected metric."
+            )
+          ),
+
+          # Tab 4: Circular Plot
+          tabPanel(
+            title = span(icon("circle-notch"), " Circular"),
+            value = "circular",
+
+            plotlyOutput("l2_circular_plot", height = "700px"),
+            div(class = "afc-plot-footnote",
+              icon("info-circle", style = "opacity: 0.5;"),
+              " Bar height = gene ratio. Color: UP / DOWN."
             )
           )
         )
+        ) # end conditionalPanel(analysis_done) for L2
       ),
 
       # ============================================================
@@ -4470,60 +4547,58 @@ ui <- dashboardPage(
       tabItem(
         tabName = "lollipop",
 
-        fluidRow(
-          box(
-            title = "Lollipop Plot Options",
-            status = "primary",
-            solidHeader = TRUE,
-            width = 12,
-
-            fluidRow(
-              column(
-                width = 3,
-                selectInput(
-                  "lollipop_group",
-                  "Select Group:",
-                  choices = NULL
-                )
-              ),
-              column(
-                width = 3,
-                selectInput(
-                  "lollipop_superpathway",
-                  "Filter by Super-pathway:",
-                  choices = c("All" = "all"),
-                  selected = "all"
-                )
-              ),
-              column(
-                width = 3,
-                sliderInput(
-                  "lollipop_top_n",
-                  "Top N Pathways:",
-                  min = 10,
-                  max = 100,
-                  value = 30,
-                  step = 5
-                )
-              ),
-              column(
-                width = 3,
-                downloadButton("download_lollipop", "Download Plot", class = "btn-primary")
-              )
-            )
+        # Message shown before analysis
+        conditionalPanel(
+          condition = "!output.analysis_done",
+          div(style = "text-align: center; padding: 60px 20px;",
+            icon("chart-bar", style = "font-size: 48px; color: #cbd5e1; margin-bottom: 16px;"),
+            h3(style = "color: #0f172a; font-weight: 700; margin-bottom: 8px;", "No Results Yet"),
+            p(style = "color: #64748b; font-size: 14px; max-width: 400px; margin: 0 auto 24px;",
+              "Run an analysis first to view lollipop pathway plots."),
+            tags$a(href = "#", onclick = "switchToTab('upload'); return false;",
+              class = "btn btn-success", icon("arrow-left"), " Go to Upload & Analyze")
           )
         ),
 
-        fluidRow(
-          box(
-            title = "Lollipop Plot",
-            status = "primary",
-            solidHeader = TRUE,
-            width = 12,
+        conditionalPanel(
+          condition = "output.analysis_done",
 
-            plotlyOutput("lollipop_plot", height = "700px")
+        # --- Toolbar ---
+        div(class = "afc-toolbar",
+          div(style = "min-width: 180px;",
+            tags$label("Group", class = "afc-toolbar-label"),
+            selectInput("lollipop_group", NULL, choices = NULL, width = "100%")
+          ),
+          div(class = "afc-toolbar-sep"),
+          div(style = "min-width: 180px;",
+            tags$label("Super-pathway", class = "afc-toolbar-label"),
+            selectInput("lollipop_superpathway", NULL,
+                        choices = c("All" = "all"), selected = "all", width = "100%")
+          ),
+          div(class = "afc-toolbar-sep"),
+          div(style = "min-width: 160px;",
+            tags$label("Top N", class = "afc-toolbar-label"),
+            sliderInput("lollipop_top_n", NULL, min = 10, max = 100, value = 30, step = 5)
+          ),
+          div(class = "afc-toolbar-sep"),
+          div(
+            tags$label("Point size", class = "afc-toolbar-label"),
+            radioButtons("lollipop_size_metric", NULL,
+              choices = c("Gene Ratio" = "abs_ratio", "AFC" = "afc_dir"),
+              selected = "abs_ratio", inline = TRUE)
+          ),
+          div(class = "afc-toolbar-actions",
+            downloadButton("download_lollipop", "", class = "btn-default btn-sm", icon = icon("image"))
           )
+        ),
+
+        # --- Plot (no box wrapper) ---
+        plotlyOutput("lollipop_plot", height = "700px"),
+        div(class = "afc-plot-footnote",
+          icon("info-circle", style = "opacity: 0.5;"),
+          " Segment length = gene ratio. Point size = selected metric. Color: UP / DOWN."
         )
+        ) # end conditionalPanel(analysis_done) for Lollipop
       ),
 
       # ============================================================
@@ -4705,7 +4780,14 @@ server <- function(input, output, session) {
     explorer_selected_pathways = NULL,
     # Color customization mode
     afc_color_mode = "palette",
-    afc_palette_name = "Set2"
+    afc_palette_name = "Set2",
+    afc_custom_colors = NULL,
+    # L1 color panel state
+    l1_color_mode = "palette",
+    l1_palette_name = "Set2",
+    # L2 color panel state
+    l2_color_mode = "palette",
+    l2_palette_name = "Set2"
   )
 
   # ============================================================
@@ -5204,6 +5286,9 @@ output$l1_net_heatmap <- renderPlotly({
                  width = "100%")
   })
 
+  # Shared palette names for all color panels
+  afc_palette_names <- c("Set2", "Paired", "Dark2", "Set1", "Set3", "Pastel1")
+
   # ============================================================
   # Level 1 Analysis - Additional Visualizations
   # ============================================================
@@ -5230,7 +5315,8 @@ output$l1_net_heatmap <- renderPlotly({
     # Reshape to long format for UP/DOWN
     plot_long <- df %>%
       dplyr::select(super_pathway, pathway,
-                    gene_ratio_up, gene_ratio_down, n_de_genes_total) %>%
+                    gene_ratio_up, gene_ratio_down,
+                    afc_up, afc_down, n_de_genes_total) %>%
       tidyr::pivot_longer(
         cols = c(gene_ratio_up, gene_ratio_down),
         names_to = "direction",
@@ -5242,7 +5328,9 @@ output$l1_net_heatmap <- renderPlotly({
       ) %>%
       dplyr::mutate(
         direction = ifelse(direction == "gene_ratio_up", "UP", "DOWN"),
-        abs_ratio = abs(gene_ratio)
+        abs_ratio = abs(gene_ratio),
+        afc_dir = ifelse(direction == "UP", afc_up, abs(afc_down)),
+        afc_dir = ifelse(is.na(afc_dir), 0, afc_dir)
       )
 
     # Apply direction filter
@@ -5256,171 +5344,105 @@ output$l1_net_heatmap <- renderPlotly({
 
     if (nrow(plot_long) == 0) return(NULL)
 
-    # Apply min/max pathways per super-pathway
-    min_pathways <- if (!is.null(input$l1_min_pathways)) {
-      input$l1_min_pathways
-    } else {
-      1
-    }
-    max_pathways <- if (!is.null(input$l1_max_pathways)) {
-      input$l1_max_pathways
-    } else {
-      20
-    }
-
-    # Filter super-pathways with at least min_pathways
-    sp_counts <- plot_long %>%
-      dplyr::group_by(super_pathway) %>%
-      dplyr::summarise(n = dplyr::n(), .groups = "drop") %>%
-      dplyr::filter(n >= min_pathways)
-
-    plot_long <- plot_long %>%
-      dplyr::filter(super_pathway %in% sp_counts$super_pathway)
-
-    if (nrow(plot_long) == 0) return(NULL)
-
-    # Limit to top max_pathways per super-pathway
-    plot_long <- plot_long %>%
-      dplyr::group_by(super_pathway) %>%
-      dplyr::arrange(dplyr::desc(abs_ratio)) %>%
-      dplyr::slice_head(n = max_pathways) %>%
-      dplyr::ungroup()
-
     plot_long
   })
 
-  # Generate distinct colors for super-pathways (Level 1)
+  # Generate distinct colors for super-pathways (Level 1) — 3-mode panel
   get_l1_superpathway_colors <- reactive({
     req(l1_plot_data())
     superpaths <- unique(l1_plot_data()$super_pathway)
-    n_colors <- length(superpaths)
+    if (length(superpaths) == 0) return(NULL)
 
-    if (n_colors == 0) return(NULL)
-
-    # Check for custom colors first
-    if (!is.null(rv$l1_custom_colors)) {
+    if (rv$l1_color_mode == "custom" && !is.null(rv$l1_custom_colors)) {
       custom <- rv$l1_custom_colors
-      # Use custom colors for pathways that have them
+      pal_colors <- auto_generate_colors(superpaths, palette = rv$l1_palette_name)
       colors <- sapply(superpaths, function(sp) {
-        if (sp %in% names(custom) && !is.null(custom[[sp]])) {
-          custom[[sp]]
-        } else {
-          NA
-        }
+        if (sp %in% names(custom) && !is.null(custom[[sp]])) custom[[sp]] else pal_colors[[sp]]
       })
-      # Fill in missing colors with generated palette
-      missing <- is.na(colors)
-      if (any(missing)) {
-        n_missing <- sum(missing)
-        base_color <- input$l1_sp_color
-        if (!is.null(base_color) && base_color != "") {
-          base_rgb <- col2rgb(base_color)
-          base_hsl <- rgb2hsv(base_rgb)
-          hues <- seq(base_hsl[1, 1], base_hsl[1, 1] + 0.8,
-                      length.out = n_missing)
-          hues <- hues %% 1
-          fill_colors <- hsv(hues, base_hsl[2, 1], base_hsl[3, 1])
-        } else {
-          fill_colors <- RColorBrewer::brewer.pal(
-            max(3, n_missing), "Set2"
-          )[1:n_missing]
-        }
-        colors[missing] <- fill_colors
-      }
-      names(colors) <- superpaths
-      return(colors)
-    }
-
-    # Use user-selected base color if available
-    base_color <- input$l1_sp_color
-    if (!is.null(base_color) && base_color != "") {
-      # Generate palette based on selected color
-      base_rgb <- col2rgb(base_color)
-      base_hsl <- rgb2hsv(base_rgb)
-
-      # Generate colors with varied hue
-      hues <- seq(base_hsl[1, 1], base_hsl[1, 1] + 0.8, length.out = n_colors)
-      hues <- hues %% 1  # Wrap around
-      colors <- hsv(hues, base_hsl[2, 1], base_hsl[3, 1])
+      stats::setNames(colors, superpaths)
+    } else if (rv$l1_color_mode == "highlight") {
+      base <- if (!is.null(input$l1_base_color)) input$l1_base_color else "#cbd5e1"
+      hl_sp <- if (!is.null(input$l1_highlight_sp)) input$l1_highlight_sp else superpaths[1]
+      hl_color <- if (!is.null(input$l1_highlight_color)) input$l1_highlight_color else "#2563eb"
+      opacity <- if (!is.null(input$l1_highlight_opacity)) input$l1_highlight_opacity / 100 else 0.3
+      colors <- stats::setNames(rep(adjustcolor(base, alpha.f = opacity), length(superpaths)), superpaths)
+      if (hl_sp %in% superpaths) colors[hl_sp] <- hl_color
+      colors
     } else {
-      # Default palette
-      if (n_colors <= 8) {
-        colors <- RColorBrewer::brewer.pal(max(3, n_colors), "Set2")[1:n_colors]
-      } else if (n_colors <= 12) {
-        colors <- RColorBrewer::brewer.pal(n_colors, "Set3")
-      } else {
-        colors <- grDevices::colorRampPalette(
-          RColorBrewer::brewer.pal(12, "Set3")
-        )(n_colors)
-      }
+      auto_generate_colors(superpaths, palette = rv$l1_palette_name)
     }
-    names(colors) <- superpaths
-    colors
   })
 
-  # Modal for Level 1 individual color customization
-  observeEvent(input$l1_customize_colors, {
-    req(prioritized_all_groups())
-    superpaths <- sort(unique(prioritized_all_groups()$super_pathway))
-
-    # Get current colors
-    current_colors <- get_l1_superpathway_colors()
-
-    # Create color inputs for each super-pathway
-    color_inputs <- lapply(seq_along(superpaths), function(i) {
-      sp <- superpaths[i]
-      current_col <- if (!is.null(current_colors) && sp %in% names(current_colors)) {
-        current_colors[[sp]]
-      } else {
-        "#66C2A5"
-      }
-
-      fluidRow(
-        column(6, tags$label(sp, style = "font-size: 12px; padding-top: 8px;")),
-        column(6, colourInput(
-          inputId = paste0("l1_color_", i),
-          label = NULL,
-          value = current_col,
-          showColour = "both"
-        ))
-      )
+  # L1 palette swatch handlers
+  lapply(afc_palette_names, function(pal) {
+    observeEvent(input[[paste0("l1_swatch_", pal)]], {
+      rv$l1_palette_name <- pal
     })
-
-    showModal(modalDialog(
-      title = span(icon("palette"), " Customize Super-pathway Colors"),
-      size = "m",
-      div(
-        style = "max-height: 400px; overflow-y: auto;",
-        color_inputs
-      ),
-      footer = tagList(
-        actionButton("l1_apply_colors", "Apply Colors", class = "btn-primary"),
-        actionButton("l1_reset_colors", "Reset to Default", class = "btn-warning"),
-        modalButton("Cancel")
-      )
-    ))
   })
 
-  # Apply custom Level 1 colors
-  observeEvent(input$l1_apply_colors, {
-    req(prioritized_all_groups())
-    superpaths <- sort(unique(prioritized_all_groups()$super_pathway))
-
-    custom_colors <- list()
-    for (i in seq_along(superpaths)) {
-      color_val <- input[[paste0("l1_color_", i)]]
-      if (!is.null(color_val)) {
-        custom_colors[[superpaths[i]]] <- color_val
-      }
+  # L1 mode toggle handler
+  observeEvent(input$l1_color_mode_js, {
+    mode <- input$l1_color_mode_js
+    rv$l1_color_mode <- mode
+    if (mode == "highlight") {
+      sp_names <- if (!is.null(l1_plot_data())) unique(l1_plot_data()$super_pathway) else character(0)
+      current <- input$l1_highlight_sp
+      selected <- if (!is.null(current) && current %in% sp_names) current else sp_names[1]
+      updateSelectInput(session, "l1_highlight_sp", choices = sp_names, selected = selected)
     }
-    rv$l1_custom_colors <- custom_colors
-    removeModal()
   })
 
-  # Reset Level 1 colors
-  observeEvent(input$l1_reset_colors, {
+  # L1 custom color pickers — native HTML5 color inputs (no JS init needed)
+  output$l1_custom_colors_ui <- renderUI({
+    rv$l1_color_mode
+    rv$l1_palette_name
+    pd <- tryCatch(l1_plot_data(), error = function(e) NULL)
+    if (is.null(pd) || nrow(pd) == 0) return(tags$p("No pathways loaded.", style = "color:#94a3b8; font-size:12px;"))
+    sp_names <- unique(pd$super_pathway)
+    pal_colors <- auto_generate_colors(sp_names, palette = rv$l1_palette_name)
+    custom <- rv$l1_custom_colors
+    div(class = "afc-custom-grid",
+      lapply(seq_along(sp_names), function(i) {
+        sp <- sp_names[i]
+        col <- if (!is.null(custom) && sp %in% names(custom)) custom[[sp]] else pal_colors[[sp]]
+        div(class = "afc-custom-item",
+          tags$label(sp),
+          tags$input(type = "color", value = col,
+            id = paste0("l1_cust_", i),
+            style = "width:40px; height:28px; border:1px solid #cbd5e1; border-radius:4px; cursor:pointer; padding:1px;",
+            onchange = sprintf("Shiny.setInputValue('l1_cust_%d', this.value)", i))
+        )
+      })
+    )
+  })
+  outputOptions(output, "l1_custom_colors_ui", suspendWhenHidden = FALSE)
+
+  observeEvent(input$l1_apply_custom, {
+    sp_names <- if (!is.null(l1_plot_data())) unique(l1_plot_data()$super_pathway) else character(0)
+    custom <- list()
+    for (i in seq_along(sp_names)) {
+      val <- input[[paste0("l1_cust_", i)]]
+      if (!is.null(val)) custom[[sp_names[i]]] <- val
+    }
+    rv$l1_custom_colors <- custom
+  })
+
+  observeEvent(input$l1_reset_custom, {
     rv$l1_custom_colors <- NULL
-    removeModal()
+    rv$l1_color_mode <- "palette"
+    session$sendCustomMessage("afcColorModeSwitch", list(prefix = "l1", mode = "palette"))
+  })
+
+  # Initialize L1 palette swatches when data loads
+  observe({
+    req(l1_plot_data())
+    sp_names <- unique(l1_plot_data()$super_pathway)
+    palettes <- lapply(afc_palette_names, function(pal) {
+      cols <- auto_generate_colors(sp_names, palette = pal)
+      list(name = pal, colors = unname(cols))
+    })
+    session$sendCustomMessage("initPaletteSwatches",
+      list(prefix = "l1", palettes = palettes, active = rv$l1_palette_name))
   })
 
   # Level 1 Plot: Faceted Strip Plot
@@ -5440,7 +5462,8 @@ output$l1_net_heatmap <- renderPlotly({
           "<b>", pathway, "</b><br>",
           "Super-pathway: ", super_pathway, "<br>",
           "Direction: ", direction, "<br>",
-          "Gene Ratio: ", round(gene_ratio, 3)
+          "Gene Ratio: ", round(gene_ratio, 3), "<br>",
+          "AFC: ", round(afc_dir, 2)
         )
       )
 
@@ -5448,14 +5471,14 @@ output$l1_net_heatmap <- renderPlotly({
                                text = hover_text)) +
       geom_hline(yintercept = 0, linetype = "solid", color = "grey30",
                  linewidth = 0.8) +
-      geom_jitter(aes(color = super_pathway),
-                  shape = 16, size = 4, alpha = 0.7, width = 0.25) +
+      geom_jitter(aes(color = super_pathway, size = afc_dir),
+                  shape = 16, alpha = 0.7, width = 0.25) +
       scale_color_manual(values = sp_colors, name = "Super-pathways") +
+      scale_size_continuous(range = c(2, 8), guide = "none") +
       labs(
-        title = paste0("Gene Ratio Distribution by Super-pathway (",
-                       input$l1_group, ")"),
-        x = "Super-pathway",
-        y = "\u2193 DOWNREGULATED | Gene Ratio | UPREGULATED \u2191"
+        title = NULL,
+        x = NULL,
+        y = "Gene Ratio"
       ) +
       theme_minimal() +
       theme(
@@ -5495,14 +5518,14 @@ output$l1_net_heatmap <- renderPlotly({
     p <- ggplot(plot_long, aes(x = super_pathway, y = gene_ratio)) +
       geom_hline(yintercept = 0, linetype = "solid", color = "grey30",
                  linewidth = 0.8) +
-      geom_jitter(aes(color = super_pathway),
-                  shape = 16, size = 4, alpha = 0.7, width = 0.25) +
+      geom_jitter(aes(color = super_pathway, size = afc_dir),
+                  shape = 16, alpha = 0.7, width = 0.25) +
       scale_color_manual(values = sp_colors, name = "Super-pathways") +
+      scale_size_continuous(range = c(2, 8), guide = "none") +
       labs(
-        title = paste0("Gene Ratio Distribution by Super-pathway (",
-                       input$l1_group, ")"),
-        x = "Super-pathway",
-        y = "\u2193 DOWNREGULATED | Gene Ratio | UPREGULATED \u2191"
+        title = NULL,
+        x = NULL,
+        y = "Gene Ratio"
       ) +
       theme_minimal() +
       theme(
@@ -5626,10 +5649,6 @@ output$l1_net_heatmap <- renderPlotly({
                layout(title = "No data for selected super-pathway"))
     }
 
-    # Get min/max pathway filters
-    min_pw <- if (!is.null(input$l2_min_pathways)) input$l2_min_pathways else 1
-    max_pw <- if (!is.null(input$l2_max_pathways)) input$l2_max_pathways else 50
-
     subcat_summary <- plot_data %>%
       dplyr::group_by(sub_pathway, group) %>%
       dplyr::summarise(
@@ -5637,13 +5656,11 @@ output$l1_net_heatmap <- renderPlotly({
         sum_gr = sum(gene_ratio, na.rm = TRUE),
         n_pathways = dplyr::n(),
         .groups = "drop"
-      ) %>%
-      # Filter by min/max pathways per sub-pathway
-      dplyr::filter(n_pathways >= min_pw, n_pathways <= max_pw)
+      )
 
     if (nrow(subcat_summary) == 0) {
       return(plotly_empty() %>%
-               layout(title = "No sub-pathways match the min/max filters"))
+               layout(title = "No sub-pathways available"))
     }
 
     value_col <- input$l2_net_value
@@ -5674,10 +5691,6 @@ output$l1_net_heatmap <- renderPlotly({
                layout(title = "No data for selected super-pathway"))
     }
 
-    # Get min/max pathway filters
-    min_pw <- if (!is.null(input$l2_min_pathways)) input$l2_min_pathways else 1
-    max_pw <- if (!is.null(input$l2_max_pathways)) input$l2_max_pathways else 50
-
     subcat_summary <- plot_data %>%
       dplyr::group_by(sub_pathway, group) %>%
       dplyr::summarise(
@@ -5686,12 +5699,11 @@ output$l1_net_heatmap <- renderPlotly({
         n_pathways_up = sum(gene_ratio_up > 0, na.rm = TRUE),
         n_pathways = dplyr::n(),
         .groups = "drop"
-      ) %>%
-      dplyr::filter(n_pathways >= min_pw, n_pathways <= max_pw)
+      )
 
     if (nrow(subcat_summary) == 0) {
       return(plotly_empty() %>%
-               layout(title = "No sub-pathways match the min/max filters"))
+               layout(title = "No sub-pathways available"))
     }
 
     value_col <- input$l2_up_value
@@ -5722,10 +5734,6 @@ output$l1_net_heatmap <- renderPlotly({
                layout(title = "No data for selected super-pathway"))
     }
 
-    # Get min/max pathway filters
-    min_pw <- if (!is.null(input$l2_min_pathways)) input$l2_min_pathways else 1
-    max_pw <- if (!is.null(input$l2_max_pathways)) input$l2_max_pathways else 50
-
     subcat_summary <- plot_data %>%
       dplyr::group_by(sub_pathway, group) %>%
       dplyr::summarise(
@@ -5734,8 +5742,7 @@ output$l1_net_heatmap <- renderPlotly({
         n_pathways_down = sum(gene_ratio_down < 0, na.rm = TRUE),
         n_pathways = dplyr::n(),
         .groups = "drop"
-      ) %>%
-      dplyr::filter(n_pathways >= min_pw, n_pathways <= max_pw)
+      )
 
     if (nrow(subcat_summary) == 0) {
       return(plotly_empty() %>%
@@ -5801,7 +5808,8 @@ output$l1_net_heatmap <- renderPlotly({
 
     # Reshape to long format for UP/DOWN
     plot_long <- plot_data %>%
-      dplyr::select(super_pathway, pathway, gene_ratio_up, gene_ratio_down) %>%
+      dplyr::select(super_pathway, pathway, gene_ratio_up, gene_ratio_down,
+                    afc_up, afc_down) %>%
       tidyr::pivot_longer(
         cols = c(gene_ratio_up, gene_ratio_down),
         names_to = "direction",
@@ -5813,7 +5821,9 @@ output$l1_net_heatmap <- renderPlotly({
       ) %>%
       dplyr::mutate(
         direction = ifelse(direction == "gene_ratio_up", "UP", "DOWN"),
-        abs_ratio = abs(gene_ratio)
+        abs_ratio = abs(gene_ratio),
+        afc_dir = ifelse(direction == "UP", afc_up, abs(afc_down)),
+        afc_dir = ifelse(is.na(afc_dir), 0, afc_dir)
       )
 
     # Select top N pathways
@@ -5833,22 +5843,29 @@ output$l1_net_heatmap <- renderPlotly({
 
     plot_long$pathway <- factor(plot_long$pathway, levels = rev(pathway_order))
 
+    # Select size metric based on toggle
+    size_col <- if (!is.null(input$lollipop_size_metric) &&
+                    input$lollipop_size_metric == "afc_dir") "afc_dir" else "abs_ratio"
+    plot_long$point_size <- plot_long[[size_col]]
+    size_label <- if (size_col == "afc_dir") "AFC (|log\u2082FC|)" else "Gene Ratio"
+
     # Create lollipop plot
     p <- ggplot(plot_long, aes(x = gene_ratio, y = pathway,
                                text = paste0(
                                  "Pathway: ", pathway, "\n",
                                  "Direction: ", direction, "\n",
                                  "Gene Ratio: ", round(gene_ratio, 3), "\n",
+                                 "AFC: ", round(afc_dir, 2), "\n",
                                  "Super-pathway: ", super_pathway
                                ))) +
       geom_segment(aes(x = 0, xend = gene_ratio, y = pathway, yend = pathway),
                    color = "grey60", linewidth = 0.5) +
-      geom_point(aes(size = abs_ratio, color = direction), alpha = 0.8) +
+      geom_point(aes(size = point_size, color = direction), alpha = 0.8) +
       geom_vline(xintercept = 0, linetype = "dashed", color = "grey40") +
       scale_color_manual(values = c("UP" = "#e11d48", "DOWN" = "#6366f1")) +
-      scale_size_continuous(range = c(3, 10)) +
+      scale_size_continuous(range = c(3, 10), name = size_label) +
       labs(
-        title = paste("Pathway Gene Ratios:", input$lollipop_group),
+        title = NULL,
         x = "Gene Ratio",
         y = NULL
       ) +
@@ -6010,10 +6027,7 @@ output$l1_net_heatmap <- renderPlotly({
     session$sendCustomMessage("switchToExplorerTab", TRUE)
   })
 
-  # --- Color customization: Palette + Highlight modes ---
-
-  # Available palette names
-  afc_palette_names <- c("Set2", "Paired", "Dark2", "Set1", "Set3", "Pastel1")
+  # --- Color customization: Palette + Highlight + Custom modes ---
 
   # Reactive: compute current super-pathway colors based on mode
   sp_colors_reactive <- reactive({
@@ -6024,11 +6038,19 @@ output$l1_net_heatmap <- renderPlotly({
     }
     if (length(sp_names) == 0) return(character(0))
 
-    if (rv$afc_color_mode == "highlight") {
+    if (rv$afc_color_mode == "custom" && !is.null(rv$afc_custom_colors)) {
+      custom <- rv$afc_custom_colors
+      pal_colors <- auto_generate_colors(sp_names, palette = rv$afc_palette_name)
+      colors <- sapply(sp_names, function(sp) {
+        if (sp %in% names(custom) && !is.null(custom[[sp]])) custom[[sp]] else pal_colors[[sp]]
+      })
+      stats::setNames(colors, sp_names)
+    } else if (rv$afc_color_mode == "highlight") {
       base <- if (!is.null(input$afc_base_color)) input$afc_base_color else "#cbd5e1"
       hl_sp <- if (!is.null(input$afc_highlight_sp)) input$afc_highlight_sp else sp_names[1]
       hl_color <- if (!is.null(input$afc_highlight_color)) input$afc_highlight_color else "#2563eb"
-      colors <- stats::setNames(rep(base, length(sp_names)), sp_names)
+      opacity <- if (!is.null(input$afc_highlight_opacity)) input$afc_highlight_opacity / 100 else 0.3
+      colors <- stats::setNames(rep(adjustcolor(base, alpha.f = opacity), length(sp_names)), sp_names)
       if (hl_sp %in% sp_names) colors[hl_sp] <- hl_color
       colors
     } else {
@@ -6046,7 +6068,7 @@ output$l1_net_heatmap <- renderPlotly({
       list(name = pal, colors = unname(cols))
     })
     session$sendCustomMessage("initPaletteSwatches",
-      list(palettes = palettes, active = rv$afc_palette_name))
+      list(prefix = "afc", palettes = palettes, active = rv$afc_palette_name))
     # Also send initial preview
     colors <- sp_colors_reactive()
     session$sendCustomMessage("afcUpdatePreview", list(colors = as.list(colors)))
@@ -6058,26 +6080,63 @@ output$l1_net_heatmap <- renderPlotly({
   lapply(afc_palette_names, function(pal) {
     observeEvent(input[[paste0("afc_swatch_", pal)]], {
       rv$afc_palette_name <- pal
-      session$sendCustomMessage("afcActivePalette", list(name = pal))
+      session$sendCustomMessage("afcActivePalette", list(prefix = "afc", name = pal))
     })
   })
 
-  # Mode toggle handlers
-  observeEvent(input$afc_mode_palette, {
-    rv$afc_color_mode <- "palette"
-    session$sendCustomMessage("afcColorModeSwitch", list(mode = "palette"))
+  # Mode toggle handler (JS sends prefix_color_mode_js)
+  observeEvent(input$afc_color_mode_js, {
+    mode <- input$afc_color_mode_js
+    rv$afc_color_mode <- mode
+    if (mode == "highlight") {
+      sp_names <- if (!is.null(rv$combined_all)) {
+        sort(unique(rv$combined_all$super_pathway))
+      } else { character(0) }
+      current <- input$afc_highlight_sp
+      selected <- if (!is.null(current) && current %in% sp_names) current else sp_names[1]
+      updateSelectInput(session, "afc_highlight_sp", choices = sp_names, selected = selected)
+    }
   })
 
-  observeEvent(input$afc_mode_highlight, {
-    rv$afc_color_mode <- "highlight"
-    session$sendCustomMessage("afcColorModeSwitch", list(mode = "highlight"))
-    # Populate highlight dropdown, preserving current selection
-    sp_names <- if (!is.null(rv$combined_all)) {
-      sort(unique(rv$combined_all$super_pathway))
-    } else { character(0) }
-    current <- input$afc_highlight_sp
-    selected <- if (!is.null(current) && current %in% sp_names) current else sp_names[1]
-    updateSelectInput(session, "afc_highlight_sp", choices = sp_names, selected = selected)
+  # Custom mode: render per-pathway color pickers — native HTML5 color inputs
+  output$afc_custom_colors_ui <- renderUI({
+    rv$afc_color_mode
+    rv$afc_palette_name
+    if (is.null(rv$combined_all)) return(tags$p("No pathways loaded.", style = "color:#94a3b8; font-size:12px;"))
+    sp_names <- sort(unique(rv$combined_all$super_pathway))
+    if (length(sp_names) == 0) return(tags$p("No pathways loaded.", style = "color:#94a3b8; font-size:12px;"))
+    pal_colors <- auto_generate_colors(sp_names, palette = rv$afc_palette_name)
+    custom <- rv$afc_custom_colors
+    div(class = "afc-custom-grid",
+      lapply(seq_along(sp_names), function(i) {
+        sp <- sp_names[i]
+        col <- if (!is.null(custom) && sp %in% names(custom)) custom[[sp]] else pal_colors[[sp]]
+        div(class = "afc-custom-item",
+          tags$label(sp),
+          tags$input(type = "color", value = col,
+            id = paste0("afc_cust_", i),
+            style = "width:40px; height:28px; border:1px solid #cbd5e1; border-radius:4px; cursor:pointer; padding:1px;",
+            onchange = sprintf("Shiny.setInputValue('afc_cust_%d', this.value)", i))
+        )
+      })
+    )
+  })
+  outputOptions(output, "afc_custom_colors_ui", suspendWhenHidden = FALSE)
+
+  observeEvent(input$afc_apply_custom, {
+    sp_names <- if (!is.null(rv$combined_all)) sort(unique(rv$combined_all$super_pathway)) else character(0)
+    custom <- list()
+    for (i in seq_along(sp_names)) {
+      val <- input[[paste0("afc_cust_", i)]]
+      if (!is.null(val)) custom[[sp_names[i]]] <- val
+    }
+    rv$afc_custom_colors <- custom
+  })
+
+  observeEvent(input$afc_reset_custom, {
+    rv$afc_custom_colors <- NULL
+    rv$afc_color_mode <- "palette"
+    session$sendCustomMessage("afcColorModeSwitch", list(prefix = "afc", mode = "palette"))
   })
 
   # Push color updates to preview grid + browser tree
@@ -6359,7 +6418,8 @@ output$l1_net_heatmap <- renderPlotly({
     # Reshape to long format for UP/DOWN
     plot_long <- df %>%
       dplyr::select(super_pathway, sub_pathway, pathway,
-                    gene_ratio_up, gene_ratio_down, n_de_genes_total) %>%
+                    gene_ratio_up, gene_ratio_down,
+                    afc_up, afc_down, n_de_genes_total) %>%
       tidyr::pivot_longer(
         cols = c(gene_ratio_up, gene_ratio_down),
         names_to = "direction",
@@ -6371,7 +6431,9 @@ output$l1_net_heatmap <- renderPlotly({
       ) %>%
       dplyr::mutate(
         direction = ifelse(direction == "gene_ratio_up", "UP", "DOWN"),
-        abs_ratio = abs(gene_ratio)
+        abs_ratio = abs(gene_ratio),
+        afc_dir = ifelse(direction == "UP", afc_up, abs(afc_down)),
+        afc_dir = ifelse(is.na(afc_dir), 0, afc_dir)
       )
 
     # Apply direction filter
@@ -6385,156 +6447,105 @@ output$l1_net_heatmap <- renderPlotly({
 
     if (nrow(plot_long) == 0) return(NULL)
 
-    # Apply min/max pathways per sub-pathway
-    min_pathways <- if (!is.null(input$l2_min_pathways)) input$l2_min_pathways else 1
-    max_pathways <- if (!is.null(input$l2_max_pathways)) input$l2_max_pathways else 20
-
-    # Filter sub-pathways with at least min_pathways
-    subcat_counts <- plot_long %>%
-      dplyr::group_by(sub_pathway) %>%
-      dplyr::summarise(n = dplyr::n(), .groups = "drop") %>%
-      dplyr::filter(n >= min_pathways)
-
-    plot_long <- plot_long %>%
-      dplyr::filter(sub_pathway %in% subcat_counts$sub_pathway)
-
-    if (nrow(plot_long) == 0) return(NULL)
-
-    # Limit to top max_pathways per sub-pathway
-    plot_long <- plot_long %>%
-      dplyr::group_by(sub_pathway) %>%
-      dplyr::arrange(dplyr::desc(abs_ratio)) %>%
-      dplyr::slice_head(n = max_pathways) %>%
-      dplyr::ungroup()
-
     plot_long
   })
 
-  # Generate distinct colors for sub-pathways (Level 2)
+  # Generate distinct colors for sub-pathways (Level 2) — 3-mode panel
   get_l2_subpathway_colors <- reactive({
     req(l2_plot_data())
     subcats <- unique(l2_plot_data()$sub_pathway)
-    n_colors <- length(subcats)
+    if (length(subcats) == 0) return(NULL)
 
-    if (n_colors == 0) return(NULL)
-
-    # Check for custom colors first
-    if (!is.null(rv$l2_custom_colors)) {
+    if (rv$l2_color_mode == "custom" && !is.null(rv$l2_custom_colors)) {
       custom <- rv$l2_custom_colors
+      pal_colors <- auto_generate_colors(subcats, palette = rv$l2_palette_name)
       colors <- sapply(subcats, function(sc) {
-        if (sc %in% names(custom) && !is.null(custom[[sc]])) {
-          custom[[sc]]
-        } else {
-          NA
-        }
+        if (sc %in% names(custom) && !is.null(custom[[sc]])) custom[[sc]] else pal_colors[[sc]]
       })
-      # Fill in missing colors with generated ones
-      missing <- is.na(colors)
-      if (any(missing)) {
-        n_missing <- sum(missing)
-        if (n_missing <= 8) {
-          fill_colors <- RColorBrewer::brewer.pal(max(3, n_missing), "Set2")[1:n_missing]
-        } else {
-          fill_colors <- grDevices::colorRampPalette(
-            RColorBrewer::brewer.pal(8, "Set2")
-          )(n_missing)
-        }
-        colors[missing] <- fill_colors
-      }
-      names(colors) <- subcats
-      return(colors)
-    }
-
-    # Use user-selected base color if available
-    base_color <- input$l2_subp_color
-    if (!is.null(base_color) && base_color != "") {
-      # Generate palette based on selected color
-      base_rgb <- col2rgb(base_color)
-      base_hsl <- rgb2hsv(base_rgb)
-
-      # Generate colors with varied hue
-      hues <- seq(base_hsl[1, 1], base_hsl[1, 1] + 0.8, length.out = n_colors)
-      hues <- hues %% 1  # Wrap around
-      colors <- hsv(hues, base_hsl[2, 1], base_hsl[3, 1])
+      stats::setNames(colors, subcats)
+    } else if (rv$l2_color_mode == "highlight") {
+      base <- if (!is.null(input$l2_base_color)) input$l2_base_color else "#cbd5e1"
+      hl_sp <- if (!is.null(input$l2_highlight_sp)) input$l2_highlight_sp else subcats[1]
+      hl_color <- if (!is.null(input$l2_highlight_color)) input$l2_highlight_color else "#2563eb"
+      opacity <- if (!is.null(input$l2_highlight_opacity)) input$l2_highlight_opacity / 100 else 0.3
+      colors <- stats::setNames(rep(adjustcolor(base, alpha.f = opacity), length(subcats)), subcats)
+      if (hl_sp %in% subcats) colors[hl_sp] <- hl_color
+      colors
     } else {
-      # Default palette
-      if (n_colors <= 8) {
-        colors <- RColorBrewer::brewer.pal(max(3, n_colors), "Set2")[1:n_colors]
-      } else if (n_colors <= 12) {
-        colors <- RColorBrewer::brewer.pal(n_colors, "Set3")
-      } else {
-        colors <- grDevices::colorRampPalette(
-          RColorBrewer::brewer.pal(12, "Set3")
-        )(n_colors)
-      }
+      auto_generate_colors(subcats, palette = rv$l2_palette_name)
     }
-    names(colors) <- subcats
-    colors
   })
 
-  # Modal for Level 2 individual color customization
-  observeEvent(input$l2_customize_colors, {
-    req(l2_plot_data())
-    subcats <- sort(unique(l2_plot_data()$sub_pathway))
-
-    # Get current colors
-    current_colors <- get_l2_subpathway_colors()
-
-    # Create color inputs for each sub-pathway
-    color_inputs <- lapply(seq_along(subcats), function(i) {
-      sc <- subcats[i]
-      current_col <- if (!is.null(current_colors) && sc %in% names(current_colors)) {
-        current_colors[[sc]]
-      } else {
-        "#66C2A5"
-      }
-
-      fluidRow(
-        column(6, tags$label(sc, style = "font-size: 12px; padding-top: 8px;")),
-        column(6, colourInput(
-          inputId = paste0("l2_color_", i),
-          label = NULL,
-          value = current_col,
-          showColour = "both"
-        ))
-      )
+  # L2 palette swatch handlers
+  lapply(afc_palette_names, function(pal) {
+    observeEvent(input[[paste0("l2_swatch_", pal)]], {
+      rv$l2_palette_name <- pal
     })
-
-    showModal(modalDialog(
-      title = span(icon("palette"), " Customize Sub-pathway Colors"),
-      size = "m",
-      div(
-        style = "max-height: 400px; overflow-y: auto;",
-        color_inputs
-      ),
-      footer = tagList(
-        actionButton("l2_apply_colors", "Apply Colors", class = "btn-primary"),
-        actionButton("l2_reset_colors", "Reset to Default", class = "btn-warning"),
-        modalButton("Cancel")
-      )
-    ))
   })
 
-  # Apply custom Level 2 colors
-  observeEvent(input$l2_apply_colors, {
-    req(l2_plot_data())
-    subcats <- sort(unique(l2_plot_data()$sub_pathway))
-
-    custom_colors <- list()
-    for (i in seq_along(subcats)) {
-      color_val <- input[[paste0("l2_color_", i)]]
-      if (!is.null(color_val)) {
-        custom_colors[[subcats[i]]] <- color_val
-      }
+  # L2 mode toggle handler
+  observeEvent(input$l2_color_mode_js, {
+    mode <- input$l2_color_mode_js
+    rv$l2_color_mode <- mode
+    if (mode == "highlight") {
+      sp_names <- if (!is.null(l2_plot_data())) unique(l2_plot_data()$sub_pathway) else character(0)
+      current <- input$l2_highlight_sp
+      selected <- if (!is.null(current) && current %in% sp_names) current else sp_names[1]
+      updateSelectInput(session, "l2_highlight_sp", choices = sp_names, selected = selected)
     }
-    rv$l2_custom_colors <- custom_colors
-    removeModal()
   })
 
-  # Reset Level 2 colors
-  observeEvent(input$l2_reset_colors, {
+  # L2 custom color pickers — native HTML5 color inputs
+  output$l2_custom_colors_ui <- renderUI({
+    rv$l2_color_mode
+    rv$l2_palette_name
+    pd <- tryCatch(l2_plot_data(), error = function(e) NULL)
+    if (is.null(pd) || nrow(pd) == 0) return(tags$p("No pathways loaded.", style = "color:#94a3b8; font-size:12px;"))
+    sp_names <- unique(pd$sub_pathway)
+    pal_colors <- auto_generate_colors(sp_names, palette = rv$l2_palette_name)
+    custom <- rv$l2_custom_colors
+    div(class = "afc-custom-grid",
+      lapply(seq_along(sp_names), function(i) {
+        sp <- sp_names[i]
+        col <- if (!is.null(custom) && sp %in% names(custom)) custom[[sp]] else pal_colors[[sp]]
+        div(class = "afc-custom-item",
+          tags$label(sp),
+          tags$input(type = "color", value = col,
+            id = paste0("l2_cust_", i),
+            style = "width:40px; height:28px; border:1px solid #cbd5e1; border-radius:4px; cursor:pointer; padding:1px;",
+            onchange = sprintf("Shiny.setInputValue('l2_cust_%d', this.value)", i))
+        )
+      })
+    )
+  })
+  outputOptions(output, "l2_custom_colors_ui", suspendWhenHidden = FALSE)
+
+  observeEvent(input$l2_apply_custom, {
+    sp_names <- if (!is.null(l2_plot_data())) unique(l2_plot_data()$sub_pathway) else character(0)
+    custom <- list()
+    for (i in seq_along(sp_names)) {
+      val <- input[[paste0("l2_cust_", i)]]
+      if (!is.null(val)) custom[[sp_names[i]]] <- val
+    }
+    rv$l2_custom_colors <- custom
+  })
+
+  observeEvent(input$l2_reset_custom, {
     rv$l2_custom_colors <- NULL
-    removeModal()
+    rv$l2_color_mode <- "palette"
+    session$sendCustomMessage("afcColorModeSwitch", list(prefix = "l2", mode = "palette"))
+  })
+
+  # Initialize L2 palette swatches when data loads
+  observe({
+    req(l2_plot_data())
+    sp_names <- unique(l2_plot_data()$sub_pathway)
+    palettes <- lapply(afc_palette_names, function(pal) {
+      cols <- auto_generate_colors(sp_names, palette = pal)
+      list(name = pal, colors = unname(cols))
+    })
+    session$sendCustomMessage("initPaletteSwatches",
+      list(prefix = "l2", palettes = palettes, active = rv$l2_palette_name))
   })
 
   # Level 2 Plot: Grouped Lollipop Plot
@@ -6549,7 +6560,7 @@ output$l1_net_heatmap <- renderPlotly({
                layout(title = "No data for selected filters"))
     }
 
-    # Summarize by sub-pathway: count UP and DOWN pathways, mean gene ratio
+    # Summarize by sub-pathway: count UP and DOWN pathways, mean gene ratio, mean AFC
     subcat_summary <- plot_long %>%
       dplyr::group_by(sub_pathway) %>%
       dplyr::summarise(
@@ -6557,12 +6568,16 @@ output$l1_net_heatmap <- renderPlotly({
         n_down = sum(direction == "DOWN", na.rm = TRUE),
         mean_gr_up = mean(abs(gene_ratio[direction == "UP"]), na.rm = TRUE),
         mean_gr_down = mean(abs(gene_ratio[direction == "DOWN"]), na.rm = TRUE),
+        mean_afc_up = mean(afc_dir[direction == "UP"], na.rm = TRUE),
+        mean_afc_down = mean(afc_dir[direction == "DOWN"], na.rm = TRUE),
         total_pathways = dplyr::n(),
         .groups = "drop"
       ) %>%
       dplyr::mutate(
         mean_gr_up = ifelse(is.nan(mean_gr_up), 0, mean_gr_up),
-        mean_gr_down = ifelse(is.nan(mean_gr_down), 0, mean_gr_down)
+        mean_gr_down = ifelse(is.nan(mean_gr_down), 0, mean_gr_down),
+        mean_afc_up = ifelse(is.nan(mean_afc_up), 0, mean_afc_up),
+        mean_afc_down = ifelse(is.nan(mean_afc_down), 0, mean_afc_down)
       )
 
     # Create long format for plotting UP and DOWN separately
@@ -6576,7 +6591,8 @@ output$l1_net_heatmap <- renderPlotly({
         direction_label = ifelse(direction == "n_up", "UP", "DOWN"),
         # Make downregulated negative for diverging bar
         x_value = ifelse(direction == "n_up", n_pathways, -n_pathways),
-        mean_gr = ifelse(direction == "n_up", mean_gr_up, mean_gr_down)
+        mean_gr = ifelse(direction == "n_up", mean_gr_up, mean_gr_down),
+        mean_afc = ifelse(direction == "n_up", mean_afc_up, mean_afc_down)
       ) %>%
       dplyr::filter(n_pathways > 0)  # Only show if there are pathways
 
@@ -6584,6 +6600,11 @@ output$l1_net_heatmap <- renderPlotly({
       return(plotly_empty() %>%
                layout(title = "No data for selected filters"))
     }
+
+    # Select display metric based on toggle
+    size_metric <- if (!is.null(input$l2_lollipop_size)) input$l2_lollipop_size else "mean_gr"
+    plot_data$display_size <- if (size_metric == "mean_afc") plot_data$mean_afc else plot_data$mean_gr
+    size_label <- if (size_metric == "mean_afc") "Mean AFC (|log\u2082FC|)" else "Mean Gene Ratio"
 
     # Order sub-pathways by total pathway count
     subcat_order <- subcat_summary %>%
@@ -6607,27 +6628,26 @@ output$l1_net_heatmap <- renderPlotly({
       geom_segment(aes(x = 0, xend = x_value, y = sub_pathway, yend = sub_pathway,
                        color = sub_pathway),
                    linewidth = 1, alpha = 0.7) +
-      geom_point(aes(color = sub_pathway, size = mean_gr,
+      geom_point(aes(color = sub_pathway, size = display_size,
                      text = paste0(
                        "<b>", sub_pathway, "</b><br>",
                        "Direction: ", direction_label, "<br>",
                        "# Pathways: ", n_pathways, "<br>",
-                       "Mean Gene Ratio: ", round(mean_gr, 3)
+                       "Mean Gene Ratio: ", round(mean_gr, 3), "<br>",
+                       "Mean AFC: ", round(mean_afc, 2)
                      )),
                  shape = 16, alpha = 0.9) +
       scale_color_manual(values = subcat_colors, guide = "none") +
       scale_size_continuous(
         range = c(4, 15),
-        name = "Mean Gene Ratio",
-        breaks = pretty(range(plot_data$mean_gr, na.rm = TRUE), n = 3)
+        name = size_label,
+        breaks = pretty(range(plot_data$display_size, na.rm = TRUE), n = 3)
       ) +
       labs(
-        title = paste0("Pathway Counts by Sub-pathway (", input$l2_group, ")"),
-        subtitle = sp_title,
-        x = paste0("\u2190 DOWNREGULATED (# pathways)",
-                   "     |     ",
-                   "UPREGULATED (# pathways) \u2192"),
-        y = "Sub-pathway"
+        title = NULL,
+        subtitle = NULL,
+        x = "Pathway Count",
+        y = NULL
       ) +
       theme_minimal() +
       theme(
@@ -6664,21 +6684,22 @@ output$l1_net_heatmap <- renderPlotly({
           "<b>", pathway, "</b><br>",
           "Sub-pathway: ", sub_pathway, "<br>",
           "Direction: ", direction, "<br>",
-          "Gene Ratio: ", round(gene_ratio, 3)
+          "Gene Ratio: ", round(gene_ratio, 3), "<br>",
+          "AFC: ", round(afc_dir, 2)
         )
       )
 
     p <- ggplot(plot_long, aes(x = sub_pathway, y = gene_ratio, text = hover_text)) +
       geom_hline(yintercept = 0, linetype = "solid", color = "grey30",
                  linewidth = 0.8) +
-      geom_jitter(aes(color = sub_pathway),
-                  shape = 16, size = 4, alpha = 0.7, width = 0.25) +
+      geom_jitter(aes(color = sub_pathway, size = afc_dir),
+                  shape = 16, alpha = 0.7, width = 0.25) +
       scale_color_manual(values = subcat_colors, name = "Sub-pathways") +
+      scale_size_continuous(range = c(2, 8), guide = "none") +
       labs(
-        title = paste0("Gene Ratio Distribution by Sub-pathway (",
-                       input$l2_group, ")"),
-        x = "Sub-pathway",
-        y = "\u2193 DOWNREGULATED | Gene Ratio | UPREGULATED \u2191"
+        title = NULL,
+        x = NULL,
+        y = "Gene Ratio"
       ) +
       theme_minimal() +
       theme(
@@ -6714,14 +6735,14 @@ output$l1_net_heatmap <- renderPlotly({
     p <- ggplot(plot_long, aes(x = sub_pathway, y = gene_ratio)) +
       geom_hline(yintercept = 0, linetype = "solid", color = "grey30",
                  linewidth = 0.8) +
-      geom_jitter(aes(color = sub_pathway),
-                  shape = 16, size = 4, alpha = 0.7, width = 0.25) +
+      geom_jitter(aes(color = sub_pathway, size = afc_dir),
+                  shape = 16, alpha = 0.7, width = 0.25) +
       scale_color_manual(values = subcat_colors, name = "Sub-pathways") +
+      scale_size_continuous(range = c(2, 8), guide = "none") +
       labs(
-        title = paste0("Gene Ratio Distribution by Sub-pathway (",
-                       input$l2_group, ")"),
-        x = "Sub-pathway",
-        y = "\u2193 DOWNREGULATED | Gene Ratio | UPREGULATED \u2191"
+        title = NULL,
+        x = NULL,
+        y = "Gene Ratio"
       ) +
       theme_minimal() +
       theme(
@@ -7393,7 +7414,8 @@ output$l1_net_heatmap <- renderPlotly({
       plot_data <- prioritized_all_groups()[prioritized_all_groups()$group == input$lollipop_group, ]
 
       plot_long <- plot_data %>%
-        dplyr::select(super_pathway, pathway, gene_ratio_up, gene_ratio_down) %>%
+        dplyr::select(super_pathway, pathway, gene_ratio_up, gene_ratio_down,
+                      afc_up, afc_down) %>%
         tidyr::pivot_longer(
           cols = c(gene_ratio_up, gene_ratio_down),
           names_to = "direction",
@@ -7403,7 +7425,11 @@ output$l1_net_heatmap <- renderPlotly({
           (direction == "gene_ratio_up" & gene_ratio > 0) |
           (direction == "gene_ratio_down" & gene_ratio < 0)
         ) %>%
-        dplyr::mutate(direction = ifelse(direction == "gene_ratio_up", "UP", "DOWN"))
+        dplyr::mutate(
+          direction = ifelse(direction == "gene_ratio_up", "UP", "DOWN"),
+          afc_dir = ifelse(direction == "UP", afc_up, abs(afc_down)),
+          afc_dir = ifelse(is.na(afc_dir), 0, afc_dir)
+        )
 
       p <- ggplot(plot_long, aes(x = gene_ratio, y = reorder(pathway, gene_ratio))) +
         geom_segment(aes(x = 0, xend = gene_ratio, yend = reorder(pathway, gene_ratio)),
@@ -7413,7 +7439,7 @@ output$l1_net_heatmap <- renderPlotly({
         scale_color_manual(values = c("UP" = "#e11d48", "DOWN" = "#6366f1")) +
         facet_grid(super_pathway ~ ., scales = "free_y", space = "free_y") +
         theme_minimal() +
-        labs(title = paste("Pathway Gene Ratios:", input$lollipop_group))
+        labs(title = NULL, x = "Gene Ratio", y = NULL)
 
       ggsave(file, p, width = 12, height = max(10, nrow(plot_long) * 0.15))
     }
@@ -7649,7 +7675,7 @@ output$l1_net_heatmap <- renderPlotly({
             scale_color_manual(values = c("UP" = "#e11d48", "DOWN" = "#6366f1")) +
             facet_grid(super_pathway ~ ., scales = "free_y", space = "free_y") +
             theme_minimal() +
-            labs(title = paste("Pathway Gene Ratios:", grp), x = "Gene Ratio", y = NULL)
+            labs(title = NULL, x = "Gene Ratio", y = NULL)
 
           safe_name <- gsub("[^A-Za-z0-9_-]", "_", grp)
           f4 <- file.path(temp_dir, paste0("04_Lollipop_", safe_name, ".pdf"))
