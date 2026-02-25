@@ -126,8 +126,8 @@ seurat_obj <- Seurat::NormalizeData(seurat_obj, assay = assay, verbose = verbose
   # Run FindMarkers
   de_results <- Seurat::FindMarkers(
     object = seurat_obj,
-    ident.1 = cluster2,
-    ident.2 = cluster1,
+    ident.1 = cluster1,
+    ident.2 = cluster2,
     assay = assay,
     test.use = test.use,
     logfc.threshold = logfc.threshold,
