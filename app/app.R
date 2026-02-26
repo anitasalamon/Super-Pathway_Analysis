@@ -949,6 +949,28 @@ ui <- dashboardPage(
           border-bottom: 5px solid transparent;
         }
 
+        /* File queue cards */
+        .fq-card { background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:16px; margin-bottom:12px; transition:border-color 0.15s; }
+        .fq-card:hover { border-color:#cbd5e1; }
+        .fq-card-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+        .fq-card-filename { font-weight:600; color:#0f172a; font-size:13px; }
+        .fq-status-dot { width:8px; height:8px; border-radius:50%; display:inline-block; margin-right:8px; }
+        .fq-status-pending  { background:#94a3b8; }
+        .fq-status-running  { background:#3b82f6; animation:genePulse 1.5s infinite; }
+        .fq-status-complete { background:#22c55e; }
+        .fq-status-error    { background:#ef4444; }
+        .fq-remove-btn { background:none; border:none; color:#94a3b8; cursor:pointer; font-size:16px; padding:4px; }
+        .fq-remove-btn:hover { color:#e11d48; }
+        .fq-settings-row { display:flex; gap:10px; margin-bottom:10px; }
+        .fq-settings-row select, .fq-settings-row input[type='text'] {
+          flex:1; padding:6px 10px; border:1px solid #e2e8f0; border-radius:6px; font-size:13px; color:#0f172a;
+        }
+        .fq-run-btn { width:100%; padding:8px; border:none; border-radius:8px; background:#22c55e; color:#fff; font-weight:600; font-size:13px; cursor:pointer; }
+        .fq-run-btn:hover { background:#16a34a; }
+        .fq-run-btn:disabled { background:#cbd5e1; cursor:not-allowed; }
+        .fq-status-line { font-size:12px; color:#64748b; margin-top:8px; }
+        .fq-stale-warning { color:#f59e0b; font-size:11px; margin-top:4px; }
+
         /* Methodology cards */
         .methodology-card {
           background: #ffffff;
@@ -3657,22 +3679,17 @@ ui <- dashboardPage(
 
             fileInput(
               "de_files",
-              "Choose file(s):",
+              "Add file(s):",
               multiple = TRUE,
               accept = c(".csv", ".xlsx", ".xls", ".txt", ".tsv"),
               placeholder = "CSV, Excel, or TSV"
             ),
 
-            textInput(
-              "group_names",
-              "Group labels (optional):",
-              placeholder = "e.g., PDGF_vs_Vehicle, TGFb_vs_Vehicle"
-            ),
-            helpText("Comma-separated. Leave empty to use file names."),
-
             hr(),
 
-            # Analysis settings
+            # Default settings for new uploads
+            p(style = "color: #94a3b8; font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px;",
+              "Defaults for new uploads"),
             fluidRow(
               column(width = 6,
                 selectInput(
@@ -3728,12 +3745,17 @@ ui <- dashboardPage(
             ),
 
             actionButton(
-              "run_analysis",
-              "Run Analysis",
+              "run_all_pending",
+              "Run All Pending",
               icon = icon("play"),
               class = "btn-success btn-lg",
               style = "width: 100%;"
-            )
+            ),
+
+            hr(),
+
+            # File queue
+            uiOutput("file_queue_ui")
           ),
 
           # Right: File format reference (collapsible)
@@ -4865,7 +4887,8 @@ server <- function(input, output, session) {
 
   # Reactive values to store analysis results
   rv <- reactiveValues(
-    de_data = NULL,
+    file_queue = list(),   # named list of file records (keyed by fq_1, fq_2, ...)
+    fq_counter = 0L,       # incrementing ID counter
     results = NULL,
     combined_all = NULL,
     groups = NULL,
@@ -4897,6 +4920,11 @@ server <- function(input, output, session) {
     l2_palette_name = "Set2"
   )
 
+  # Session-scoped temp directory for uploaded files
+  session_temp <- file.path(tempdir(), paste0("spq_", session$token))
+  dir.create(session_temp, showWarnings = FALSE, recursive = TRUE)
+  session$onSessionEnded(function() { unlink(session_temp, recursive = TRUE) })
+
   # ============================================================
   # Pathway Browser: Load hierarchy on species/version change
   # ============================================================
@@ -4926,204 +4954,322 @@ server <- function(input, output, session) {
   }, ignoreNULL = TRUE)
 
   # ============================================================
-  # File Upload Handler
+  # File Upload Handler — adds files to the queue
   # ============================================================
 
   observeEvent(input$de_files, {
     req(input$de_files)
 
     files <- input$de_files
-    de_list <- list()
 
     for (i in seq_len(nrow(files))) {
-      file_path <- files$datapath[i]
-      file_name <- tools::file_path_sans_ext(files$name[i])
+      file_name_raw <- files$name[i]
+      file_name <- tools::file_path_sans_ext(file_name_raw)
 
-      # Determine file type and read
-      if (grepl("\\.csv$", files$name[i], ignore.case = TRUE)) {
-        df <- read.csv(file_path, stringsAsFactors = FALSE)
-      } else if (grepl("\\.xlsx?$", files$name[i], ignore.case = TRUE)) {
-        if (requireNamespace("readxl", quietly = TRUE)) {
-          df <- readxl::read_excel(file_path)
+      # Read the file
+      df <- tryCatch({
+        if (grepl("\\.csv$", file_name_raw, ignore.case = TRUE)) {
+          read.csv(files$datapath[i], stringsAsFactors = FALSE)
+        } else if (grepl("\\.xlsx?$", file_name_raw, ignore.case = TRUE)) {
+          if (requireNamespace("readxl", quietly = TRUE)) {
+            as.data.frame(readxl::read_excel(files$datapath[i]))
+          } else {
+            showNotification("Package 'readxl' required for Excel files", type = "error")
+            NULL
+          }
+        } else if (grepl("\\.(txt|tsv)$", file_name_raw, ignore.case = TRUE)) {
+          read.delim(files$datapath[i], stringsAsFactors = FALSE)
         } else {
-          showNotification("Package 'readxl' required for Excel files", type = "error")
-          next
+          showNotification(paste("Unknown file type:", file_name_raw), type = "warning")
+          NULL
         }
-      } else if (grepl("\\.(txt|tsv)$", files$name[i], ignore.case = TRUE)) {
-        df <- read.delim(file_path, stringsAsFactors = FALSE)
-      } else {
-        showNotification(paste("Unknown file type:", files$name[i]), type = "warning")
-        next
-      }
+      }, error = function(e) {
+        showNotification(paste("Error reading", file_name_raw, ":", e$message), type = "error")
+        NULL
+      })
 
-      de_list[[file_name]] <- df
+      if (is.null(df)) next
+
+      # Copy file to session temp dir for persistence
+      rv$fq_counter <- rv$fq_counter + 1L
+      fq_id <- paste0("fq_", rv$fq_counter)
+      dest_path <- file.path(session_temp, paste0(fq_id, "_", file_name_raw))
+      file.copy(files$datapath[i], dest_path)
+
+      # Create file record
+      rv$file_queue[[fq_id]] <- list(
+        id = fq_id,
+        filename = file_name_raw,
+        label = file_name,
+        species = input$species,
+        version = input$reactome_version,
+        padj_threshold = input$padj_threshold,
+        status = "pending",
+        error_msg = NULL,
+        data = df,
+        results = NULL,
+        std_de = NULL,
+        pathway_df = NULL,
+        ran_species = NULL,
+        ran_version = NULL
+      )
     }
-
-    rv$de_data <- de_list
-
-    # Apply custom group labels if provided
-    if (nchar(trimws(input$group_names)) > 0) {
-      custom_names <- trimws(strsplit(input$group_names, ",")[[1]])
-      if (length(custom_names) == length(rv$de_data)) {
-        names(rv$de_data) <- custom_names
-      }
-    }
-
-    rv$groups <- names(rv$de_data)
-    rv$group_colors <- setNames(default_group_colors[seq_along(rv$groups)], rv$groups)
 
     showNotification(
-      paste("Loaded", length(de_list), "file(s)"),
+      paste("Added", nrow(files), "file(s) to queue"),
       type = "message"
     )
   })
 
-  # Re-apply group labels when user changes the input after uploading
-  observeEvent(input$group_names, {
-    req(rv$de_data)
-    label_text <- trimws(input$group_names)
-
-    if (nchar(label_text) > 0) {
-      custom_names <- trimws(strsplit(label_text, ",")[[1]])
-      if (length(custom_names) == length(rv$de_data)) {
-        names(rv$de_data) <- custom_names
-        rv$groups <- custom_names
-        rv$group_colors <- setNames(default_group_colors[seq_along(rv$groups)], rv$groups)
-      }
-    }
-  }, ignoreInit = TRUE)
-
-  # Preview uploaded data
+  # Preview uploaded data (show first file from queue)
   output$uploaded_preview <- DT::renderDataTable({
-    req(rv$de_data)
+    req(length(rv$file_queue) > 0)
 
-    # Show first file as preview
-    first_df <- rv$de_data[[1]]
+    first_entry <- rv$file_queue[[1]]
 
     DT::datatable(
-      head(first_df, 100),
+      head(first_entry$data, 100),
       options = list(
         scrollX = TRUE,
         pageLength = 10
       ),
-      caption = paste("Preview of:", names(rv$de_data)[1], "(first 100 rows)")
+      caption = paste("Preview of:", first_entry$filename, "(first 100 rows)")
     )
   })
 
   # ============================================================
-  # Run Analysis
+  # File Queue: Card renderer
   # ============================================================
 
-  observeEvent(input$run_analysis, {
-    req(rv$de_data)
+  render_file_card <- function(id, entry) {
+    status_class <- paste0("fq-status-", entry$status)
+    status_label <- switch(entry$status,
+      "pending"  = "Pending",
+      "running"  = "Running...",
+      "complete" = paste0("Complete \u2014 ", if (!is.null(entry$pathway_df)) nrow(entry$pathway_df) else 0, " pathways"),
+      "error"    = paste0("Error: ", entry$error_msg),
+      entry$status
+    )
 
-    # Re-apply custom group labels at analysis time (in case user typed them after upload)
-    label_text <- trimws(input$group_names)
-    if (nchar(label_text) > 0) {
-      custom_names <- trimws(strsplit(label_text, ",")[[1]])
-      if (length(custom_names) == length(rv$de_data)) {
-        names(rv$de_data) <- custom_names
-        rv$groups <- custom_names
-        rv$group_colors <- setNames(default_group_colors[seq_along(rv$groups)], rv$groups)
-      }
+    # Species options
+    species_opts <- paste0(
+      '<option value="mouse"', if (entry$species == "mouse") ' selected' else '', '>Mouse</option>',
+      '<option value="human"', if (entry$species == "human") ' selected' else '', '>Human</option>'
+    )
+
+    # Version options
+    version_choices <- c("V95", "V94", "V93", "V92", "V91")
+    version_labels <- c("V95 (Current)", "V94", "V93", "V92", "V91")
+    version_opts <- paste0(sapply(seq_along(version_choices), function(j) {
+      paste0('<option value="', version_choices[j], '"',
+             if (entry$version == version_choices[j]) ' selected' else '',
+             '>', version_labels[j], '</option>')
+    }), collapse = "")
+
+    # Stale warning
+    stale_warning <- NULL
+    if (entry$status == "complete" &&
+        (!is.null(entry$ran_species) && entry$ran_species != entry$species ||
+         !is.null(entry$ran_version) && entry$ran_version != entry$version)) {
+      stale_warning <- tags$div(class = "fq-stale-warning",
+        icon("exclamation-triangle"), " Settings changed since last run \u2014 re-run to update results"
+      )
     }
 
-    rv$log_messages <- ""
-    rv$analysis_complete <- FALSE
-    rv$analysis_success <- FALSE
+    is_actionable <- entry$status %in% c("pending", "error", "complete")
 
-    # Create progress
-    withProgress(message = "Running analysis...", value = 0, {
+    tags$div(class = "fq-card", id = paste0("card-", id),
+      # Header: status dot + filename + remove button
+      tags$div(class = "fq-card-header",
+        tags$div(
+          tags$span(class = paste("fq-status-dot", status_class)),
+          tags$span(class = "fq-card-filename", entry$filename)
+        ),
+        tags$button(class = "fq-remove-btn", title = "Remove file",
+          onclick = sprintf("Shiny.setInputValue('fq_remove_trigger', {id:'%s', ts:Date.now()});", id),
+          HTML("&times;")
+        )
+      ),
+      # Label input
+      tags$div(class = "fq-settings-row",
+        tags$input(type = "text", value = entry$label, placeholder = "Group label",
+          style = "flex:2;",
+          onchange = sprintf("Shiny.setInputValue('fq_label_change', {id:'%s', value:this.value, ts:Date.now()});", id)
+        )
+      ),
+      # Species + Version selectors
+      tags$div(class = "fq-settings-row",
+        HTML(sprintf(
+          '<select onchange="Shiny.setInputValue(\'fq_species_change\', {id:\'%s\', value:this.value, ts:Date.now()});">%s</select>',
+          id, species_opts
+        )),
+        HTML(sprintf(
+          '<select onchange="Shiny.setInputValue(\'fq_version_change\', {id:\'%s\', value:this.value, ts:Date.now()});">%s</select>',
+          id, version_opts
+        ))
+      ),
+      # Run button
+      tags$button(class = "fq-run-btn",
+        disabled = if (!is_actionable) NA else NULL,
+        onclick = sprintf("Shiny.setInputValue('fq_run_trigger', {id:'%s', ts:Date.now()});", id),
+        if (entry$status == "complete") "Re-run" else if (entry$status == "running") "Running..." else "Run"
+      ),
+      # Status line
+      tags$div(class = "fq-status-line", status_label),
+      # Stale warning
+      stale_warning
+    )
+  }
 
-      all_results <- list()
-      std_de_list <- list()
+  # ============================================================
+  # File Queue: Render UI
+  # ============================================================
 
-      # Log species and version at start
-      species_label <- tools::toTitleCase(input$species)
-      version_label <- input$reactome_version
-      rv$log_messages <- paste0(
-        "Species: ", species_label, " | Reactome ", version_label,
-        " | ", format(Sys.Date(), "%B %d, %Y"))
+  output$file_queue_ui <- renderUI({
+    queue <- rv$file_queue
 
-      n_groups <- length(rv$de_data)
+    if (length(queue) == 0) {
+      return(div(
+        style = "text-align: center; padding: 24px 0; color: #94a3b8; font-size: 13px;",
+        icon("inbox", style = "font-size: 24px; display: block; margin-bottom: 8px;"),
+        "No files uploaded yet"
+      ))
+    }
 
-      for (i in seq_along(rv$de_data)) {
-        group_name <- names(rv$de_data)[i]
-        de_data <- rv$de_data[[i]]
-
-        incProgress(1/n_groups, detail = paste("Processing", group_name))
-
-        rv$log_messages <- paste0(rv$log_messages, "\n", "Processing: ", group_name, "...")
-
-        tryCatch({
-          results <- run_reactome_analysis(
-            de_data = de_data,
-            species = input$species,
-            reactome_version = input$reactome_version,
-            padj_threshold = input$padj_threshold,
-            cache_dir = cache_dir,
-            output_dir = tempdir(),
-            group_name = group_name
-          )
-
-          all_results[[group_name]] <- results
-
-          # Store standardized DE data for gene-level drill-down
-          tryCatch({
-            std_result <- process_de_dataframe(de_data,
-              padj_threshold = input$padj_threshold, group_name = group_name)
-            std_de_list[[group_name]] <- std_result[[group_name]]
-
-            # Log DE gene counts
-            de_df <- std_result[[group_name]]
-            n_up <- sum(de_df$log2FC > 0, na.rm = TRUE)
-            n_down <- sum(de_df$log2FC < 0, na.rm = TRUE)
-            rv$log_messages <- paste0(
-              rv$log_messages, "\n  ",
-              "Found \u2191", format(n_up, big.mark = ","),
-              " and \u2193", format(n_down, big.mark = ","),
-              " DE genes"
-            )
-          }, error = function(e) {
-            message("Note: Could not standardize DE data for ", group_name, ": ", e$message)
-          })
-
-          qc_passed <- results$pathway_level
-          qc_passed$group <- group_name
-
-          rv$log_messages <- paste0(
-            rv$log_messages, "\n  ",
-            "Found ", nrow(qc_passed), " quality-passing pathways"
-          )
-
-        }, error = function(e) {
-          rv$log_messages <- paste0(rv$log_messages, "\n  ERROR: ", e$message)
-          showNotification(e$message, type = "error", duration = 15)
-        })
-      }
-
-      # Combine results
-      rv$results <- all_results
-      rv$de_data_std <- if (length(std_de_list) > 0) std_de_list else NULL
-
-      # Combine all QC-gated pathway results (has agr/pis columns)
-      all_pathway_level <- lapply(names(all_results), function(g) {
-        df <- all_results[[g]]$pathway_level
-        df$group <- g
-        df
-      })
-      rv$combined_all <- do.call(rbind, all_pathway_level)
-
-      rv$analysis_complete <- TRUE
-
-      rv$log_messages <- paste0(
-        rv$log_messages, "\n\n",
-        "=== Analysis Complete ===\n",
-        "Total quality-passing pathways: ", nrow(rv$combined_all), "\n",
-        "Groups analyzed: ", paste(rv$groups, collapse = ", ")
-      )
-      rv$analysis_success <- TRUE
+    card_list <- lapply(names(queue), function(id) {
+      render_file_card(id, queue[[id]])
     })
+
+    tags$div(
+      style = "max-height: 500px; overflow-y: auto; padding-right: 4px;",
+      card_list
+    )
+  })
+
+  # ============================================================
+  # File Queue: run_single_file helper
+  # ============================================================
+
+  run_single_file <- function(file_id) {
+    entry <- rv$file_queue[[file_id]]
+    if (is.null(entry)) return()
+
+    # Mark as running
+    rv$file_queue[[file_id]]$status <- "running"
+    rv$file_queue[[file_id]]$error_msg <- NULL
+
+    group_name <- entry$label
+    rv$log_messages <- paste0(rv$log_messages, "\nProcessing: ", group_name,
+      " (", tools::toTitleCase(entry$species), ", Reactome ", entry$version, ")...")
+
+    tryCatch({
+      results <- run_reactome_analysis(
+        de_data = entry$data,
+        species = entry$species,
+        reactome_version = entry$version,
+        padj_threshold = entry$padj_threshold,
+        cache_dir = cache_dir,
+        output_dir = tempdir(),
+        group_name = group_name
+      )
+
+      # Store standardized DE data
+      std_de <- NULL
+      tryCatch({
+        std_result <- process_de_dataframe(entry$data,
+          padj_threshold = entry$padj_threshold, group_name = group_name)
+        std_de <- std_result[[group_name]]
+
+        # Log DE gene counts
+        n_up <- sum(std_de$log2FC > 0, na.rm = TRUE)
+        n_down <- sum(std_de$log2FC < 0, na.rm = TRUE)
+        rv$log_messages <- paste0(
+          rv$log_messages, "\n  ",
+          "Found \u2191", format(n_up, big.mark = ","),
+          " and \u2193", format(n_down, big.mark = ","),
+          " DE genes"
+        )
+      }, error = function(e) {
+        message("Note: Could not standardize DE data for ", group_name, ": ", e$message)
+      })
+
+      # Build pathway_df with group label
+      pathway_df <- results$pathway_level
+      pathway_df$group <- group_name
+
+      rv$log_messages <- paste0(
+        rv$log_messages, "\n  ",
+        "Found ", nrow(pathway_df), " quality-passing pathways"
+      )
+
+      # Update file record
+      rv$file_queue[[file_id]]$results <- results
+      rv$file_queue[[file_id]]$std_de <- std_de
+      rv$file_queue[[file_id]]$pathway_df <- pathway_df
+      rv$file_queue[[file_id]]$status <- "complete"
+      rv$file_queue[[file_id]]$ran_species <- entry$species
+      rv$file_queue[[file_id]]$ran_version <- entry$version
+      rv$file_queue[[file_id]]$error_msg <- NULL
+
+    }, error = function(e) {
+      rv$file_queue[[file_id]]$status <- "error"
+      rv$file_queue[[file_id]]$error_msg <- e$message
+      rv$log_messages <- paste0(rv$log_messages, "\n  ERROR: ", e$message)
+      showNotification(paste(group_name, ":", e$message), type = "error", duration = 15)
+    })
+
+    # Rebuild combined data
+    rebuild_combined_all()
+  }
+
+  # ============================================================
+  # File Queue: rebuild_combined_all helper
+  # ============================================================
+
+  rebuild_combined_all <- function() {
+    queue <- rv$file_queue
+    completed <- Filter(function(e) e$status == "complete", queue)
+
+    if (length(completed) == 0) {
+      rv$combined_all <- NULL
+      rv$results <- NULL
+      rv$de_data_std <- NULL
+      rv$groups <- NULL
+      rv$group_colors <- NULL
+      rv$analysis_complete <- FALSE
+      rv$analysis_success <- FALSE
+      return()
+    }
+
+    # Combine pathway data
+    all_pathway_dfs <- lapply(completed, function(e) e$pathway_df)
+    rv$combined_all <- do.call(rbind, all_pathway_dfs)
+
+    # Combine results
+    all_results <- lapply(completed, function(e) e$results)
+    names(all_results) <- sapply(completed, function(e) e$label)
+    rv$results <- all_results
+
+    # Combine standardized DE data
+    has_std <- sapply(completed, function(e) !is.null(e$std_de))
+    std_completed <- completed[has_std]
+    std_de_list <- lapply(std_completed, function(e) e$std_de)
+    names(std_de_list) <- sapply(std_completed, function(e) e$label)
+    rv$de_data_std <- if (length(std_de_list) > 0) std_de_list else NULL
+
+    # Derive groups and colors (unname to avoid queue IDs leaking into dropdown labels)
+    rv$groups <- unname(sapply(completed, function(e) e$label))
+    rv$group_colors <- setNames(default_group_colors[seq_along(rv$groups)], rv$groups)
+
+    rv$analysis_complete <- TRUE
+    rv$analysis_success <- TRUE
+
+    rv$log_messages <- paste0(
+      rv$log_messages, "\n\n",
+      "=== Analysis Complete ===\n",
+      "Total quality-passing pathways: ", nrow(rv$combined_all), "\n",
+      "Groups analyzed: ", paste(rv$groups, collapse = ", ")
+    )
 
     # Update UI controls
     updateSelectInput(session, "lollipop_group", choices = rv$groups)
@@ -5133,11 +5279,99 @@ server <- function(input, output, session) {
                       choices = c("All" = "all", setNames(superpathways, superpathways)))
     updateSelectInput(session, "l2_superpathway",
                       choices = c("All" = "all", setNames(superpathways, superpathways)))
+  }
+
+  # ============================================================
+  # File Queue: Trigger observers
+  # ============================================================
+
+  # Per-card Run button
+  observeEvent(input$fq_run_trigger, {
+    req(input$fq_run_trigger)
+    file_id <- input$fq_run_trigger$id
+    req(file_id, file_id %in% names(rv$file_queue))
+
+    withProgress(message = paste("Analyzing", rv$file_queue[[file_id]]$label, "..."), value = 0.5, {
+      run_single_file(file_id)
+    })
 
     showNotification(
-      div(style = "font-weight: 600;", icon("check-circle"), " Analysis complete!"),
-      type = "message",
-      duration = 8
+      div(style = "font-weight: 600;", icon("check-circle"), " ",
+          rv$file_queue[[file_id]]$label, " complete!"),
+      type = "message", duration = 5
+    )
+  })
+
+  # Per-card Remove button
+  observeEvent(input$fq_remove_trigger, {
+    req(input$fq_remove_trigger)
+    file_id <- input$fq_remove_trigger$id
+    req(file_id, file_id %in% names(rv$file_queue))
+
+    removed_label <- rv$file_queue[[file_id]]$label
+    rv$file_queue[[file_id]] <- NULL
+
+    rebuild_combined_all()
+
+    showNotification(
+      paste("Removed", removed_label),
+      type = "message", duration = 3
+    )
+  })
+
+  # Per-card label change
+  observeEvent(input$fq_label_change, {
+    req(input$fq_label_change)
+    file_id <- input$fq_label_change$id
+    new_label <- input$fq_label_change$value
+    req(file_id, file_id %in% names(rv$file_queue), nchar(trimws(new_label)) > 0)
+
+    rv$file_queue[[file_id]]$label <- trimws(new_label)
+
+    # If complete, update group column in pathway_df and rebuild
+    if (rv$file_queue[[file_id]]$status == "complete" && !is.null(rv$file_queue[[file_id]]$pathway_df)) {
+      rv$file_queue[[file_id]]$pathway_df$group <- trimws(new_label)
+      rebuild_combined_all()
+    }
+  })
+
+  # Per-card species change
+  observeEvent(input$fq_species_change, {
+    req(input$fq_species_change)
+    file_id <- input$fq_species_change$id
+    req(file_id, file_id %in% names(rv$file_queue))
+    rv$file_queue[[file_id]]$species <- input$fq_species_change$value
+  })
+
+  # Per-card version change
+  observeEvent(input$fq_version_change, {
+    req(input$fq_version_change)
+    file_id <- input$fq_version_change$id
+    req(file_id, file_id %in% names(rv$file_queue))
+    rv$file_queue[[file_id]]$version <- input$fq_version_change$value
+  })
+
+  # Run All Pending button
+  observeEvent(input$run_all_pending, {
+    pending_ids <- names(Filter(function(e) e$status %in% c("pending", "error"), rv$file_queue))
+    req(length(pending_ids) > 0)
+
+    rv$log_messages <- paste0(
+      format(Sys.Date(), "%B %d, %Y"), " | Running ",
+      length(pending_ids), " file(s)..."
+    )
+
+    withProgress(message = "Running all pending files...", value = 0, {
+      for (i in seq_along(pending_ids)) {
+        incProgress(1 / length(pending_ids),
+                    detail = paste("Processing", rv$file_queue[[ pending_ids[i] ]]$label))
+        run_single_file(pending_ids[i])
+      }
+    })
+
+    showNotification(
+      div(style = "font-weight: 600;", icon("check-circle"), " All files processed!"),
+      type = "message", duration = 8
     )
   })
 
@@ -5208,8 +5442,11 @@ server <- function(input, output, session) {
   # Success banner: meta badges (species, version, date) — top-right corner
   output$success_meta_badges <- renderUI({
     req(rv$analysis_complete)
-    species_label <- if (!is.null(input$species)) tools::toTitleCase(input$species) else "Unknown"
-    version_label <- if (!is.null(input$reactome_version)) input$reactome_version else "Unknown"
+    completed <- Filter(function(e) e$status == "complete", rv$file_queue)
+    species_used <- unique(sapply(completed, function(e) e$ran_species))
+    versions_used <- unique(sapply(completed, function(e) e$ran_version))
+    species_label <- if (length(species_used) > 0) paste(tools::toTitleCase(species_used), collapse = ", ") else "Unknown"
+    version_label <- if (length(versions_used) > 0) paste(versions_used, collapse = ", ") else "Unknown"
     today_label <- format(Sys.Date(), "%b %d, %Y")
 
     div(style = "position: absolute; top: 20px; right: 24px; display: flex; gap: 8px; align-items: center;",
@@ -7480,9 +7717,13 @@ output$l1_net_heatmap <- renderPlotly({
       afc_floor <- if (!is.null(input$expert_afc_floor)) input$expert_afc_floor else 0.5
       pctl <- if (!is.null(input$afc_percentile)) input$afc_percentile else 75
 
+      completed_fq <- Filter(function(e) e$status == "complete", rv$file_queue)
+      species_str <- paste(unique(sapply(completed_fq, function(e) tools::toTitleCase(e$ran_species))), collapse = ", ")
+      version_str <- paste(unique(sapply(completed_fq, function(e) e$ran_version)), collapse = ", ")
+
       tagList(
-        make_row("Species", input$species),
-        make_row("Reactome Version", input$reactome_version),
+        make_row("Species", species_str),
+        make_row("Reactome Version", version_str),
         make_row("Groups Analyzed", n_groups),
         make_row("Prioritized Pathways", n_filtered),
         make_row("QC-Passing Pathways", n_all),
@@ -7558,12 +7799,15 @@ output$l1_net_heatmap <- renderPlotly({
       afc_floor <- if (!is.null(input$expert_afc_floor)) input$expert_afc_floor else 0.5
       pctl <- if (!is.null(input$afc_percentile)) input$afc_percentile else 75
       n_all <- if (!is.null(rv$combined_all)) nrow(rv$combined_all) else NA
+      completed_fq_dl <- Filter(function(e) e$status == "complete", rv$file_queue)
+      species_str <- paste(unique(sapply(completed_fq_dl, function(e) tools::toTitleCase(e$ran_species))), collapse = ", ")
+      version_str <- paste(unique(sapply(completed_fq_dl, function(e) e$ran_version)), collapse = ", ")
       metadata <- data.frame(
         parameter = c("species", "reactome_version", "groups_analyzed",
                       "prioritized_pathways", "qc_passing_pathways", "super_pathways",
                       "padj_threshold", "stage1_quality_gate", "stage2_agr_floor",
                       "stage2_afc_floor", "stage3_percentile", "analysis_date"),
-        value = c(input$species, input$reactome_version, length(rv$groups),
+        value = c(species_str, version_str, length(rv$groups),
                   nrow(pag), n_all,
                   length(unique(pag$super_pathway)),
                   input$padj_threshold, "size>=10, DE>=2",
