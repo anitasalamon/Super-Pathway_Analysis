@@ -1,8 +1,9 @@
+# Note: This file will be removed from the public repository.
 Package: SuperPathwayAnalysis
 Type: Package
 Title: Hierarchical Pathway Enrichment Analysis for RNA-seq Data
 Version: 1.0.0
-Date: 2025-10-10
+Date: 2026-02-27
 Authors@R: person("Anita", "Salamon", email = "anita.salamon@virginia.edu",
                   role = c("aut", "cre"))
 Description: A comprehensive tool for analyzing pathway enrichment dynamics
@@ -38,8 +39,9 @@ Suggests:
     testthat (>= 3.0.0),
     BiocManager,
     curl,
-    shiny (>= 1.7.0)
+    shiny (>= 1.7.0),
+    shinydashboard
 VignetteBuilder: knitr
 RoxygenNote: 7.2.0
-URL: https://github.com/yourusername/SuperPathwayAnalysis
-BugReports: https://github.com/yourusername/SuperPathwayAnalysis/issues
+URL: https://github.com/anitasalamon/Super-Pathway_Analysis
+BugReports: https://github.com/anitasalamon/Super-Pathway_Analysis/issues
