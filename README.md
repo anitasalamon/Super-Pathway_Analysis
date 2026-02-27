@@ -35,8 +35,11 @@ install.packages(c(
 if (!require("BiocManager")) install.packages("BiocManager")
 BiocManager::install(c(
   "ComplexHeatmap", "circlize", "AnnotationDbi",
-  "org.Hs.eg.db", "org.Mm.eg.db", "ggrepel"
+  "org.Hs.eg.db", "org.Mm.eg.db"
 ))
+
+# Additional CRAN package
+install.packages("ggrepel")
 ```
 
 ### 2. Launch the app
@@ -46,7 +49,7 @@ BiocManager::install(c(
 # From terminal: Rscript run_app.R
 ```
 
-The app opens at `http://localhost` in your browser.
+The app opens automatically in your browser.
 
 ### 3. Run an analysis
 
@@ -65,7 +68,7 @@ The app auto-detects common column names from popular DE tools (DESeq2, Seurat/M
 | Fold change | `log2FC`, `log2FoldChange`, `avg_log2FC`, `logFC`, `FC` |
 | Adjusted p-value | `padj`, `p_val_adj`, `FDR`, `adj.P.Val`, `qvalue` |
 
-*FC and foldchange columns are automatically converted to log2 scale.
+*FC and foldchange columns are automatically converted to log2 scale.*
 
 ## Key metrics
 
@@ -86,7 +89,7 @@ The app auto-detects common column names from popular DE tools (DESeq2, Seurat/M
 │   ├── hierarchy_builder.R    # 3-tier hierarchy construction
 │   ├── gmt_builder.R          # Pathway gene set creation
 │   ├── plotting_script.R      # Visualization functions
-│   └── ...
+│   └── utils.R                # Gene ratio formula, column detection
 ├── database/reactome/         # Pre-built Reactome data (V91–V95)
 ├── run_app.R                  # App launcher
 └── DESCRIPTION                # Package metadata
@@ -102,5 +105,5 @@ The app auto-detects common column names from popular DE tools (DESeq2, Seurat/M
 **Anita Salamon, PhD** — Computational Biologist
 University of Virginia, Robert M. Berne Cardiovascular Research Center
 
-**Vlad Serbulea, PhD** — Research Assistant Professor of Pharmacology, PhD
+**Vlad Serbulea, PhD** — Research Assistant Professor of Pharmacology
 University of Virginia, Department of Pharmacology & Robert M. Berne Cardiovascular Research Center
