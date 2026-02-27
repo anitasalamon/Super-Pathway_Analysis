@@ -9,3 +9,6 @@ test_cache/
 .Rhistory
 .RData
 .Rproj.user
+
+#macOS keeps making the .DS_Store file, ignore this file
+.DS_Store
