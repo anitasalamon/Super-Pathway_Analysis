@@ -1,3 +1,4 @@
+> **Note:** This file will be removed from the public repository.
 
 # Automated SuperPathway Analysis App — Complete Reference
 
@@ -808,7 +809,7 @@ AnnotationDbi, org.Mm.eg.db (mouse), org.Hs.eg.db (human)
 
 ### Future Enhancements
 - [ ] Matrisome/NABA pathway integration (separate from Reactome)
-- [ ] Gene search functionality across pathways
+- [x] Gene search functionality across pathways (in Pathway & Gene Browser tab)
 - [ ] Dynamic version discovery from Reactome API
 - [ ] Multi-group comparison visualizations
 - [ ] PDF/HTML report export
