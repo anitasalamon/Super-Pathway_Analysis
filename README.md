@@ -100,6 +100,7 @@ The app auto-detects common column names from popular DE tools (DESeq2, Seurat/M
 
 **Anita Salamon, PhD** — Computational Biologist
 University of Virginia, Robert M. Berne Cardiovascular Research Center
+
 **Vlad Serbulea, PhD** — Research Assistant Professor of Pharmacology, PhD
 University of Virginia, Department of Pharmacology & 
 Robert M. Berne Cardiovascular Research Center
