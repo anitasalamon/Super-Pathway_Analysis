@@ -12,7 +12,7 @@ Super-Pathway Analysis organizes differentially expressed genes into a 3-tier bi
 - **3-stage filtering pipeline:**
   1. **Quality Filter** - Minimum pathway size (≥10 genes) and DE gene count (≥2)
   2. **Enrichment Filter** — Filters by Absolute Gene Ratio (AGR ≥ 0.2) and Average Fold Change (AFC ≥ 0.5)
-  3. **Prioritization** — Percentile-based ranking (default 75th) using Pathway Impact Score (PIS = AGR × AFC)
+  3. **Prioritization** — Keeps pathways above the Nth percentile (default 75th) for both AGR and AFC
 - **Bidirectional analysis** — Tracks upregulated and downregulated genes separately
 - **Multi-group comparison** — Analyze multiple conditions/experimental groups simultaneously
 - **Interactive visualizations** — Heatmaps, scatter plots, lollipop plots, and a pathway tree browser
