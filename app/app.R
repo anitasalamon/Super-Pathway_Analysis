@@ -4227,7 +4227,8 @@ ui <- dashboardPage(
           ),
           column(2,
             selectInput("cc_metric", "Metric",
-              choices = c("AFC" = "afc", "AGR" = "agr", "PIS" = "pis"),
+              choices = c("AFC" = "afc", "AFC-UP" = "afc_up", "AFC-DOWN" = "afc_down",
+                          "AGR" = "agr", "PIS" = "pis"),
               selected = "afc")
           ),
           column(2,
@@ -4263,6 +4264,15 @@ ui <- dashboardPage(
             )
           ),
           column(3,
+            # ── SP filter dropdown ──
+            div(
+              style = "background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 12px;",
+              selectInput("cc_sp_filter", NULL,
+                choices = c("All Pathways" = ""), selected = "",
+                width = "100%"),
+              tags$p(style = "color: #94a3b8; font-size: 11px; margin: 4px 0 0;",
+                     "Click a legend entry to filter")
+            ),
             # ── Summary panel ──
             div(
               style = "background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px;",
@@ -4276,6 +4286,12 @@ ui <- dashboardPage(
               tags$h4(style = "margin: 0 0 12px; font-size: 15px; font-weight: 600; color: #0f172a;",
                       "Top Differences"),
               plotly::plotlyOutput("cc_diff_bar", height = "300px")
+            ),
+            # ── CSV download ──
+            div(
+              style = "margin-top: 12px;",
+              downloadButton("cc_download_csv", "Download CSV",
+                class = "btn-sm", style = "width: 100%;")
             )
           )
         )
@@ -6295,31 +6311,33 @@ output$l1_net_heatmap <- renderPlotly({
     pdata <- prioritized_all_groups()
     req(nrow(pdata) > 0)
 
-    metric <- input$cc_metric
+    build_comparison_table(pdata, input$cc_group_x, input$cc_group_y, input$cc_metric)
+  })
 
-    df <- pdata %>%
-      dplyr::filter(group %in% c(input$cc_group_x, input$cc_group_y)) %>%
-      dplyr::select(pathway, super_pathway, sub_pathway, group, !!rlang::sym(metric))
+  # ── Correlations reactive (overall + per super-pathway) ──
+  cc_correlations <- reactive({
+    req(cross_compare_data())
+    compute_correlations(cross_compare_data())
+  })
 
-    wide <- df %>%
-      tidyr::pivot_wider(
-        id_cols = c(pathway, super_pathway, sub_pathway),
-        names_from = group,
-        values_from = !!rlang::sym(metric)
-      )
+  # ── Populate SP filter dropdown when comparison data changes ──
+  observeEvent(cross_compare_data(), {
+    wide <- cross_compare_data()
+    sps <- sort(unique(wide$super_pathway[wide$presence == "both"]))
+    choices <- c("All Pathways" = "")
+    if (length(sps) > 0) {
+      choices <- c(choices, stats::setNames(sps, sps))
+    }
+    updateSelectInput(session, "cc_sp_filter", choices = choices, selected = "")
+  })
 
-    grp_x <- input$cc_group_x
-    grp_y <- input$cc_group_y
-    wide$x_val <- wide[[grp_x]]
-    wide$y_val <- wide[[grp_y]]
-
-    wide$presence <- dplyr::case_when(
-      !is.na(wide$x_val) & !is.na(wide$y_val) ~ "both",
-      !is.na(wide$x_val) ~ "x_only",
-      !is.na(wide$y_val) ~ "y_only",
-      TRUE ~ NA_character_
-    )
-
+  # ── Filtered comparison data (by SP filter) ──
+  cc_filtered_data <- reactive({
+    wide <- cross_compare_data()
+    sp <- input$cc_sp_filter
+    if (!is.null(sp) && nchar(sp) > 0) {
+      wide <- wide %>% dplyr::filter(super_pathway == sp)
+    }
     wide
   })
 
@@ -6350,14 +6368,15 @@ output$l1_net_heatmap <- renderPlotly({
   # ── Scatter plot ──
   output$cc_scatter_plot <- plotly::renderPlotly({
     req(cross_compare_data())
-    wide <- cross_compare_data()
+    wide <- cc_filtered_data()
 
     shared <- wide %>% dplyr::filter(presence == "both")
     x_only <- wide %>% dplyr::filter(presence == "x_only")
     y_only <- wide %>% dplyr::filter(presence == "y_only")
 
     metric_label <- switch(input$cc_metric,
-      "afc" = "AFC", "agr" = "AGR", "pis" = "PIS")
+      "afc" = "AFC", "afc_up" = "AFC-UP", "afc_down" = "AFC-DOWN",
+      "agr" = "AGR", "pis" = "PIS")
 
     if (input$cc_color_by == "super_pathway") {
       color_col <- "super_pathway"
@@ -6391,7 +6410,7 @@ output$l1_net_heatmap <- renderPlotly({
     p <- ggplot2::ggplot(shared, ggplot2::aes(x = x_val, y = y_val,
         color = .data[[color_col]], text = tooltip)) +
       ggplot2::geom_abline(slope = 1, intercept = 0,
-        linetype = "dashed", color = "#cbd5e1", linewidth = 0.5) +
+        linetype = "solid", color = "#cbd5e1", linewidth = 0.7) +
       ggplot2::geom_point(size = 2.5, alpha = 0.75) +
       ggplot2::scale_color_manual(values = colors) +
       ggplot2::labs(
@@ -6428,26 +6447,62 @@ output$l1_net_heatmap <- renderPlotly({
             showarrow = FALSE, font = list(size = 10, color = "#94a3b8")),
           list(x = 0.02, y = 0.95, xref = "paper", yref = "paper",
             text = paste0("\u2014 = ", input$cc_group_y, " only"),
-            showarrow = FALSE, font = list(size = 10, color = "#94a3b8"))
+            showarrow = FALSE, font = list(size = 10, color = "#94a3b8")),
+          list(x = 0.85, y = 0.78, xref = "paper", yref = "paper",
+            text = "Agreement (x = y)",
+            showarrow = FALSE, font = list(size = 10, color = "#cbd5e1"),
+            textangle = 0)
         )
-      )
+      ) %>%
+      htmlwidgets::onRender("
+        function(el) {
+          el.on('plotly_legendclick', function(data) {
+            var traceName = data.data[data.curveNumber].name;
+            var selectize = document.getElementById('cc_sp_filter').selectize;
+            if (selectize) selectize.setValue(traceName);
+            return false;
+          });
+        }
+      ")
   })
 
   # ── Summary stats panel ──
   output$cc_summary_stats <- renderUI({
     req(cross_compare_data())
-    wide <- cross_compare_data()
+    fdata <- cc_filtered_data()
+    cors <- cc_correlations()
 
-    n_shared <- sum(wide$presence == "both", na.rm = TRUE)
-    n_x_only <- sum(wide$presence == "x_only", na.rm = TRUE)
-    n_y_only <- sum(wide$presence == "y_only", na.rm = TRUE)
+    sp <- input$cc_sp_filter
+    sp_label <- if (!is.null(sp) && nchar(sp) > 0) sp else "All Pathways"
 
-    shared <- wide %>% dplyr::filter(presence == "both")
-    cor_val <- if (nrow(shared) >= 3) {
-      round(cor(shared$x_val, shared$y_val, use = "complete.obs"), 3)
+    n_shared <- sum(fdata$presence == "both", na.rm = TRUE)
+    n_x_only <- sum(fdata$presence == "x_only", na.rm = TRUE)
+    n_y_only <- sum(fdata$presence == "y_only", na.rm = TRUE)
+
+    # Get correlation for selected SP
+    cor_row <- cors[cors$super_pathway == sp_label, , drop = FALSE]
+    cor_val <- if (nrow(cor_row) > 0 && !is.na(cor_row$r[1])) {
+      round(cor_row$r[1], 3)
+    } else "N/A"
+    ccc_val <- if (nrow(cor_row) > 0 && !is.na(cor_row$ccc[1])) {
+      round(cor_row$ccc[1], 3)
+    } else "N/A"
+    p_val <- if (nrow(cor_row) > 0 && !is.na(cor_row$p_value[1])) {
+      signif(cor_row$p_value[1], 3)
     } else "N/A"
 
+    filter_ui <- if (!is.null(sp) && nchar(sp) > 0) {
+      tags$div(class = "cc-stat-row", style = "margin-bottom: 8px;",
+        tags$span(style = "color: #2563eb; font-weight: 600; font-size: 13px;",
+                  sp_label),
+        tags$a(href = "#", style = "font-size: 11px; margin-left: 8px; color: #94a3b8;",
+               onclick = "var s = document.getElementById('cc_sp_filter').selectize; if(s) s.setValue(''); return false;",
+               "Clear filter")
+      )
+    } else NULL
+
     tagList(
+      filter_ui,
       tags$div(class = "cc-stat-row",
         tags$span("Shared pathways:"), tags$strong(n_shared)),
       tags$div(class = "cc-stat-row",
@@ -6456,21 +6511,25 @@ output$l1_net_heatmap <- renderPlotly({
         tags$span(paste0(input$cc_group_y, " only:")), tags$strong(n_y_only)),
       tags$hr(),
       tags$div(class = "cc-stat-row",
-        tags$span("Correlation (r):"), tags$strong(cor_val))
+        tags$span("Agreement (CCC):"), tags$strong(ccc_val)),
+      tags$div(class = "cc-stat-row",
+        tags$span("Correlation (r):"), tags$strong(cor_val)),
+      tags$div(class = "cc-stat-row",
+        tags$span("p-value:"), tags$strong(p_val))
     )
   })
 
   # ── Top differences diverging bar chart ──
   output$cc_diff_bar <- plotly::renderPlotly({
     req(cross_compare_data())
-    shared <- cross_compare_data() %>%
-      dplyr::filter(presence == "both") %>%
-      dplyr::mutate(diff = x_val - y_val) %>%
-      dplyr::arrange(dplyr::desc(abs(diff))) %>%
-      utils::head(15)
+    sp_filter <- if (!is.null(input$cc_sp_filter) && nchar(input$cc_sp_filter) > 0) {
+      input$cc_sp_filter
+    } else NULL
+    shared <- compute_top_differences(cross_compare_data(), n_top = 15, super_pathway = sp_filter)
 
     req(nrow(shared) > 0)
 
+    shared$diff <- shared$difference
     shared$pathway <- factor(shared$pathway, levels = shared$pathway[order(shared$diff)])
 
     p <- ggplot2::ggplot(shared, ggplot2::aes(x = diff, y = pathway,
@@ -6480,7 +6539,9 @@ output$l1_net_heatmap <- renderPlotly({
         setNames("#e11d48", input$cc_group_x),
         setNames("#6366f1", input$cc_group_y)
       )) +
-      ggplot2::labs(x = paste0("\u0394 ", toupper(input$cc_metric)), y = NULL, fill = NULL) +
+      ggplot2::labs(x = paste0("\u0394 ", switch(input$cc_metric,
+        "afc" = "AFC", "afc_up" = "AFC-UP", "afc_down" = "AFC-DOWN",
+        "agr" = "AGR", "pis" = "PIS")), y = NULL, fill = NULL) +
       ggplot2::theme_minimal(base_size = 10) +
       ggplot2::theme(legend.position = "none")
 
@@ -6498,13 +6559,16 @@ output$l1_net_heatmap <- renderPlotly({
       wide <- cross_compare_data()
       shared <- wide %>% dplyr::filter(presence == "both")
       metric_label <- switch(input$cc_metric,
-        "afc" = "AFC", "agr" = "AGR", "pis" = "PIS")
+        "afc" = "AFC", "afc_up" = "AFC-UP", "afc_down" = "AFC-DOWN",
+        "agr" = "AGR", "pis" = "PIS")
       colors <- sp_colors_reactive()
 
       p <- ggplot2::ggplot(shared, ggplot2::aes(x = x_val, y = y_val,
           color = super_pathway)) +
         ggplot2::geom_abline(slope = 1, intercept = 0,
-          linetype = "dashed", color = "#cbd5e1") +
+          linetype = "solid", color = "#cbd5e1", linewidth = 0.7) +
+        ggplot2::annotate("text", x = Inf, y = Inf, label = "Agreement (x = y)",
+          hjust = 1.1, vjust = 1.5, size = 3.5, color = "#94a3b8") +
         ggplot2::geom_point(size = 2, alpha = 0.75) +
         ggplot2::scale_color_manual(values = colors) +
         ggplot2::labs(
@@ -6515,6 +6579,24 @@ output$l1_net_heatmap <- renderPlotly({
         ggplot2::theme_minimal(base_size = 12)
 
       ggplot2::ggsave(file, p, width = 8, height = 8)
+    }
+  )
+
+  # ── CSV download handler ──
+  output$cc_download_csv <- downloadHandler(
+    filename = function() {
+      paste0("cross_compare_", input$cc_group_x, "_vs_", input$cc_group_y,
+             "_", input$cc_metric, ".csv")
+    },
+    content = function(file) {
+      metric_label <- switch(input$cc_metric,
+        "afc" = "AFC", "afc_up" = "AFC-UP", "afc_down" = "AFC-DOWN",
+        "agr" = "AGR", "pis" = "PIS")
+      export_df <- format_comparison_export(
+        cross_compare_data(), cc_correlations(),
+        input$cc_group_x, input$cc_group_y, metric_label
+      )
+      utils::write.csv(export_df, file, row.names = FALSE)
     }
   )
 
