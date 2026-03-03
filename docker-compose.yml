@@ -1,0 +1,8 @@
+services:
+  shiny-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    network_mode: host
+    restart: unless-stopped
+    container_name: superpathway-analysis
