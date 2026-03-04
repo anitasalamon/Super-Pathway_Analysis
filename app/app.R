@@ -6847,6 +6847,11 @@ output$l1_net_heatmap <- renderPlotly({
       selected = "")
   })
 
+  # ── Click SP summary card to select super-pathway ──
+  observeEvent(input$cc_gc_sp_click, {
+    updateSelectInput(session, "cc_gc_sp_filter", selected = input$cc_gc_sp_click)
+  })
+
   # ── Reactive: selected pathway for detail panel ──
   rv_gc_selected_pathway <- reactiveVal(NULL)
 
@@ -7036,7 +7041,10 @@ output$l1_net_heatmap <- renderPlotly({
       bar_color <- if (row$sp_pgcs_mean >= 0) "#10b981" else "#f59e0b"
 
       tags$div(
-        style = "background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px;",
+        style = "background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s;",
+        onmouseover = "this.style.borderColor='#2563eb'; this.style.boxShadow='0 0 0 1px #2563eb';",
+        onmouseout = "this.style.borderColor='#e2e8f0'; this.style.boxShadow='none';",
+        onclick = paste0("Shiny.setInputValue('cc_gc_sp_click', '", gsub("'", "\\\\'", row$super_pathway), "', {priority: 'event'});"),
         tags$div(style = "font-size: 12px; font-weight: 600; color: #0f172a; margin-bottom: 6px; line-height: 1.3;",
           row$super_pathway),
         tags$div(style = "display: flex; justify-content: space-between; font-size: 11px; color: #64748b;",
