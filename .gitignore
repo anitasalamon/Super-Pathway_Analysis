@@ -12,3 +12,23 @@ test_cache/
 
 #macOS keeps making the .DS_Store file, ignore this file
 .DS_Store
+
+# Environment variables
+.env
+original-build/.env
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Node
+frontend/node_modules/
+frontend/dist/
+
+# Uploads
+/tmp/uploads/
+
+# Docker
+pgdata_v2/

@@ -1,0 +1,165 @@
+export interface User {
+  id: number
+  email: string
+  display_name: string | null
+  role: 'user' | 'admin'
+  is_active: boolean
+  last_login: string | null
+  created_at: string
+}
+
+export interface UserWithScans extends User {
+  scan_count: number
+}
+
+export interface AuthResponse {
+  token: string
+  user: User
+}
+
+export interface Scan {
+  id: number
+  user_id: number
+  filename: string
+  species: string | null
+  reactome_ver: string | null
+  padj_thresh: number | null
+  status: string
+  pathway_count: number | null
+  de_gene_count: number | null
+  error_message: string | null
+  created_at: string
+  completed_at: string | null
+}
+
+export interface Metrics {
+  total_users: number
+  total_scans: number
+  active_sessions: number
+  scans_today: number
+  signups_7d: number
+  signups_30d: number
+  daily_counts: { date: string; count: number }[]
+  daily_signups: { date: string; count: number }[]
+  top_users: { email: string; scan_count: number }[]
+  scan_status_counts: { status: string; count: number }[]
+}
+
+export interface AuditLogEntry {
+  id: number
+  event: string
+  actor_id: number | null
+  actor_email: string | null
+  target_id: number | null
+  target_email: string | null
+  detail: string | null
+  ip_address: string | null
+  created_at: string
+}
+
+export interface AnalysisJob {
+  id: number
+  status: 'pending' | 'running' | 'complete' | 'error'
+  progress_pct: number
+  error: string | null
+  created_at: string
+  completed_at: string | null
+}
+
+export interface AnalysisResults {
+  id: number
+  filename: string
+  species: string
+  reactome_ver: string
+  padj_thresh: number
+  status: string
+  results: AnalysisData | null
+  created_at: string
+  completed_at: string | null
+}
+
+export interface AnalysisData {
+  summary: AnalysisSummary
+  enrichment_raw: PathwayDirectionRow[]
+  summary_all: PathwaySummaryRow[]
+  summary_filtered: PathwaySummaryRow[]
+  summary_stage2: PathwaySummaryRow[]
+  hierarchy: HierarchyRow[]
+}
+
+export interface AnalysisSummary {
+  species: string
+  species_mismatch: boolean
+  reactome_ver: string
+  padj_thresh: number
+  n_input_genes_up: number
+  n_input_genes_down: number
+  n_input_genes_total: number
+  n_pathways_tested: number
+  n_pathways_quality_gate: number
+  n_pathways_stage2: number
+}
+
+export interface PathwayDirectionRow {
+  group: string
+  pathway: string
+  super_pathway: string
+  sub_pathway: string
+  direction: 'up' | 'down'
+  gene_ratio: number
+  gene_ratio_signed: number
+  n_de_genes: number
+  n_pathway_genes: number
+  sum_abs_fc: number
+  overlapping_genes: string
+}
+
+export interface PathwaySummaryRow {
+  group: string
+  pathway: string
+  super_pathway: string
+  sub_pathway: string
+  n_de_genes_up: number
+  n_de_genes_down: number
+  n_de_genes_total: number
+  n_pathway_genes: number
+  gene_ratio: number
+  gene_ratio_up: number
+  gene_ratio_down: number
+  afc: number
+  afc_up: number | null
+  afc_down: number | null
+  agr: number
+  pis: number | null
+  up_DE_genes: string | null
+  down_DE_genes: string | null
+  all_DE_genes: string | null
+}
+
+export interface HierarchyRow {
+  [key: string]: string
+}
+
+export interface FileQueueItem {
+  id: string
+  file: File
+  filename: string
+  species: string
+  reactomeVer: string
+  padjThresh: number
+  groupName: string
+  status: 'pending' | 'uploading' | 'running' | 'complete' | 'error'
+  progress: number
+  jobId: number | null
+  results: AnalysisData | null
+  error: string | null
+  ranSpecies: string | null
+  ranVersion: string | null
+  previewData: Record<string, string>[] | null
+}
+
+export interface LogEntry {
+  id: string
+  type: 'info' | 'processing' | 'success' | 'error'
+  message: string
+}

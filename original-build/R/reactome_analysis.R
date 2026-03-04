@@ -19,10 +19,11 @@
 load_prebuilt_reactome <- function(version, species, base_dir = NULL) {
 
   if (is.null(base_dir)) {
-    # Auto-detect: look for database/ relative to working dir or parent (app/ case)
+    # Auto-detect: look for database/ relative to working dir, parent, or grandparent
     candidates <- c(
       file.path(getwd(), "database"),
-      file.path(dirname(getwd()), "database")
+      file.path(dirname(getwd()), "database"),
+      file.path(dirname(dirname(getwd())), "database")
     )
     for (cand in candidates) {
       if (dir.exists(cand)) {

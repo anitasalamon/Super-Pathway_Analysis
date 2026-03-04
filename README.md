@@ -1,10 +1,10 @@
 # Super-Pathway Analysis
 
-A hierarchical pathway enrichment analysis tool for single-cell and bulk RNA-seq data, built in R Shiny.
+A hierarchical pathway enrichment analysis tool for single-cell and bulk RNA-seq data.
 
 Super-Pathway Analysis organizes differentially expressed genes into a 3-tier biological hierarchy (Super-pathway → Sub-pathway → pathway) using the Reactome database, then applies a transparent 3-stage filtering pipeline to surface the most biologically meaningful pathway changes.
 
-![App Screenshot](docs/screenshot.png)
+![App Screenshot](original-build/docs/screenshot.png)
 
 ## How does it work?
 
@@ -21,37 +21,28 @@ Super-Pathway Analysis organizes differentially expressed genes into a 3-tier bi
 
 ## Quick start
 
-### 1. Install dependencies
+### Docker (recommended)
 
-```r
-# CRAN packages
-install.packages(c(
-  "shiny", "shinydashboard", "shinyWidgets", "colourpicker",
-  "ggplot2", "plotly", "dplyr", "tidyr", "readr",
-  "RColorBrewer", "scales", "viridis", "DT", "cowplot"
-))
-
-# Bioconductor packages
-if (!require("BiocManager")) install.packages("BiocManager")
-BiocManager::install(c(
-  "ComplexHeatmap", "circlize", "AnnotationDbi",
-  "org.Hs.eg.db", "org.Mm.eg.db"
-))
-
-# Additional CRAN package
-install.packages("ggrepel")
+```bash
+cp .env.example .env
+docker compose up --build    # App at http://localhost:7002
 ```
 
-### 2. Launch the app
+### Local development
 
-```r
-# From RStudio: open run_app.R and run it
-# From terminal: Rscript run_app.R
+```bash
+# Backend
+cd backend
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+
+# Frontend (separate terminal)
+cd frontend
+npm install
+npm run dev
 ```
 
-The app opens automatically in your browser.
-
-### 3. Run an analysis
+### Run an analysis
 
 1. Upload a CSV file(s) with differential expression results (gene names, log2 fold change, adjusted p-values)
 2. Select species (human or mouse) and Reactome version
@@ -81,24 +72,29 @@ The app auto-detects common column names from popular DE tools (DESeq2, Seurat/M
 ## Project structure
 
 ```
-├── app/app.R                  # Shiny application
-├── R/                         # Core analysis modules
-│   ├── reactome_analysis.R    # Main pipeline orchestrator
-│   ├── enrichment.R           # Pathway enrichment calculation
-│   ├── summarize.R            # Summary, quality gate, filtering
-│   ├── hierarchy_builder.R    # 3-tier hierarchy construction
-│   ├── gmt_builder.R          # Pathway gene set creation
-│   ├── plotting_script.R      # Visualization functions
-│   └── utils.R                # Gene ratio formula, column detection
+├── frontend/                  # Vue 3 + TypeScript + Vite + Plotly.js
+├── backend/                   # FastAPI + Python analysis pipeline
+│   └── app/pipeline/          #   DE parsing, enrichment, summary, filtering
 ├── database/reactome/         # Pre-built Reactome data (V91–V95)
-├── run_app.R                  # App launcher
-└── DESCRIPTION                # Package metadata
+├── docker-compose.yml         # Docker stack (port 7002)
+├── original-build/            # Archived: original R Shiny app (port 7000)
+└── generate_prebuilt_data.R   # One-time Reactome data generator (R)
+```
+
+## Original R Shiny build
+
+The original R Shiny implementation is archived in `original-build/`. See `R_TO_PYTHON_SUMMARY.md` for a detailed translation guide between the R and Python codebases.
+
+```bash
+cd original-build
+cp .env.example .env
+docker-compose up --build    # Shiny app at http://localhost:7000
 ```
 
 ## Requirements
 
-- R ≥ 4.0.0
-- See [Install dependencies](#1-install-dependencies) for required packages
+- Docker (recommended) or Python 3.12+ and Node.js 20+
+- For the original R build: R ≥ 4.0.0 with Bioconductor packages
 
 ## Authors
 

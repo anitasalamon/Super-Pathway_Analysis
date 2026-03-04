@@ -37,6 +37,7 @@ RUN install2.r --error --skipinstalled \
     pheatmap \
     curl \
     readxl \
+    httr2 \
     BiocManager
 
 # Layer 3: Bioconductor packages

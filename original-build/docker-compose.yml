@@ -1,8 +1,60 @@
 services:
+  db:
+    image: postgres:16-alpine
+    container_name: superpathway-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-superpathway}
+      POSTGRES_USER: ${POSTGRES_USER:-spuser}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-spuser}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - spnet
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    container_name: superpathway-api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-spuser}:${POSTGRES_PASSWORD:-changeme}@db:5432/${POSTGRES_DB:-superpathway}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@aol.com}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-password}
+      SECRET_KEY: ${SECRET_KEY:-change-this-in-production}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - spnet
+
   shiny-app:
     build:
       context: .
       dockerfile: Dockerfile
-    network_mode: host
-    restart: unless-stopped
     container_name: superpathway-analysis
+    restart: unless-stopped
+    ports:
+      - "7000:7000"
+    environment:
+      API_URL: http://api:8000
+    volumes:
+      - ../database/reactome:/app/database/reactome:ro
+    depends_on:
+      - api
+    networks:
+      - spnet
+
+volumes:
+  pgdata:
+
+networks:
+  spnet:
+    driver: bridge

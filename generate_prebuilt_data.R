@@ -6,7 +6,7 @@
 # Outputs are saved to database/reactome/{version}/prebuilt/
 
 # Source only the R modules needed for generation
-r_dir <- file.path(getwd(), "R")
+r_dir <- file.path(getwd(), "original-build", "R")
 needed_files <- c("reactome_download.R", "reactome_parser.R",
                    "hierarchy_builder.R", "gmt_builder.R")
 for (f in needed_files) {
