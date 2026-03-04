@@ -4368,14 +4368,21 @@ ui <- dashboardPage(
               )
             ),
 
-            # Super-pathway grouped concordance view
+            # Concordance by Super-Pathway: SP selector + lollipop
             div(style = "margin-top: 20px;",
               fluidRow(
                 column(9,
                   div(class = "gc-card", style = "padding: 20px;",
-                    tags$h4(style = "margin: 0 0 8px; font-size: 14px; font-weight: 600; color: #0f172a;",
-                            "Concordance by Super-Pathway"),
-                    plotly::plotlyOutput("cc_sp_tile", height = "600px")
+                    div(style = "display: flex; align-items: center; gap: 12px; margin-bottom: 12px;",
+                      tags$h4(style = "margin: 0; font-size: 14px; font-weight: 600; color: #0f172a;",
+                              "Concordance by Super-Pathway"),
+                      div(style = "margin-left: auto; min-width: 240px;",
+                        selectInput("cc_gc_sp_filter", NULL,
+                          choices = c("Select a super-pathway..." = ""),
+                          selected = "", width = "100%")
+                      )
+                    ),
+                    plotly::plotlyOutput("cc_sp_lollipop", height = "450px")
                   )
                 ),
                 column(3,
@@ -4383,6 +4390,24 @@ ui <- dashboardPage(
                     tags$h4(style = "margin: 0 0 12px; font-size: 15px; font-weight: 600; color: #0f172a;",
                             "Super-Pathway Summary"),
                     uiOutput("cc_sp_concordance_summary")
+                  )
+                )
+              )
+            ),
+
+            # Pathway detail panel (appears after clicking a pathway in the SP lollipop)
+            conditionalPanel(
+              condition = "output.cc_gc_has_detail == true",
+              div(style = "margin-top: 20px;",
+                div(class = "gc-card", style = "padding: 20px;",
+                  uiOutput("cc_gc_detail_header"),
+                  fluidRow(
+                    column(6,
+                      plotly::plotlyOutput("cc_gc_fc_chart_g1", height = "400px")
+                    ),
+                    column(6,
+                      plotly::plotlyOutput("cc_gc_fc_chart_g2", height = "400px")
+                    )
                   )
                 )
               )
@@ -6818,77 +6843,186 @@ output$l1_net_heatmap <- renderPlotly({
       plotly::config(displayModeBar = FALSE)
   })
 
-  # ── Super-Pathway Grouped Tile Plot (PGCS gradient per pathway) ──
-  output$cc_sp_tile <- plotly::renderPlotly({
+  # ── Update SP filter dropdown when concordance data changes ──
+  observeEvent(cc_sp_concordance(), {
+    sp_agg <- cc_sp_concordance()
+    sps <- sp_agg$super_pathway
+    updateSelectInput(session, "cc_gc_sp_filter",
+      choices = c("Select a super-pathway..." = "", stats::setNames(sps, sps)),
+      selected = "")
+  })
+
+  # ── Reactive: selected pathway for detail panel ──
+  rv_gc_selected_pathway <- reactiveVal(NULL)
+
+  # Click SP lollipop dot to select pathway for detail
+  observeEvent(plotly::event_data("plotly_click", source = "sp_lollipop"), {
+    click <- plotly::event_data("plotly_click", source = "sp_lollipop")
+    if (!is.null(click) && !is.null(click$y)) {
+      rv_gc_selected_pathway(click$y)
+    }
+  })
+
+  # Clear selection when SP filter changes
+  observeEvent(input$cc_gc_sp_filter, {
+    rv_gc_selected_pathway(NULL)
+  })
+
+  # Output flag for conditionalPanel
+  output$cc_gc_has_detail <- reactive({
+    !is.null(rv_gc_selected_pathway())
+  })
+  outputOptions(output, "cc_gc_has_detail", suspendWhenHidden = FALSE)
+
+  # ── SP Lollipop: pathways within selected super-pathway ──
+  output$cc_sp_lollipop <- plotly::renderPlotly({
     agg <- cc_pgcs_data()
-    req(nrow(agg) > 0)
+    sp <- input$cc_gc_sp_filter
+    req(nrow(agg) > 0, !is.null(sp), nchar(sp) > 0)
 
     metric_col <- if (input$cc_gc_aggregation == "median") "pgcs_median" else "pgcs_mean"
     agg$pgcs <- agg[[metric_col]]
 
-    # Order pathways within each SP by PGCS, SPs by mean PGCS
-    sp_order <- agg %>%
-      dplyr::group_by(super_pathway) %>%
-      dplyr::summarise(sp_mean = mean(pgcs, na.rm = TRUE), .groups = "drop") %>%
-      dplyr::arrange(dplyr::desc(sp_mean))
+    # Filter to selected super-pathway
+    agg <- agg[agg$super_pathway == sp, ]
+    if (nrow(agg) == 0) return(plotly::plotly_empty())
 
-    agg$super_pathway <- factor(agg$super_pathway, levels = sp_order$super_pathway)
-    agg <- agg[order(agg$super_pathway, agg$pgcs), ]
-
-    # Truncate long pathway names for y-axis
-    agg$pathway_short <- ifelse(nchar(agg$pathway) > 45,
-      paste0(substr(agg$pathway, 1, 42), "..."), agg$pathway)
-    agg$pathway_short <- factor(agg$pathway_short, levels = unique(agg$pathway_short))
-
-    max_abs <- max(abs(agg$pgcs), na.rm = TRUE)
-    if (max_abs == 0) max_abs <- 1
-
-    # Dynamic height: ~22px per pathway + 40px per facet header
-    n_pw <- nrow(agg)
-    n_sp <- length(unique(agg$super_pathway))
-    plot_height <- max(400, n_pw * 22 + n_sp * 40)
+    agg <- agg[order(agg$pgcs), ]
+    agg$pathway <- factor(agg$pathway, levels = agg$pathway)
+    agg$type_label <- ifelse(agg$pgcs >= 0, "Concordant", "Discordant")
 
     p <- ggplot2::ggplot(agg, ggplot2::aes(
-      x = 1, y = pathway_short, fill = pgcs,
+      x = pgcs, y = pathway, color = type_label,
       text = paste0(
         "<b>", pathway, "</b><br>",
-        "Super-Pathway: ", super_pathway, "<br>",
-        "PGCS: ", round(pgcs, 3), "<br>",
+        "PGCS (", input$cc_gc_aggregation, "): ", round(pgcs, 3), "<br>",
         "Shared genes: ", n_shared_genes, "<br>",
-        "Concordant: ", n_concordant, "/", n_shared_genes,
-        " (", round(pct_concordant * 100, 0), "%)"
+        "Concordant: ", n_concordant, " | Discordant: ", n_discordant
       )
     )) +
-      ggplot2::geom_tile(width = 0.9, height = 0.85) +
-      ggplot2::geom_text(ggplot2::aes(label = round(pgcs, 2)),
-        size = 2.8, color = ifelse(abs(agg$pgcs) > max_abs * 0.6, "white", "#334155")) +
-      ggplot2::scale_fill_gradient2(
-        low = "#6366f1", mid = "#f8fafc", high = "#e11d48",
-        midpoint = 0, limits = c(-max_abs, max_abs),
-        name = "PGCS"
-      ) +
-      ggplot2::facet_grid(super_pathway ~ ., scales = "free_y", space = "free_y",
-        labeller = ggplot2::labeller(super_pathway = function(x) {
-          ifelse(nchar(x) > 25, paste0(substr(x, 1, 22), "..."), x)
-        })) +
-      ggplot2::labs(x = NULL, y = NULL) +
-      ggplot2::theme_minimal(base_size = 11) +
+      ggplot2::geom_segment(ggplot2::aes(x = 0, xend = pgcs, y = pathway, yend = pathway),
+        color = "#cbd5e1", linewidth = 0.5) +
+      ggplot2::geom_point(ggplot2::aes(size = n_shared_genes), alpha = 0.85) +
+      ggplot2::scale_color_manual(values = c("Concordant" = "#10b981", "Discordant" = "#f59e0b")) +
+      ggplot2::scale_size_continuous(range = c(3, 10), guide = "none") +
+      ggplot2::geom_vline(xintercept = 0, linetype = "dashed", color = "#94a3b8", linewidth = 0.4) +
+      ggplot2::labs(x = paste0("PGCS (", input$cc_gc_aggregation, ")"),
+                    y = NULL, color = NULL) +
+      ggplot2::theme_minimal(base_size = 12) +
       ggplot2::theme(
-        axis.text.x = ggplot2::element_blank(),
-        axis.ticks.x = ggplot2::element_blank(),
-        panel.grid = ggplot2::element_blank(),
-        strip.text.y = ggplot2::element_text(angle = 0, hjust = 0, size = 9,
-          face = "bold", color = "#0f172a"),
-        strip.background = ggplot2::element_rect(fill = "#f1f5f9", color = NA),
-        axis.text.y = ggplot2::element_text(size = 8),
-        legend.position = "bottom",
-        legend.key.width = ggplot2::unit(1.5, "cm"),
-        panel.spacing = ggplot2::unit(0.3, "lines")
+        panel.grid.major.y = ggplot2::element_blank(),
+        panel.grid.minor = ggplot2::element_blank(),
+        axis.text.y = ggplot2::element_text(size = 9),
+        legend.position = "top"
       )
 
-    plotly::ggplotly(p, tooltip = "text", height = plot_height) %>%
+    plotly::ggplotly(p, tooltip = "text", source = "sp_lollipop") %>%
+      plotly::layout(
+        hoverlabel = list(bgcolor = "white", font = list(size = 12)),
+        legend = list(orientation = "h", x = 0.5, xanchor = "center", y = 1.05)
+      ) %>%
+      plotly::config(displayModeBar = FALSE)
+  })
+
+  # ── Pathway detail header ──
+  output$cc_gc_detail_header <- renderUI({
+    pw <- rv_gc_selected_pathway()
+    req(pw)
+    gc <- cc_gene_concordance()
+    detail <- gc[gc$pathway == pw, ]
+    n <- nrow(detail)
+    n_conc <- sum(detail$concordance_type == "concordant")
+    n_disc <- sum(detail$concordance_type == "discordant")
+    mean_gcs <- if (n > 0) round(mean(detail$gcs, na.rm = TRUE), 3) else NA
+
+    tagList(
+      tags$div(style = "margin-bottom: 16px;",
+        tags$h4(style = "margin: 0 0 4px; font-size: 16px; font-weight: 600; color: #0f172a;", pw),
+        tags$div(style = "display: flex; gap: 16px; font-size: 13px; color: #64748b;",
+          tags$span(paste0(n, " shared genes")),
+          tags$span(class = "gc-concordant", paste0(n_conc, " concordant")),
+          tags$span(class = "gc-discordant", paste0(n_disc, " discordant")),
+          tags$span(paste0("Mean GCS: ", mean_gcs))
+        )
+      )
+    )
+  })
+
+  # Helper: build diverging FC bar chart for one group
+  build_fc_bar_chart <- function(detail, group_name, fc_col, group_label) {
+    if (nrow(detail) == 0) return(plotly::plotly_empty())
+
+    df <- data.frame(
+      gene = detail$gene,
+      fc = detail[[fc_col]],
+      gcs = detail$gcs,
+      concordance_type = detail$concordance_type,
+      stringsAsFactors = FALSE
+    )
+    df <- df[!is.na(df$fc), ]
+    if (nrow(df) == 0) return(plotly::plotly_empty())
+
+    # Sort by FC
+    df <- df[order(df$fc), ]
+    df$gene <- factor(df$gene, levels = df$gene)
+
+    max_abs_gcs <- max(abs(df$gcs), na.rm = TRUE)
+    if (max_abs_gcs == 0) max_abs_gcs <- 1
+
+    p <- ggplot2::ggplot(df, ggplot2::aes(
+      x = gene, y = fc, fill = gcs,
+      text = paste0(
+        "<b>", gene, "</b><br>",
+        "log2FC: ", round(fc, 3), "<br>",
+        "GCS: ", round(gcs, 3), "<br>",
+        concordance_type
+      )
+    )) +
+      ggplot2::geom_col(alpha = 0.85, width = 0.7) +
+      ggplot2::geom_hline(yintercept = 0, color = "#334155", linewidth = 0.4) +
+      ggplot2::scale_fill_gradient2(
+        low = "#6366f1", mid = "#94a3b8", high = "#e11d48",
+        midpoint = 0, limits = c(-max_abs_gcs, max_abs_gcs),
+        name = "GCS"
+      ) +
+      ggplot2::labs(
+        title = group_label,
+        x = NULL, y = "log2FC"
+      ) +
+      ggplot2::coord_flip() +
+      ggplot2::theme_minimal(base_size = 11) +
+      ggplot2::theme(
+        plot.title = ggplot2::element_text(size = 13, face = "bold", color = "#0f172a"),
+        panel.grid.major.y = ggplot2::element_blank(),
+        panel.grid.minor = ggplot2::element_blank(),
+        legend.position = "bottom",
+        legend.key.width = ggplot2::unit(1, "cm"),
+        axis.text.y = ggplot2::element_text(size = 8)
+      )
+
+    plotly::ggplotly(p, tooltip = "text") %>%
       plotly::layout(hoverlabel = list(bgcolor = "white", font = list(size = 12))) %>%
       plotly::config(displayModeBar = FALSE)
+  }
+
+  # ── FC bar chart: Group X ──
+  output$cc_gc_fc_chart_g1 <- plotly::renderPlotly({
+    pw <- rv_gc_selected_pathway()
+    req(pw)
+    detail <- cc_gene_concordance()
+    detail <- detail[detail$pathway == pw, ]
+    req(nrow(detail) > 0)
+    build_fc_bar_chart(detail, input$cc_group_x, "fc_g1", input$cc_group_x)
+  })
+
+  # ── FC bar chart: Group Y ──
+  output$cc_gc_fc_chart_g2 <- plotly::renderPlotly({
+    pw <- rv_gc_selected_pathway()
+    req(pw)
+    detail <- cc_gene_concordance()
+    detail <- detail[detail$pathway == pw, ]
+    req(nrow(detail) > 0)
+    build_fc_bar_chart(detail, input$cc_group_y, "fc_g2", input$cc_group_y)
   })
 
   # ── Super-Pathway Concordance Summary (sidebar) ──
