@@ -1683,6 +1683,29 @@ ui <- dashboardPage(
           margin-bottom: 16px;
         }
 
+        /* ── Gene Concordance Section ── */
+        .gc-section-divider {
+          border-top: 2px solid #e2e8f0;
+          margin: 28px 0 20px;
+          padding-top: 20px;
+        }
+        .gc-card {
+          background: #fff;
+          border: 1px solid #e2e8f0;
+          border-radius: 12px;
+          padding: 16px;
+        }
+        .gc-stat-row {
+          display: flex;
+          justify-content: space-between;
+          padding: 4px 0;
+          font-size: 13px;
+        }
+        .gc-stat-label { color: #64748b; }
+        .gc-stat-value { font-weight: 600; color: #0f172a; }
+        .gc-concordant { color: #10b981; }
+        .gc-discordant { color: #f59e0b; }
+
       ")),
       # Tab switching — horizontal top nav + hidden sidebar sync
       tags$script(HTML("
@@ -4294,6 +4317,82 @@ ui <- dashboardPage(
                 class = "btn-sm", style = "width: 100%;")
             )
           )
+        ),
+
+        # ============================================================
+        # Gene Concordance Section (below pathway-level scatter)
+        # ============================================================
+        conditionalPanel(
+          condition = "output.cc_has_groups == true",
+          div(class = "gc-section-divider",
+
+            # Section header
+            div(
+              style = "display: flex; align-items: center; gap: 12px; margin-bottom: 16px;",
+              tags$h3(style = "margin: 0; font-size: 18px; font-weight: 700; color: #0f172a;",
+                      "Gene Concordance Analysis"),
+              tags$span(style = "background: #e2e8f0; color: #475569; font-size: 11px; font-weight: 600; padding: 2px 10px; border-radius: 9999px;",
+                        "Gene-Level"),
+              tags$p(style = "color: #64748b; font-size: 13px; margin: 0; margin-left: auto;",
+                     "GCS = (FC", tags$sub("G1"), " \u00d7 FC", tags$sub("G2"),
+                     ") / (1 + | |FC", tags$sub("G1"), "| \u2212 |FC", tags$sub("G2"), "| |)")
+            ),
+
+            # PGCS Lollipop (9 cols) + Summary sidebar (3 cols)
+            fluidRow(
+              column(9,
+                div(class = "gc-card", style = "padding: 20px;",
+                  plotly::plotlyOutput("cc_pgcs_lollipop", height = "450px")
+                )
+              ),
+              column(3,
+                # Summary stats
+                div(class = "gc-card", style = "margin-bottom: 12px;",
+                  tags$h4(style = "margin: 0 0 12px; font-size: 15px; font-weight: 600; color: #0f172a;",
+                          "Concordance Summary"),
+                  uiOutput("cc_gc_summary")
+                ),
+                # Pathway selector
+                div(class = "gc-card", style = "margin-bottom: 12px;",
+                  selectInput("cc_gc_pathway", "Drill into pathway",
+                    choices = c("Click a dot or select..." = ""),
+                    selected = "", width = "100%"),
+                  selectInput("cc_gc_aggregation", "Aggregation",
+                    choices = c("Mean" = "mean", "Median" = "median"),
+                    selected = "mean", width = "100%")
+                ),
+                # Download
+                div(style = "margin-top: 12px;",
+                  downloadButton("cc_gc_download_csv", "Download Gene CSV",
+                    class = "btn-sm", style = "width: 100%;")
+                )
+              )
+            ),
+
+            # Gene-level detail (appears after pathway selection)
+            conditionalPanel(
+              condition = "input.cc_gc_pathway != ''",
+              div(style = "margin-top: 16px;",
+                uiOutput("cc_gc_pathway_header"),
+                fluidRow(
+                  column(6,
+                    div(class = "gc-card", style = "padding: 20px;",
+                      tags$h4(style = "margin: 0 0 8px; font-size: 14px; font-weight: 600; color: #0f172a;",
+                              "Fold-Change Agreement"),
+                      plotly::plotlyOutput("cc_gene_scatter", height = "420px")
+                    )
+                  ),
+                  column(6,
+                    div(class = "gc-card", style = "padding: 20px;",
+                      tags$h4(style = "margin: 0 0 8px; font-size: 14px; font-weight: 600; color: #0f172a;",
+                              "Gene Concordance Scores"),
+                      plotly::plotlyOutput("cc_gene_waterfall", height = "420px")
+                    )
+                  )
+                )
+              )
+            )
+          )
         )
       ),
 
@@ -6596,6 +6695,292 @@ output$l1_net_heatmap <- renderPlotly({
         cross_compare_data(), cc_correlations(),
         input$cc_group_x, input$cc_group_y, metric_label
       )
+      utils::write.csv(export_df, file, row.names = FALSE)
+    }
+  )
+
+  # ============================================================
+  # Gene Concordance Module — Server
+  # ============================================================
+
+  # ── Core reactive: gene-level concordance scores ──
+  cc_gene_concordance <- reactive({
+    req(input$cc_group_x, input$cc_group_y)
+    req(rv$de_data_std)
+    pdata <- prioritized_all_groups()
+    req(nrow(pdata) > 0)
+
+    compute_gene_concordance(
+      pdata, rv$de_data_std,
+      input$cc_group_x, input$cc_group_y
+    )
+  })
+
+  # ── Aggregated pathway-level PGCS ──
+  cc_pgcs_data <- reactive({
+    gc <- cc_gene_concordance()
+    req(nrow(gc) > 0)
+    aggregate_gene_concordance(gc)
+  })
+
+  # ── Gene-level detail for selected pathway ──
+  cc_gene_detail <- reactive({
+    req(cc_gene_concordance(), input$cc_gc_pathway)
+    req(nchar(input$cc_gc_pathway) > 0)
+    get_gene_concordance_detail(cc_gene_concordance(), input$cc_gc_pathway)
+  })
+
+  # ── Update pathway dropdown when data changes ──
+  observeEvent(cc_pgcs_data(), {
+    agg <- cc_pgcs_data()
+    pathways <- agg$pathway[order(-abs(agg$pgcs_mean))]
+    updateSelectInput(session, "cc_gc_pathway",
+      choices = c("Click a dot or select..." = "", stats::setNames(pathways, pathways)),
+      selected = "")
+  })
+
+  # ── Click lollipop dot to select pathway ──
+  observeEvent(plotly::event_data("plotly_click", source = "pgcs_lollipop"), {
+    click <- plotly::event_data("plotly_click", source = "pgcs_lollipop")
+    if (!is.null(click) && !is.null(click$y)) {
+      updateSelectInput(session, "cc_gc_pathway", selected = click$y)
+    }
+  })
+
+  # ── Summary stats panel ──
+  output$cc_gc_summary <- renderUI({
+    gc <- tryCatch(cc_gene_concordance(), error = function(e) data.frame())
+    if (nrow(gc) == 0) return(tags$p(style = "color: #94a3b8;", "No shared genes found"))
+
+    agg <- cc_pgcs_data()
+    n_genes <- nrow(gc)
+    n_conc <- sum(gc$concordance_type == "concordant")
+    n_disc <- sum(gc$concordance_type == "discordant")
+    n_weak <- sum(gc$concordance_type == "weak")
+    pct_conc <- round(n_conc / n_genes * 100, 1)
+    best_pw <- agg$pathway[which.max(agg$pgcs_mean)]
+    worst_pw <- agg$pathway[which.min(agg$pgcs_mean)]
+
+    tagList(
+      tags$div(class = "gc-stat-row",
+        tags$span(class = "gc-stat-label", "Shared genes:"),
+        tags$span(class = "gc-stat-value", format(n_genes, big.mark = ","))),
+      tags$div(class = "gc-stat-row",
+        tags$span(class = "gc-stat-label", "Concordant:"),
+        tags$span(class = "gc-stat-value gc-concordant", paste0(n_conc, " (", pct_conc, "%)"))),
+      tags$div(class = "gc-stat-row",
+        tags$span(class = "gc-stat-label", "Discordant:"),
+        tags$span(class = "gc-stat-value gc-discordant", n_disc)),
+      tags$div(class = "gc-stat-row",
+        tags$span(class = "gc-stat-label", "Weak:"),
+        tags$span(class = "gc-stat-value", n_weak)),
+      tags$hr(style = "margin: 8px 0; border-color: #e2e8f0;"),
+      tags$div(class = "gc-stat-row",
+        tags$span(class = "gc-stat-label", "Most concordant:"),
+        tags$span(class = "gc-stat-value", style = "font-size: 11px;",
+          substr(best_pw, 1, 30))),
+      tags$div(class = "gc-stat-row",
+        tags$span(class = "gc-stat-label", "Most discordant:"),
+        tags$span(class = "gc-stat-value", style = "font-size: 11px;",
+          substr(worst_pw, 1, 30)))
+    )
+  })
+
+  # ── Pathway header for drill-down ──
+  output$cc_gc_pathway_header <- renderUI({
+    req(input$cc_gc_pathway, nchar(input$cc_gc_pathway) > 0)
+    detail <- tryCatch(cc_gene_detail(), error = function(e) data.frame())
+    n <- if (nrow(detail) > 0) nrow(detail) else 0
+    tags$div(
+      style = "margin-bottom: 12px;",
+      tags$h4(style = "margin: 0; font-size: 16px; font-weight: 600; color: #0f172a;",
+        input$cc_gc_pathway),
+      tags$span(style = "color: #64748b; font-size: 13px;",
+        paste0(n, " shared genes between ", input$cc_group_x, " and ", input$cc_group_y))
+    )
+  })
+
+  # ── PGCS Diverging Lollipop Plot ──
+  output$cc_pgcs_lollipop <- plotly::renderPlotly({
+    agg <- cc_pgcs_data()
+    req(nrow(agg) > 0)
+
+    metric_col <- if (input$cc_gc_aggregation == "median") "pgcs_median" else "pgcs_mean"
+    agg$pgcs <- agg[[metric_col]]
+
+    # Sort by PGCS for display
+    agg <- agg[order(agg$pgcs), ]
+    agg$pathway <- factor(agg$pathway, levels = agg$pathway)
+
+    agg$color <- ifelse(agg$pgcs >= 0, "#10b981", "#f59e0b")
+    agg$type_label <- ifelse(agg$pgcs >= 0, "Concordant", "Discordant")
+
+    # Cap display at 40 pathways (top/bottom 20)
+    if (nrow(agg) > 40) {
+      top20 <- utils::tail(agg, 20)
+      bot20 <- utils::head(agg, 20)
+      agg <- rbind(bot20, top20)
+      agg$pathway <- factor(agg$pathway, levels = agg$pathway)
+    }
+
+    p <- ggplot2::ggplot(agg, ggplot2::aes(
+      x = pgcs, y = pathway, color = type_label,
+      text = paste0(
+        "<b>", pathway, "</b><br>",
+        "Super-Pathway: ", super_pathway, "<br>",
+        "PGCS (", input$cc_gc_aggregation, "): ", round(pgcs, 3), "<br>",
+        "Shared genes: ", n_shared_genes, "<br>",
+        "Concordant: ", n_concordant, " | Discordant: ", n_discordant
+      )
+    )) +
+      ggplot2::geom_segment(ggplot2::aes(x = 0, xend = pgcs, y = pathway, yend = pathway),
+        color = "#cbd5e1", linewidth = 0.5) +
+      ggplot2::geom_point(ggplot2::aes(size = n_shared_genes), alpha = 0.85) +
+      ggplot2::scale_color_manual(values = c("Concordant" = "#10b981", "Discordant" = "#f59e0b")) +
+      ggplot2::scale_size_continuous(range = c(3, 10), guide = "none") +
+      ggplot2::geom_vline(xintercept = 0, linetype = "dashed", color = "#94a3b8", linewidth = 0.4) +
+      ggplot2::labs(x = paste0("Pathway Gene Concordance Score (", input$cc_gc_aggregation, ")"),
+                    y = NULL, color = NULL) +
+      ggplot2::theme_minimal(base_size = 12) +
+      ggplot2::theme(
+        panel.grid.major.y = ggplot2::element_blank(),
+        panel.grid.minor = ggplot2::element_blank(),
+        axis.text.y = ggplot2::element_text(size = 9),
+        legend.position = "top"
+      )
+
+    plotly::ggplotly(p, tooltip = "text", source = "pgcs_lollipop") %>%
+      plotly::layout(
+        hoverlabel = list(bgcolor = "white", font = list(size = 12)),
+        legend = list(orientation = "h", x = 0.5, xanchor = "center", y = 1.05)
+      ) %>%
+      plotly::config(displayModeBar = FALSE)
+  })
+
+  # ── Gene FC Scatter (drill-down) ──
+  output$cc_gene_scatter <- plotly::renderPlotly({
+    detail <- cc_gene_detail()
+    req(nrow(detail) > 0)
+
+    # Color by GCS
+    max_abs <- max(abs(detail$gcs), na.rm = TRUE)
+    if (max_abs == 0) max_abs <- 1
+
+    p <- ggplot2::ggplot(detail, ggplot2::aes(
+      x = fc_g1, y = fc_g2, color = gcs,
+      text = paste0(
+        "<b>", gene, "</b><br>",
+        input$cc_group_x, " log2FC: ", round(fc_g1, 3), "<br>",
+        input$cc_group_y, " log2FC: ", round(fc_g2, 3), "<br>",
+        "GCS: ", round(gcs, 3)
+      )
+    )) +
+      # Quadrant shading
+      ggplot2::annotate("rect", xmin = 0, xmax = Inf, ymin = 0, ymax = Inf,
+        fill = "#10b981", alpha = 0.04) +
+      ggplot2::annotate("rect", xmin = -Inf, xmax = 0, ymin = -Inf, ymax = 0,
+        fill = "#10b981", alpha = 0.04) +
+      ggplot2::annotate("rect", xmin = -Inf, xmax = 0, ymin = 0, ymax = Inf,
+        fill = "#f59e0b", alpha = 0.04) +
+      ggplot2::annotate("rect", xmin = 0, xmax = Inf, ymin = -Inf, ymax = 0,
+        fill = "#f59e0b", alpha = 0.04) +
+      # Diagonal agreement line
+      ggplot2::geom_abline(intercept = 0, slope = 1, linetype = "dashed",
+        color = "#94a3b8", linewidth = 0.4) +
+      # Reference lines
+      ggplot2::geom_hline(yintercept = 0, color = "#e2e8f0", linewidth = 0.3) +
+      ggplot2::geom_vline(xintercept = 0, color = "#e2e8f0", linewidth = 0.3) +
+      # Points
+      ggplot2::geom_point(size = 3, alpha = 0.8) +
+      ggplot2::scale_color_gradient2(
+        low = "#6366f1", mid = "#94a3b8", high = "#e11d48",
+        midpoint = 0, limits = c(-max_abs, max_abs),
+        name = "GCS"
+      ) +
+      # Gene labels for top genes
+      ggrepel::geom_text_repel(
+        data = utils::head(detail[order(-abs(detail$gcs)), ], 10),
+        ggplot2::aes(label = gene),
+        size = 3, color = "#334155", max.overlaps = 15,
+        segment.color = "#cbd5e1", segment.size = 0.3
+      ) +
+      ggplot2::labs(
+        x = paste0("log2FC (", input$cc_group_x, ")"),
+        y = paste0("log2FC (", input$cc_group_y, ")")
+      ) +
+      ggplot2::theme_minimal(base_size = 12) +
+      ggplot2::theme(
+        panel.grid.minor = ggplot2::element_blank(),
+        legend.position = "right"
+      )
+
+    plotly::ggplotly(p, tooltip = "text") %>%
+      plotly::layout(hoverlabel = list(bgcolor = "white", font = list(size = 12))) %>%
+      plotly::config(displayModeBar = FALSE)
+  })
+
+  # ── Gene Waterfall Chart ──
+  output$cc_gene_waterfall <- plotly::renderPlotly({
+    detail <- cc_gene_detail()
+    req(nrow(detail) > 0)
+
+    # Cap at 40 genes (top 15 + bottom 15 + 10 middle)
+    if (nrow(detail) > 40) {
+      detail_sorted <- detail[order(detail$gcs), ]
+      bot15 <- utils::head(detail_sorted, 15)
+      top15 <- utils::tail(detail_sorted, 15)
+      mid <- detail_sorted[16:(nrow(detail_sorted) - 15), ]
+      mid_sample <- mid[sample(nrow(mid), min(10, nrow(mid))), ]
+      detail <- rbind(bot15, mid_sample, top15)
+    }
+
+    # Sort by GCS
+    detail <- detail[order(detail$gcs), ]
+    detail$gene <- factor(detail$gene, levels = detail$gene)
+
+    max_abs <- max(abs(detail$gcs), na.rm = TRUE)
+    if (max_abs == 0) max_abs <- 1
+
+    p <- ggplot2::ggplot(detail, ggplot2::aes(
+      x = gene, y = gcs, fill = gcs,
+      text = paste0(
+        "<b>", gene, "</b><br>",
+        input$cc_group_x, " log2FC: ", round(fc_g1, 3), "<br>",
+        input$cc_group_y, " log2FC: ", round(fc_g2, 3), "<br>",
+        "GCS: ", round(gcs, 3), "<br>",
+        "Type: ", concordance_type
+      )
+    )) +
+      ggplot2::geom_col(alpha = 0.85, width = 0.7) +
+      ggplot2::geom_hline(yintercept = 0, color = "#334155", linewidth = 0.5) +
+      ggplot2::scale_fill_gradient2(
+        low = "#6366f1", mid = "#94a3b8", high = "#e11d48",
+        midpoint = 0, limits = c(-max_abs, max_abs),
+        name = "GCS"
+      ) +
+      ggplot2::labs(x = NULL, y = "Gene Concordance Score") +
+      ggplot2::theme_minimal(base_size = 12) +
+      ggplot2::theme(
+        axis.text.x = ggplot2::element_text(angle = 45, hjust = 1, size = 8),
+        panel.grid.major.x = ggplot2::element_blank(),
+        panel.grid.minor = ggplot2::element_blank(),
+        legend.position = "none"
+      )
+
+    plotly::ggplotly(p, tooltip = "text") %>%
+      plotly::layout(hoverlabel = list(bgcolor = "white", font = list(size = 12))) %>%
+      plotly::config(displayModeBar = FALSE)
+  })
+
+  # ── CSV download for gene concordance ──
+  output$cc_gc_download_csv <- downloadHandler(
+    filename = function() {
+      paste0("gene_concordance_", input$cc_group_x, "_vs_", input$cc_group_y, ".csv")
+    },
+    content = function(file) {
+      gc <- cc_gene_concordance()
+      agg <- cc_pgcs_data()
+      export_df <- format_concordance_export(gc, agg, input$cc_group_x, input$cc_group_y)
       utils::write.csv(export_df, file, row.names = FALSE)
     }
   )
