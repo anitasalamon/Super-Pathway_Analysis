@@ -4338,7 +4338,7 @@ ui <- dashboardPage(
                      ") / (1 + | |FC", tags$sub("G1"), "| \u2212 |FC", tags$sub("G2"), "| |)")
             ),
 
-            # Top concordant/discordant lollipop (9 cols) + Summary sidebar (3 cols)
+            # Row 1: Top 10 lollipop + Concordance Summary
             fluidRow(
               column(9,
                 div(class = "gc-card", style = "padding: 20px;",
@@ -4348,19 +4348,16 @@ ui <- dashboardPage(
                 )
               ),
               column(3,
-                # Summary stats
                 div(class = "gc-card", style = "margin-bottom: 12px;",
                   tags$h4(style = "margin: 0 0 12px; font-size: 15px; font-weight: 600; color: #0f172a;",
                           "Concordance Summary"),
                   uiOutput("cc_gc_summary")
                 ),
-                # Controls
                 div(class = "gc-card", style = "margin-bottom: 12px;",
                   selectInput("cc_gc_aggregation", "Aggregation",
                     choices = c("Mean" = "mean", "Median" = "median"),
                     selected = "mean", width = "100%")
                 ),
-                # Download
                 div(style = "margin-top: 12px;",
                   downloadButton("cc_gc_download_csv", "Download Gene CSV",
                     class = "btn-sm", style = "width: 100%;")
@@ -4368,34 +4365,32 @@ ui <- dashboardPage(
               )
             ),
 
-            # Concordance by Super-Pathway: SP selector + lollipop
+            # Row 2: Super-Pathway Summary (full width)
             div(style = "margin-top: 20px;",
-              fluidRow(
-                column(9,
-                  div(class = "gc-card", style = "padding: 20px;",
-                    div(style = "display: flex; align-items: center; gap: 12px; margin-bottom: 12px;",
-                      tags$h4(style = "margin: 0; font-size: 14px; font-weight: 600; color: #0f172a;",
-                              "Concordance by Super-Pathway"),
-                      div(style = "margin-left: auto; min-width: 240px;",
-                        selectInput("cc_gc_sp_filter", NULL,
-                          choices = c("Select a super-pathway..." = ""),
-                          selected = "", width = "100%")
-                      )
-                    ),
-                    plotly::plotlyOutput("cc_sp_lollipop", height = "450px")
-                  )
-                ),
-                column(3,
-                  div(class = "gc-card", style = "max-height: 480px; overflow-y: auto;",
-                    tags$h4(style = "margin: 0 0 8px; font-size: 14px; font-weight: 600; color: #0f172a;",
-                            "Super-Pathway Summary"),
-                    uiOutput("cc_sp_concordance_summary")
-                  )
-                )
+              div(class = "gc-card", style = "padding: 20px;",
+                tags$h4(style = "margin: 0 0 12px; font-size: 14px; font-weight: 600; color: #0f172a;",
+                        "Super-Pathway Summary"),
+                uiOutput("cc_sp_concordance_summary")
               )
             ),
 
-            # Pathway detail panel (appears after clicking a pathway in the SP lollipop)
+            # Row 3: SP lollipop drill-down
+            div(style = "margin-top: 20px;",
+              div(class = "gc-card", style = "padding: 20px;",
+                div(style = "display: flex; align-items: center; gap: 12px; margin-bottom: 12px;",
+                  tags$h4(style = "margin: 0; font-size: 14px; font-weight: 600; color: #0f172a;",
+                          "Concordance by Super-Pathway"),
+                  div(style = "margin-left: auto; min-width: 240px;",
+                    selectInput("cc_gc_sp_filter", NULL,
+                      choices = c("Select a super-pathway..." = ""),
+                      selected = "", width = "100%")
+                  )
+                ),
+                plotly::plotlyOutput("cc_sp_lollipop", height = "450px")
+              )
+            ),
+
+            # Row 4: Pathway detail (appears after clicking a pathway dot)
             conditionalPanel(
               condition = "output.cc_gc_has_detail == true",
               div(style = "margin-top: 20px;",
@@ -7034,29 +7029,35 @@ output$l1_net_heatmap <- renderPlotly({
     sp_agg <- tryCatch(cc_sp_concordance(), error = function(e) data.frame())
     if (nrow(sp_agg) == 0) return(tags$p(style = "color: #94a3b8;", "No data"))
 
-    sp_rows <- lapply(seq_len(nrow(sp_agg)), function(i) {
+    # Grid layout: 3 columns of SP cards
+    sp_cards <- lapply(seq_len(nrow(sp_agg)), function(i) {
       row <- sp_agg[i, ]
       pct <- round(row$pct_concordant * 100, 0)
       bar_color <- if (row$sp_pgcs_mean >= 0) "#10b981" else "#f59e0b"
-      sp_label <- if (nchar(row$super_pathway) > 22) {
-        paste0(substr(row$super_pathway, 1, 20), "\u2026")
-      } else row$super_pathway
 
       tags$div(
-        style = "padding: 5px 0; border-bottom: 1px solid #f1f5f9;",
-        tags$div(style = "display: flex; align-items: center; gap: 6px;",
-          # Mini bar (inline)
-          tags$div(style = paste0(
-            "width: 4px; height: 16px; border-radius: 2px; background: ", bar_color, ";")),
-          tags$span(style = "font-size: 11px; font-weight: 600; color: #0f172a; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;",
-            title = row$super_pathway, sp_label),
-          tags$span(style = paste0("font-size: 11px; font-weight: 600; color: ", bar_color, "; white-space: nowrap;"),
+        style = "background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px;",
+        tags$div(style = "font-size: 12px; font-weight: 600; color: #0f172a; margin-bottom: 6px; line-height: 1.3;",
+          row$super_pathway),
+        tags$div(style = "display: flex; justify-content: space-between; font-size: 11px; color: #64748b;",
+          tags$span(paste0(row$n_pathways, " pw")),
+          tags$span(paste0(row$n_shared_genes, " genes")),
+          tags$span(style = paste0("font-weight: 600; color: ", bar_color, ";"),
             paste0(pct, "%"))
-        )
+        ),
+        tags$div(style = "margin-top: 6px; background: #e2e8f0; border-radius: 3px; height: 5px; overflow: hidden;",
+          tags$div(style = paste0(
+            "width: ", pct, "%; height: 100%; border-radius: 3px; background: ", bar_color, ";"))
+        ),
+        tags$div(style = "font-size: 10px; color: #94a3b8; margin-top: 4px;",
+          paste0("GCS: ", round(row$sp_pgcs_mean, 3)))
       )
     })
 
-    do.call(tagList, sp_rows)
+    tags$div(
+      style = "display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;",
+      sp_cards
+    )
   })
 
   # ── CSV download for gene concordance ──
