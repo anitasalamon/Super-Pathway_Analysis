@@ -4386,8 +4386,8 @@ ui <- dashboardPage(
                   )
                 ),
                 column(3,
-                  div(class = "gc-card",
-                    tags$h4(style = "margin: 0 0 12px; font-size: 15px; font-weight: 600; color: #0f172a;",
+                  div(class = "gc-card", style = "max-height: 480px; overflow-y: auto;",
+                    tags$h4(style = "margin: 0 0 8px; font-size: 14px; font-weight: 600; color: #0f172a;",
                             "Super-Pathway Summary"),
                     uiOutput("cc_sp_concordance_summary")
                   )
@@ -6858,8 +6858,11 @@ output$l1_net_heatmap <- renderPlotly({
   # Click SP lollipop dot to select pathway for detail
   observeEvent(plotly::event_data("plotly_click", source = "sp_lollipop"), {
     click <- plotly::event_data("plotly_click", source = "sp_lollipop")
-    if (!is.null(click) && !is.null(click$y)) {
-      rv_gc_selected_pathway(click$y)
+    if (!is.null(click)) {
+      pw <- click$key
+      if (!is.null(pw) && nchar(pw) > 0) {
+        rv_gc_selected_pathway(pw)
+      }
     }
   })
 
@@ -6892,12 +6895,13 @@ output$l1_net_heatmap <- renderPlotly({
     agg$type_label <- ifelse(agg$pgcs >= 0, "Concordant", "Discordant")
 
     p <- ggplot2::ggplot(agg, ggplot2::aes(
-      x = pgcs, y = pathway, color = type_label,
+      x = pgcs, y = pathway, color = type_label, key = pathway,
       text = paste0(
         "<b>", pathway, "</b><br>",
         "PGCS (", input$cc_gc_aggregation, "): ", round(pgcs, 3), "<br>",
         "Shared genes: ", n_shared_genes, "<br>",
-        "Concordant: ", n_concordant, " | Discordant: ", n_discordant
+        "Concordant: ", n_concordant, " | Discordant: ", n_discordant,
+        "<br><i>Click to view gene detail</i>"
       )
     )) +
       ggplot2::geom_segment(ggplot2::aes(x = 0, xend = pgcs, y = pathway, yend = pathway),
@@ -7030,34 +7034,25 @@ output$l1_net_heatmap <- renderPlotly({
     sp_agg <- tryCatch(cc_sp_concordance(), error = function(e) data.frame())
     if (nrow(sp_agg) == 0) return(tags$p(style = "color: #94a3b8;", "No data"))
 
-    # Build a row for each super-pathway
     sp_rows <- lapply(seq_len(nrow(sp_agg)), function(i) {
       row <- sp_agg[i, ]
       pct <- round(row$pct_concordant * 100, 0)
-      # Color bar width proportional to pct concordant
       bar_color <- if (row$sp_pgcs_mean >= 0) "#10b981" else "#f59e0b"
-      sp_label <- if (nchar(row$super_pathway) > 28) {
-        paste0(substr(row$super_pathway, 1, 25), "...")
-      } else {
-        row$super_pathway
-      }
+      sp_label <- if (nchar(row$super_pathway) > 22) {
+        paste0(substr(row$super_pathway, 1, 20), "\u2026")
+      } else row$super_pathway
 
       tags$div(
-        style = "margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid #f1f5f9;",
-        tags$div(style = "font-size: 11px; font-weight: 600; color: #0f172a; margin-bottom: 4px;",
-          sp_label),
-        tags$div(style = "display: flex; justify-content: space-between; font-size: 11px; color: #64748b;",
-          tags$span(paste0(row$n_pathways, " pathways, ", row$n_shared_genes, " genes")),
-          tags$span(style = paste0("font-weight: 600; color: ", bar_color, ";"),
-            paste0(pct, "% concordant"))
-        ),
-        # Mini progress bar
-        tags$div(style = "margin-top: 4px; background: #f1f5f9; border-radius: 4px; height: 6px; overflow: hidden;",
+        style = "padding: 5px 0; border-bottom: 1px solid #f1f5f9;",
+        tags$div(style = "display: flex; align-items: center; gap: 6px;",
+          # Mini bar (inline)
           tags$div(style = paste0(
-            "width: ", pct, "%; height: 100%; border-radius: 4px; background: ", bar_color, ";"))
-        ),
-        tags$div(style = "font-size: 10px; color: #94a3b8; margin-top: 2px;",
-          paste0("PGCS: ", round(row$sp_pgcs_mean, 3)))
+            "width: 4px; height: 16px; border-radius: 2px; background: ", bar_color, ";")),
+          tags$span(style = "font-size: 11px; font-weight: 600; color: #0f172a; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;",
+            title = row$super_pathway, sp_label),
+          tags$span(style = paste0("font-size: 11px; font-weight: 600; color: ", bar_color, "; white-space: nowrap;"),
+            paste0(pct, "%"))
+        )
       )
     })
 
