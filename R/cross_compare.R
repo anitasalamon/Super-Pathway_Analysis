@@ -208,7 +208,7 @@ compute_gene_concordance <- function(pathway_data, de_data_std, group_x, group_y
       sub_pathway = character(), gene = character(),
       fc_g1 = numeric(), fc_g2 = numeric(),
       gcs = numeric(), concordance_type = character(),
-      stringsAsFactors = FALSE
+      is_weak = logical(), stringsAsFactors = FALSE
     ))
   }
 
@@ -233,7 +233,7 @@ compute_gene_concordance <- function(pathway_data, de_data_std, group_x, group_y
       sub_pathway = character(), gene = character(),
       fc_g1 = numeric(), fc_g2 = numeric(),
       gcs = numeric(), concordance_type = character(),
-      stringsAsFactors = FALSE
+      is_weak = logical(), stringsAsFactors = FALSE
     ))
   }
 
@@ -247,35 +247,26 @@ compute_gene_concordance <- function(pathway_data, de_data_std, group_x, group_y
     genes_x <- parse_gene_list(row_x$all_DE_genes[1])
     genes_y <- parse_gene_list(row_y$all_DE_genes[1])
 
-    if (length(genes_x) == 0 || length(genes_y) == 0) next
+    if (length(genes_x) == 0 && length(genes_y) == 0) next
 
-    # Find genes present in both groups (case-insensitive)
+    # Union of genes from both groups (case-insensitive)
     genes_x_upper <- toupper(genes_x)
     genes_y_upper <- toupper(genes_y)
-    shared_genes <- intersect(genes_x_upper, genes_y_upper)
+    all_genes <- union(genes_x_upper, genes_y_upper)
 
-    if (length(shared_genes) == 0) next
+    if (length(all_genes) == 0) next
 
-    # Look up fold changes
-    fc_g1 <- fc_lookup_x[shared_genes]
-    fc_g2 <- fc_lookup_y[shared_genes]
-
-    # Remove any NAs (gene in pathway list but not in DE data)
-    valid <- !is.na(fc_g1) & !is.na(fc_g2)
-    if (sum(valid) == 0) next
-
-    shared_genes <- shared_genes[valid]
-    fc_g1 <- fc_g1[valid]
-    fc_g2 <- fc_g2[valid]
+    # Look up fold changes; genes missing from a group get FC = 0
+    fc_g1 <- ifelse(all_genes %in% names(fc_lookup_x), fc_lookup_x[all_genes], 0)
+    fc_g2 <- ifelse(all_genes %in% names(fc_lookup_y), fc_lookup_y[all_genes], 0)
 
     # GCS = (FC_G1 * FC_G2) / (1 + abs(|FC_G1| - |FC_G2|))
     gcs <- (fc_g1 * fc_g2) / (1 + abs(abs(fc_g1) - abs(fc_g2)))
 
-    concordance_type <- dplyr::case_when(
-      gcs > 0.1  ~ "concordant",
-      gcs < -0.1 ~ "discordant",
-      TRUE        ~ "weak"
-    )
+    # Concordant (GCS > 0) vs Discordant (GCS <= 0) for % calculation
+    # Weak flag: abs(GCS) < 0.1
+    concordance_type <- ifelse(gcs > 0, "concordant", "discordant")
+    is_weak <- abs(gcs) < 0.1
 
     # Get hierarchy info
     sp <- row_x$super_pathway[1]
@@ -285,11 +276,12 @@ compute_gene_concordance <- function(pathway_data, de_data_std, group_x, group_y
       pathway = pw,
       super_pathway = sp,
       sub_pathway = sub,
-      gene = shared_genes,
+      gene = all_genes,
       fc_g1 = as.numeric(fc_g1),
       fc_g2 = as.numeric(fc_g2),
       gcs = as.numeric(gcs),
       concordance_type = concordance_type,
+      is_weak = is_weak,
       stringsAsFactors = FALSE,
       row.names = NULL
     )
@@ -301,7 +293,7 @@ compute_gene_concordance <- function(pathway_data, de_data_std, group_x, group_y
       sub_pathway = character(), gene = character(),
       fc_g1 = numeric(), fc_g2 = numeric(),
       gcs = numeric(), concordance_type = character(),
-      stringsAsFactors = FALSE
+      is_weak = logical(), stringsAsFactors = FALSE
     ))
   }
 
@@ -354,7 +346,7 @@ aggregate_gene_concordance <- function(gene_concordance) {
       n_shared_genes = dplyr::n(),
       n_concordant = sum(concordance_type == "concordant"),
       n_discordant = sum(concordance_type == "discordant"),
-      n_weak = sum(concordance_type == "weak"),
+      n_weak = sum(is_weak),
       pct_concordant = n_concordant / dplyr::n(),
       .groups = "drop"
     ) %>%
@@ -381,7 +373,14 @@ aggregate_sp_concordance <- function(gene_concordance) {
     ))
   }
 
-  gene_concordance %>%
+  # Deduplicate genes within each SP (same gene can appear in multiple pathways)
+  # Keep entry with largest |gcs| per unique gene per SP
+  gc_dedup <- gene_concordance %>%
+    dplyr::mutate(gene_upper = toupper(gene)) %>%
+    dplyr::arrange(dplyr::desc(abs(gcs))) %>%
+    dplyr::distinct(super_pathway, gene_upper, .keep_all = TRUE)
+
+  gc_dedup %>%
     dplyr::group_by(super_pathway) %>%
     dplyr::summarise(
       sp_pgcs_mean = mean(gcs, na.rm = TRUE),
@@ -390,7 +389,7 @@ aggregate_sp_concordance <- function(gene_concordance) {
       n_shared_genes = dplyr::n(),
       n_concordant = sum(concordance_type == "concordant"),
       n_discordant = sum(concordance_type == "discordant"),
-      n_weak = sum(concordance_type == "weak"),
+      n_weak = sum(is_weak),
       pct_concordant = n_concordant / dplyr::n(),
       .groups = "drop"
     ) %>%
@@ -434,7 +433,8 @@ format_concordance_export <- function(gene_concordance, aggregated, group_x, gro
       Gene = gene,
       fc_g1, fc_g2,
       GCS = gcs,
-      Type = concordance_type
+      Type = concordance_type,
+      Weak = is_weak
     )
 
   names(gene_export)[names(gene_export) == "fc_g1"] <- paste0("log2FC_", group_x)

@@ -6751,17 +6751,24 @@ output$l1_net_heatmap <- renderPlotly({
     if (nrow(gc) == 0) return(tags$p(style = "color: #94a3b8;", "No shared genes found"))
 
     agg <- cc_pgcs_data()
-    n_genes <- nrow(gc)
-    n_conc <- sum(gc$concordance_type == "concordant")
-    n_disc <- sum(gc$concordance_type == "discordant")
-    n_weak <- sum(gc$concordance_type == "weak")
+
+    # Deduplicate: one gene can appear in multiple pathways with same GCS.
+    # Keep the entry with the largest |gcs| per unique gene (case-insensitive).
+    gc$gene_upper <- toupper(gc$gene)
+    gc <- gc[order(-abs(gc$gcs)), ]
+    gc_unique <- gc[!duplicated(gc$gene_upper), ]
+
+    n_genes <- nrow(gc_unique)
+    n_conc <- sum(gc_unique$concordance_type == "concordant")
+    n_disc <- sum(gc_unique$concordance_type == "discordant")
+    n_weak <- sum(gc_unique$is_weak)
     pct_conc <- round(n_conc / n_genes * 100, 1)
     best_pw <- agg$pathway[which.max(agg$pgcs_mean)]
     worst_pw <- agg$pathway[which.min(agg$pgcs_mean)]
 
     tagList(
       tags$div(class = "gc-stat-row",
-        tags$span(class = "gc-stat-label", "Shared genes:"),
+        tags$span(class = "gc-stat-label", "Unique genes:"),
         tags$span(class = "gc-stat-value", format(n_genes, big.mark = ","))),
       tags$div(class = "gc-stat-row",
         tags$span(class = "gc-stat-label", "Concordant:"),
@@ -6770,7 +6777,7 @@ output$l1_net_heatmap <- renderPlotly({
         tags$span(class = "gc-stat-label", "Discordant:"),
         tags$span(class = "gc-stat-value gc-discordant", n_disc)),
       tags$div(class = "gc-stat-row",
-        tags$span(class = "gc-stat-label", "Weak:"),
+        tags$span(class = "gc-stat-label", "Weak (|GCS| < 0.1):"),
         tags$span(class = "gc-stat-value", n_weak)),
       tags$hr(style = "margin: 8px 0; border-color: #e2e8f0;"),
       tags$div(class = "gc-stat-row",
