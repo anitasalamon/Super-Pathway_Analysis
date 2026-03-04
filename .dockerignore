@@ -1,0 +1,8 @@
+.git
+test_cache/
+tests/
+docs/
+Class_Func Test/
+README.md
+AUTOMATED_APP_PLAN.md
+database/reactome/**/*.txt
