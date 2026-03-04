@@ -362,6 +362,42 @@ aggregate_gene_concordance <- function(gene_concordance) {
 }
 
 
+#' Aggregate Gene Concordance to Super-Pathway Level
+#'
+#' Computes concordance summary statistics per super-pathway.
+#'
+#' @param gene_concordance Data frame from compute_gene_concordance()
+#' @return Data frame with columns: super_pathway, sp_pgcs_mean, sp_pgcs_median,
+#'   n_pathways, n_shared_genes, n_concordant, n_discordant, n_weak, pct_concordant
+#' @export
+aggregate_sp_concordance <- function(gene_concordance) {
+  if (nrow(gene_concordance) == 0) {
+    return(data.frame(
+      super_pathway = character(), sp_pgcs_mean = numeric(),
+      sp_pgcs_median = numeric(), n_pathways = integer(),
+      n_shared_genes = integer(), n_concordant = integer(),
+      n_discordant = integer(), n_weak = integer(),
+      pct_concordant = numeric(), stringsAsFactors = FALSE
+    ))
+  }
+
+  gene_concordance %>%
+    dplyr::group_by(super_pathway) %>%
+    dplyr::summarise(
+      sp_pgcs_mean = mean(gcs, na.rm = TRUE),
+      sp_pgcs_median = stats::median(gcs, na.rm = TRUE),
+      n_pathways = length(unique(pathway)),
+      n_shared_genes = dplyr::n(),
+      n_concordant = sum(concordance_type == "concordant"),
+      n_discordant = sum(concordance_type == "discordant"),
+      n_weak = sum(concordance_type == "weak"),
+      pct_concordant = n_concordant / dplyr::n(),
+      .groups = "drop"
+    ) %>%
+    dplyr::arrange(dplyr::desc(sp_pgcs_mean))
+}
+
+
 #' Get Gene-Level Detail for a Single Pathway
 #'
 #' Returns gene-level concordance data for a specific pathway, sorted by GCS.
