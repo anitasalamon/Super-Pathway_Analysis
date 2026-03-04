@@ -7040,7 +7040,7 @@ output$l1_net_heatmap <- renderPlotly({
         tags$div(style = "font-size: 12px; font-weight: 600; color: #0f172a; margin-bottom: 6px; line-height: 1.3;",
           row$super_pathway),
         tags$div(style = "display: flex; justify-content: space-between; font-size: 11px; color: #64748b;",
-          tags$span(paste0(row$n_pathways, " pw")),
+          tags$span(paste0(row$n_pathways, " pathways")),
           tags$span(paste0(row$n_shared_genes, " genes")),
           tags$span(style = paste0("font-weight: 600; color: ", bar_color, ";"),
             paste0(pct, "%"))
