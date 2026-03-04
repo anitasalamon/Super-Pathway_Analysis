@@ -15,20 +15,6 @@ library(dplyr)
 library(tidyr)
 library(plotly)
 library(RColorBrewer)
-library(httr2)
-
-# Source auth/profile/admin modules
-modules_dir <- file.path(getwd(), "modules")
-if (!dir.exists(modules_dir)) {
-  # Running from project root
-  modules_dir <- file.path(getwd(), "app", "modules")
-}
-if (dir.exists(modules_dir)) {
-  source(file.path(modules_dir, "mod_api.R"), local = FALSE)
-  source(file.path(modules_dir, "mod_auth.R"), local = FALSE)
-  source(file.path(modules_dir, "mod_profile.R"), local = FALSE)
-  source(file.path(modules_dir, "mod_admin.R"), local = FALSE)
-}
 
 # Source analysis functions from parent directory
 app_dir <- getwd()
@@ -85,12 +71,15 @@ heatmap_colors <- c("#312e81", "#6366f1", "#a5b4fc", "white", "#fda4af", "#e11d4
 # ============================================================
 
 ui <- dashboardPage(
-  title = "SuperPathway",
   skin = "black",  # Use black skin as base, we'll override with custom CSS
 
-  # Header (hidden via CSS — top-nav replaces it)
+  # Header
   dashboardHeader(
-    title = "SuperPathway",
+    title = span(
+      icon("dna"),
+      " SuperPathway",
+      style = "font-size: 14px; font-weight: 600; letter-spacing: -0.02em;"
+    ),
     titleWidth = 260
   ),
 
@@ -107,59 +96,13 @@ ui <- dashboardPage(
       menuItem("Super-Pathways", tabName = "heatmap_level1", icon = icon("th")),
       menuItem("Sub-pathways", tabName = "heatmap_level2", icon = icon("th-large")),
       menuItem("Lollipop Plots", tabName = "lollipop", icon = icon("chart-bar")),
-      menuItem("Download Results", tabName = "download", icon = icon("file-download")),
-      # Hidden menu items for tab tracking only (accessed via user menu, not sidebar nav)
-      div(style = "display: none;",
-        menuItem("Profile", tabName = "profile", icon = icon("user")),
-        menuItem("Admin", tabName = "admin", icon = icon("shield-alt"))
-      )
+      menuItem("Download Results", tabName = "download", icon = icon("file-download"))
       # (Settings moved to Upload tab; sidebar hidden but kept for Shiny tab tracking)
     )
   ),
 
   # Body
   dashboardBody(
-    # Auth JS (cookie management, form handlers)
-    auth_js(),
-
-    # Static auth form — always in the DOM, never inside uiOutput
-    auth_form_ui(),
-
-    # Custom message handler for setting/clearing cookies from server
-    tags$script(HTML('
-      Shiny.addCustomMessageHandler("set_auth_cookie", function(token) {
-        document.cookie = "sp_session=" + token + "; path=/; SameSite=Strict; max-age=604800";
-      });
-      Shiny.addCustomMessageHandler("clear_auth_cookie", function(msg) {
-        document.cookie = "sp_session=; path=/; max-age=0";
-      });
-      Shiny.addCustomMessageHandler("sync_active_tab", function(tab) {
-        $(".top-nav-item").removeClass("active");
-        $(".top-nav-item[data-tab=\'" + tab + "\']").addClass("active");
-      });
-      Shiny.addCustomMessageHandler("set_auth_state", function(authenticated) {
-        window.spAuthenticated = authenticated;
-        // Show server-rendered menu, hide static placeholder
-        var placeholder = document.getElementById("static-signin-placeholder");
-        var container = document.getElementById("user-menu-container");
-        if (placeholder) placeholder.style.display = "none";
-        if (container) container.style.display = "";
-        if (authenticated) {
-          // Close the auth dropdown
-          closeAuthDropdown();
-          // Navigate to pending tab if the user tried to go somewhere before signing in
-          if (window.spPendingTab) {
-            var tab = window.spPendingTab;
-            window.spPendingTab = null;
-            setTimeout(function() { switchToTab(tab); }, 200);
-          }
-        } else {
-          // Reset forms for next use after logout
-          resetAuthForms();
-        }
-      });
-    ')),
-
     # Custom CSS - Scientific Theme
     tags$head(
       # Google Fonts
@@ -211,65 +154,56 @@ ui <- dashboardPage(
           line-height: 1.6;
         }
 
-        /* --- Header (hidden — top-nav serves as the combined header + nav) --- */
-        .main-header {
-          box-shadow: none !important;
+        /* --- Header --- */
+        .main-header { box-shadow: none !important; border: none !important; }
+        .main-header .logo {
+          background: #0f172a !important;
+          color: #f1f5f9 !important;
+          font-weight: 700;
+          font-size: 15px;
+          letter-spacing: -0.02em;
           border: none !important;
-          display: none !important;
+          height: 56px;
+          line-height: 56px;
+          cursor: pointer;
+          width: auto !important;
+          padding: 0 28px !important;
         }
+        .main-header .navbar {
+          background: #0f172a !important;
+          border: none !important;
+          min-height: 56px;
+          margin-left: 0 !important;
+        }
+        .main-header .sidebar-toggle { display: none !important; }
 
-        /* --- Sidebar (off-screen — kept in DOM for Shiny tab tracking) --- */
+        /* --- Sidebar (hidden — kept in DOM for Shiny tab tracking) --- */
         .main-sidebar, .left-side {
-          position: fixed !important;
-          left: -9999px !important;
-          width: 1px !important;
-          height: 1px !important;
-          overflow: hidden !important;
-          opacity: 0 !important;
-          pointer-events: none !important;
-        }
-        .main-sidebar a, .left-side a {
-          pointer-events: auto !important;
+          display: none !important;
+          width: 0 !important;
         }
         .content-wrapper, .right-side, .main-footer {
           margin-left: 0 !important;
         }
 
-        /* --- Horizontal Top Navigation (serves as the app header) --- */
+        /* --- Horizontal Top Navigation --- */
         .top-nav {
           background: #0f172a;
           margin: -28px -32px 28px -32px;
           padding: 0;
           border-bottom: 1px solid rgba(255,255,255,0.06);
-          position: sticky;
-          top: 0;
-          z-index: 1000;
         }
         .top-nav-inner {
           display: flex;
           align-items: center;
           gap: 0;
-          padding: 0 16px;
+          max-width: 1200px;
+          margin: 0 auto;
+          padding: 0 8px;
           overflow-x: auto;
           -ms-overflow-style: none;
           scrollbar-width: none;
         }
-        .top-nav-logo {
-          color: #f1f5f9;
-          font-weight: 700;
-          font-size: 15px;
-          letter-spacing: -0.02em;
-          padding: 14px 20px 14px 8px;
-          white-space: nowrap;
-          text-decoration: none;
-          display: flex;
-          align-items: center;
-          gap: 6px;
-          flex-shrink: 0;
-          border-right: 1px solid rgba(255,255,255,0.08);
-          margin-right: 4px;
-        }
-        .top-nav-logo:hover { color: #f1f5f9; text-decoration: none; }
         .top-nav-inner::-webkit-scrollbar { display: none; }
         .top-nav-item {
           color: #64748b;
@@ -841,10 +775,6 @@ ui <- dashboardPage(
         @keyframes fadeIn {
           from { opacity: 0; }
           to   { opacity: 1; }
-        }
-        @keyframes fadeInUp {
-          from { opacity: 0; transform: translateY(12px); }
-          to   { opacity: 1; transform: translateY(0); }
         }
         .tab-pane.active { animation: fadeIn 0.3s ease both; }
 
@@ -1753,35 +1683,22 @@ ui <- dashboardPage(
           margin-bottom: 16px;
         }
 
-        /* --- User Menu Dropdown --- */
-        /* --- Auth / User Dropdowns --- */
-        .sp-dropdown-open { display: block !important; }
-        .sp-dropdown button:hover { background: rgba(255,255,255,0.06) !important; }
-        #auth-header-dropdown input:focus {
-          border-color: #2563eb !important;
-          box-shadow: 0 0 0 2px rgba(37,99,235,0.2) !important;
-        }
-        #auth-header-dropdown .btn {
-          font-family: 'Inter', -apple-system, sans-serif;
-        }
-
       ")),
       # Tab switching — horizontal top nav + hidden sidebar sync
       tags$script(HTML("
         function switchToTab(tabName) {
-          // Gate: require authentication for all tabs except the About page
-          if (tabName !== 'about' && !window.spAuthenticated) {
-            window.spPendingTab = tabName;
-            openAuthDropdown();
-            return;
+          // Click the hidden sidebar link to trigger Shiny's native tab mechanism
+          // This fires Bootstrap tab events that Shiny uses to unsuspend outputs
+          var sidebarLink = $('.sidebar-menu a[data-value=\"' + tabName + '\"]');
+          if (sidebarLink.length) {
+            sidebarLink.click();
           }
-
-          // Request tab switch from the R server via updateTabItems()
-          // This is the official shinydashboard API — no sidebar click hacks
-          Shiny.setInputValue('switch_tab_request', {tab: tabName, ts: Date.now()}, {priority: 'event'});
-          // Update top nav active state immediately (visual feedback)
+          // Update top nav active state
           $('.top-nav-item').removeClass('active');
           $('.top-nav-item[data-tab=\"' + tabName + '\"]').addClass('active');
+          // Tell Shiny which tab is active (backup)
+          Shiny.setInputValue('sidebar', tabName, {priority: 'event'});
+          // Scroll to top
           window.scrollTo(0, 0);
         }
 
@@ -1809,28 +1726,11 @@ ui <- dashboardPage(
           e.preventDefault();
           switchToTab('about');
         });
-        // Initialize: activate the About tab once Shiny is connected
-        $(document).on('shiny:connected', function() {
-          switchToTab('about');
-        });
-
-        // Close dropdowns on outside click (user menu + auth dropdown)
-        document.addEventListener('click', function(e) {
-          // User menu dropdown
-          var dropdown = document.getElementById('user-dropdown');
-          var toggle = document.getElementById('user_menu_toggle');
-          if (dropdown && toggle && !toggle.contains(e.target) && !dropdown.contains(e.target)) {
-            dropdown.classList.remove('sp-dropdown-open');
-          }
-          // Auth header dropdown (form is static, toggles may or may not exist)
-          var authDD = document.getElementById('auth-header-dropdown');
-          var authToggle = document.getElementById('auth_header_toggle');
-          var staticToggle = document.getElementById('static_signin_toggle');
-          if (authDD && !authDD.contains(e.target) &&
-              (!authToggle || !authToggle.contains(e.target)) &&
-              (!staticToggle || !staticToggle.contains(e.target))) {
-            authDD.classList.remove('sp-dropdown-open');
-          }
+        // Initialize: activate the About tab on page load
+        $(document).ready(function() {
+          setTimeout(function() {
+            switchToTab('about');
+          }, 200);
         });
       ")),
       # ============================================================
@@ -2964,10 +2864,6 @@ ui <- dashboardPage(
       class = "top-nav",
       div(
         class = "top-nav-inner",
-        # Logo
-        tags$a(href = "#", onclick = "switchToTab('about'); return false;",
-               class = "top-nav-logo",
-               icon("dna"), "SuperPathway"),
         tags$a(href = "#", onclick = "switchToTab('about'); return false;",
                class = "top-nav-item active", `data-tab` = "about", "Home"),
         tags$a(href = "#", onclick = "switchToTab('upload'); return false;",
@@ -3009,29 +2905,7 @@ ui <- dashboardPage(
                span(class = "top-nav-step", "Step 5"), "Lollipop Plots"),
         tags$a(href = "#", onclick = "switchToTab('download'); return false;",
                class = "top-nav-item", `data-tab` = "download",
-               span(class = "top-nav-step", "Step 6"), "Download"),
-
-        # Spacer pushes auth/user menu to the right
-        div(style = "flex: 1;"),
-
-        # Auth / User menu (right-aligned in the top nav)
-        # Static Sign In button visible immediately; hidden once server UI loads
-        div(
-          id = "static-signin-placeholder",
-          style = "flex-shrink: 0;",
-          tags$a(
-            id = "static_signin_toggle",
-            href = "#",
-            onclick = "event.stopPropagation(); openAuthDropdown(); return false;",
-            class = "top-nav-item",
-            style = "white-space: nowrap;",
-            icon("sign-in-alt", style = "font-size: 11px; margin-right: 4px;"), "Sign In"
-          )
-        ),
-        div(style = "flex-shrink: 0; display: none;",
-          id = "user-menu-container",
-          uiOutput("user_menu_ui")
-        )
+               span(class = "top-nav-step", "Step 6"), "Download")
       )
     ),
 
@@ -4353,7 +4227,8 @@ ui <- dashboardPage(
           ),
           column(2,
             selectInput("cc_metric", "Metric",
-              choices = c("AFC" = "afc", "AGR" = "agr", "PIS" = "pis"),
+              choices = c("AFC" = "afc", "AFC-UP" = "afc_up", "AFC-DOWN" = "afc_down",
+                          "AGR" = "agr", "PIS" = "pis"),
               selected = "afc")
           ),
           column(2,
@@ -4389,6 +4264,15 @@ ui <- dashboardPage(
             )
           ),
           column(3,
+            # ── SP filter dropdown ──
+            div(
+              style = "background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 12px;",
+              selectInput("cc_sp_filter", NULL,
+                choices = c("All Pathways" = ""), selected = "",
+                width = "100%"),
+              tags$p(style = "color: #94a3b8; font-size: 11px; margin: 4px 0 0;",
+                     "Click a legend entry to filter")
+            ),
             # ── Summary panel ──
             div(
               style = "background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px;",
@@ -4402,6 +4286,12 @@ ui <- dashboardPage(
               tags$h4(style = "margin: 0 0 12px; font-size: 15px; font-weight: 600; color: #0f172a;",
                       "Top Differences"),
               plotly::plotlyOutput("cc_diff_bar", height = "300px")
+            ),
+            # ── CSV download ──
+            div(
+              style = "margin-top: 12px;",
+              downloadButton("cc_download_csv", "Download CSV",
+                class = "btn-sm", style = "width: 100%;")
             )
           )
         )
@@ -4935,17 +4825,7 @@ ui <- dashboardPage(
             )
           )
         )
-      ),
-
-      # ============================================================
-      # Tab: Profile
-      # ============================================================
-      profile_tab_ui(),
-
-      # ============================================================
-      # Tab: Admin Panel
-      # ============================================================
-      admin_tab_ui()
+      )
     )
   )
 )
@@ -5055,130 +4935,6 @@ server <- function(input, output, session) {
     l2_color_mode = "palette",
     l2_palette_name = "Set2"
   )
-
-  # ============================================================
-  # Auth state
-  # ============================================================
-  auth <- reactiveValues(
-    token = NULL,
-    user_email = NULL,
-    user_role = NULL,
-    user_id = NULL,
-    user_display_name = "",
-    is_authenticated = FALSE,
-    login_error = NULL,
-    register_error = NULL
-  )
-
-  # --- Auth output flags for conditionalPanel ---
-  output$is_authenticated <- reactive({ isTRUE(auth$is_authenticated) })
-  outputOptions(output, "is_authenticated", suspendWhenHidden = FALSE)
-
-  output$is_admin <- reactive({ auth$user_role == "admin" })
-  outputOptions(output, "is_admin", suspendWhenHidden = FALSE)
-
-  # --- Call auth server module ---
-  auth_server(input, output, session, auth)
-
-  # --- Sync auth state to JS for tab gating ---
-  observe({
-    session$sendCustomMessage("set_auth_state", isTRUE(auth$is_authenticated))
-  })
-
-  # --- Tab switching via updateTabItems (the official shinydashboard API) ---
-  observeEvent(input$switch_tab_request, {
-    tab <- input$switch_tab_request$tab
-    if (!is.null(tab)) {
-      shinydashboard::updateTabItems(session, "sidebar", tab)
-    }
-  })
-
-  # --- User menu in header ---
-  output$user_menu_ui <- renderUI({
-    # Only re-render when auth state changes (not on every field update)
-    is_authed <- isTRUE(auth$is_authenticated)
-    if (!is_authed) return(auth_signin_button())
-
-    # Isolate other fields so they don't trigger re-renders
-    email <- isolate(htmltools::htmlEscape(auth$user_email %||% ""))
-    letter <- isolate(toupper(substr(auth$user_email %||% "U", 1, 1)))
-    is_admin <- isolate(auth$user_role == "admin")
-
-    div(
-      class = "sp-user-menu",
-      style = "position: relative; display: flex; align-items: center;",
-
-      # Trigger — styled to match .top-nav-item
-      tags$a(
-        id = "user_menu_toggle",
-        href = "#",
-        onclick = "document.getElementById('user-dropdown').classList.toggle('sp-dropdown-open'); return false;",
-        class = "top-nav-item",
-        style = "flex-direction: row; gap: 8px; white-space: nowrap;",
-        # Avatar circle
-        span(letter, style = "width: 24px; height: 24px; border-radius: 50%; background: #2563eb;
-             color: #fff; display: inline-flex; align-items: center; justify-content: center;
-             font-size: 11px; font-weight: 600; flex-shrink: 0;"),
-        span(email, style = "max-width: 140px; overflow: hidden; text-overflow: ellipsis;"),
-        icon("chevron-down", style = "font-size: 9px; opacity: 0.6;")
-      ),
-
-      # Dropdown
-      div(
-        id = "user-dropdown",
-        class = "sp-dropdown",
-        style = "position: absolute; right: 0; top: 100%; margin-top: 2px; width: 200px;
-                 background: #1e293b; border: 1px solid #334155; border-radius: 10px;
-                 padding: 6px; display: none; z-index: 10000; box-shadow: 0 10px 30px rgba(0,0,0,0.3);",
-
-        tags$button(
-          onclick = "switchToTab('profile'); document.getElementById('user-dropdown').classList.remove('sp-dropdown-open');",
-          style = "display: flex; align-items: center; gap: 8px; width: 100%; background: transparent;
-                   border: none; color: #e2e8f0; padding: 8px 12px; border-radius: 6px; cursor: pointer;
-                   font-size: 13px; text-align: left;",
-          icon("user", style = "width: 14px;"), "Profile"
-        ),
-
-        if (is_admin) tags$button(
-          onclick = "switchToTab('admin'); document.getElementById('user-dropdown').classList.remove('sp-dropdown-open');",
-          style = "display: flex; align-items: center; gap: 8px; width: 100%; background: transparent;
-                   border: none; color: #e2e8f0; padding: 8px 12px; border-radius: 6px; cursor: pointer;
-                   font-size: 13px; text-align: left;",
-          icon("shield-alt", style = "width: 14px;"), "Admin Panel"
-        ),
-
-        tags$hr(style = "border: none; border-top: 1px solid #334155; margin: 4px 0;"),
-
-        actionButton("logout_btn", label = tagList(icon("sign-out-alt"), " Sign Out"),
-          style = "display: flex; align-items: center; gap: 8px; width: 100%; background: transparent;
-                   border: none; color: #f87171; padding: 8px 12px; border-radius: 6px; cursor: pointer;
-                   font-size: 13px; text-align: left;")
-      )
-    )
-  })
-
-  # --- Logout ---
-  observeEvent(input$logout_btn, {
-    if (!is.null(auth$token)) {
-      tryCatch(api_logout(auth$token), error = function(e) NULL)
-    }
-    auth$token <- NULL
-    auth$user_email <- NULL
-    auth$user_role <- NULL
-    auth$user_id <- NULL
-    auth$user_display_name <- ""
-    auth$is_authenticated <- FALSE
-    auth$login_error <- NULL
-    auth$register_error <- NULL
-    session$sendCustomMessage("clear_auth_cookie", "")
-    shinydashboard::updateTabItems(session, "sidebar", "about")
-    # Sync top nav active state after logout
-    session$sendCustomMessage("sync_active_tab", "about")
-  })
-
-  # --- Profile and Admin server modules ---
-  profile_server(input, output, session, auth)
-  admin_server(input, output, session, auth)
 
   # Session-scoped temp directory for uploaded files
   session_temp <- file.path(tempdir(), paste0("spq_", session$token))
@@ -5422,15 +5178,6 @@ server <- function(input, output, session) {
     rv$log_messages <- paste0(rv$log_messages, "\nProcessing: ", group_name,
       " (", tools::toTitleCase(entry$species), ", Reactome ", entry$version, ")...")
 
-    # Log scan start (if authenticated)
-    scan_id <- NULL
-    if (isTRUE(auth$is_authenticated) && !is.null(auth$token)) {
-      tryCatch({
-        scan_id <- api_log_scan(auth$token, group_name, entry$species,
-                                entry$version, entry$padj_threshold)
-      }, error = function(e) NULL)
-    }
-
     tryCatch({
       results <- run_reactome_analysis(
         de_data = entry$data,
@@ -5480,29 +5227,11 @@ server <- function(input, output, session) {
       rv$file_queue[[file_id]]$ran_version <- entry$version
       rv$file_queue[[file_id]]$error_msg <- NULL
 
-      # Log scan complete
-      if (!is.null(scan_id) && !is.null(auth$token)) {
-        tryCatch({
-          de_count <- if (!is.null(std_de)) nrow(std_de) else 0L
-          api_update_scan(auth$token, scan_id, "complete",
-                          pathway_count = nrow(pathway_df),
-                          de_gene_count = de_count)
-        }, error = function(e) NULL)
-      }
-
     }, error = function(e) {
       rv$file_queue[[file_id]]$status <- "error"
       rv$file_queue[[file_id]]$error_msg <- e$message
       rv$log_messages <- paste0(rv$log_messages, "\n  ERROR: ", e$message)
       showNotification(paste(group_name, ":", e$message), type = "error", duration = 15)
-
-      # Log scan error
-      if (!is.null(scan_id) && !is.null(auth$token)) {
-        tryCatch(
-          api_update_scan(auth$token, scan_id, "error", error_message = e$message),
-          error = function(e2) NULL
-        )
-      }
     })
 
     # Rebuild combined data
@@ -6582,31 +6311,33 @@ output$l1_net_heatmap <- renderPlotly({
     pdata <- prioritized_all_groups()
     req(nrow(pdata) > 0)
 
-    metric <- input$cc_metric
+    build_comparison_table(pdata, input$cc_group_x, input$cc_group_y, input$cc_metric)
+  })
 
-    df <- pdata %>%
-      dplyr::filter(group %in% c(input$cc_group_x, input$cc_group_y)) %>%
-      dplyr::select(pathway, super_pathway, sub_pathway, group, !!rlang::sym(metric))
+  # ── Correlations reactive (overall + per super-pathway) ──
+  cc_correlations <- reactive({
+    req(cross_compare_data())
+    compute_correlations(cross_compare_data())
+  })
 
-    wide <- df %>%
-      tidyr::pivot_wider(
-        id_cols = c(pathway, super_pathway, sub_pathway),
-        names_from = group,
-        values_from = !!rlang::sym(metric)
-      )
+  # ── Populate SP filter dropdown when comparison data changes ──
+  observeEvent(cross_compare_data(), {
+    wide <- cross_compare_data()
+    sps <- sort(unique(wide$super_pathway[wide$presence == "both"]))
+    choices <- c("All Pathways" = "")
+    if (length(sps) > 0) {
+      choices <- c(choices, stats::setNames(sps, sps))
+    }
+    updateSelectInput(session, "cc_sp_filter", choices = choices, selected = "")
+  })
 
-    grp_x <- input$cc_group_x
-    grp_y <- input$cc_group_y
-    wide$x_val <- wide[[grp_x]]
-    wide$y_val <- wide[[grp_y]]
-
-    wide$presence <- dplyr::case_when(
-      !is.na(wide$x_val) & !is.na(wide$y_val) ~ "both",
-      !is.na(wide$x_val) ~ "x_only",
-      !is.na(wide$y_val) ~ "y_only",
-      TRUE ~ NA_character_
-    )
-
+  # ── Filtered comparison data (by SP filter) ──
+  cc_filtered_data <- reactive({
+    wide <- cross_compare_data()
+    sp <- input$cc_sp_filter
+    if (!is.null(sp) && nchar(sp) > 0) {
+      wide <- wide %>% dplyr::filter(super_pathway == sp)
+    }
     wide
   })
 
@@ -6637,14 +6368,15 @@ output$l1_net_heatmap <- renderPlotly({
   # ── Scatter plot ──
   output$cc_scatter_plot <- plotly::renderPlotly({
     req(cross_compare_data())
-    wide <- cross_compare_data()
+    wide <- cc_filtered_data()
 
     shared <- wide %>% dplyr::filter(presence == "both")
     x_only <- wide %>% dplyr::filter(presence == "x_only")
     y_only <- wide %>% dplyr::filter(presence == "y_only")
 
     metric_label <- switch(input$cc_metric,
-      "afc" = "AFC", "agr" = "AGR", "pis" = "PIS")
+      "afc" = "AFC", "afc_up" = "AFC-UP", "afc_down" = "AFC-DOWN",
+      "agr" = "AGR", "pis" = "PIS")
 
     if (input$cc_color_by == "super_pathway") {
       color_col <- "super_pathway"
@@ -6678,7 +6410,7 @@ output$l1_net_heatmap <- renderPlotly({
     p <- ggplot2::ggplot(shared, ggplot2::aes(x = x_val, y = y_val,
         color = .data[[color_col]], text = tooltip)) +
       ggplot2::geom_abline(slope = 1, intercept = 0,
-        linetype = "dashed", color = "#cbd5e1", linewidth = 0.5) +
+        linetype = "solid", color = "#cbd5e1", linewidth = 0.7) +
       ggplot2::geom_point(size = 2.5, alpha = 0.75) +
       ggplot2::scale_color_manual(values = colors) +
       ggplot2::labs(
@@ -6715,26 +6447,62 @@ output$l1_net_heatmap <- renderPlotly({
             showarrow = FALSE, font = list(size = 10, color = "#94a3b8")),
           list(x = 0.02, y = 0.95, xref = "paper", yref = "paper",
             text = paste0("\u2014 = ", input$cc_group_y, " only"),
-            showarrow = FALSE, font = list(size = 10, color = "#94a3b8"))
+            showarrow = FALSE, font = list(size = 10, color = "#94a3b8")),
+          list(x = 0.85, y = 0.78, xref = "paper", yref = "paper",
+            text = "Agreement (x = y)",
+            showarrow = FALSE, font = list(size = 10, color = "#cbd5e1"),
+            textangle = 0)
         )
-      )
+      ) %>%
+      htmlwidgets::onRender("
+        function(el) {
+          el.on('plotly_legendclick', function(data) {
+            var traceName = data.data[data.curveNumber].name;
+            var selectize = document.getElementById('cc_sp_filter').selectize;
+            if (selectize) selectize.setValue(traceName);
+            return false;
+          });
+        }
+      ")
   })
 
   # ── Summary stats panel ──
   output$cc_summary_stats <- renderUI({
     req(cross_compare_data())
-    wide <- cross_compare_data()
+    fdata <- cc_filtered_data()
+    cors <- cc_correlations()
 
-    n_shared <- sum(wide$presence == "both", na.rm = TRUE)
-    n_x_only <- sum(wide$presence == "x_only", na.rm = TRUE)
-    n_y_only <- sum(wide$presence == "y_only", na.rm = TRUE)
+    sp <- input$cc_sp_filter
+    sp_label <- if (!is.null(sp) && nchar(sp) > 0) sp else "All Pathways"
 
-    shared <- wide %>% dplyr::filter(presence == "both")
-    cor_val <- if (nrow(shared) >= 3) {
-      round(cor(shared$x_val, shared$y_val, use = "complete.obs"), 3)
+    n_shared <- sum(fdata$presence == "both", na.rm = TRUE)
+    n_x_only <- sum(fdata$presence == "x_only", na.rm = TRUE)
+    n_y_only <- sum(fdata$presence == "y_only", na.rm = TRUE)
+
+    # Get correlation for selected SP
+    cor_row <- cors[cors$super_pathway == sp_label, , drop = FALSE]
+    cor_val <- if (nrow(cor_row) > 0 && !is.na(cor_row$r[1])) {
+      round(cor_row$r[1], 3)
+    } else "N/A"
+    ccc_val <- if (nrow(cor_row) > 0 && !is.na(cor_row$ccc[1])) {
+      round(cor_row$ccc[1], 3)
+    } else "N/A"
+    p_val <- if (nrow(cor_row) > 0 && !is.na(cor_row$p_value[1])) {
+      signif(cor_row$p_value[1], 3)
     } else "N/A"
 
+    filter_ui <- if (!is.null(sp) && nchar(sp) > 0) {
+      tags$div(class = "cc-stat-row", style = "margin-bottom: 8px;",
+        tags$span(style = "color: #2563eb; font-weight: 600; font-size: 13px;",
+                  sp_label),
+        tags$a(href = "#", style = "font-size: 11px; margin-left: 8px; color: #94a3b8;",
+               onclick = "var s = document.getElementById('cc_sp_filter').selectize; if(s) s.setValue(''); return false;",
+               "Clear filter")
+      )
+    } else NULL
+
     tagList(
+      filter_ui,
       tags$div(class = "cc-stat-row",
         tags$span("Shared pathways:"), tags$strong(n_shared)),
       tags$div(class = "cc-stat-row",
@@ -6743,21 +6511,25 @@ output$l1_net_heatmap <- renderPlotly({
         tags$span(paste0(input$cc_group_y, " only:")), tags$strong(n_y_only)),
       tags$hr(),
       tags$div(class = "cc-stat-row",
-        tags$span("Correlation (r):"), tags$strong(cor_val))
+        tags$span("Agreement (CCC):"), tags$strong(ccc_val)),
+      tags$div(class = "cc-stat-row",
+        tags$span("Correlation (r):"), tags$strong(cor_val)),
+      tags$div(class = "cc-stat-row",
+        tags$span("p-value:"), tags$strong(p_val))
     )
   })
 
   # ── Top differences diverging bar chart ──
   output$cc_diff_bar <- plotly::renderPlotly({
     req(cross_compare_data())
-    shared <- cross_compare_data() %>%
-      dplyr::filter(presence == "both") %>%
-      dplyr::mutate(diff = x_val - y_val) %>%
-      dplyr::arrange(dplyr::desc(abs(diff))) %>%
-      utils::head(15)
+    sp_filter <- if (!is.null(input$cc_sp_filter) && nchar(input$cc_sp_filter) > 0) {
+      input$cc_sp_filter
+    } else NULL
+    shared <- compute_top_differences(cross_compare_data(), n_top = 15, super_pathway = sp_filter)
 
     req(nrow(shared) > 0)
 
+    shared$diff <- shared$difference
     shared$pathway <- factor(shared$pathway, levels = shared$pathway[order(shared$diff)])
 
     p <- ggplot2::ggplot(shared, ggplot2::aes(x = diff, y = pathway,
@@ -6767,7 +6539,9 @@ output$l1_net_heatmap <- renderPlotly({
         setNames("#e11d48", input$cc_group_x),
         setNames("#6366f1", input$cc_group_y)
       )) +
-      ggplot2::labs(x = paste0("\u0394 ", toupper(input$cc_metric)), y = NULL, fill = NULL) +
+      ggplot2::labs(x = paste0("\u0394 ", switch(input$cc_metric,
+        "afc" = "AFC", "afc_up" = "AFC-UP", "afc_down" = "AFC-DOWN",
+        "agr" = "AGR", "pis" = "PIS")), y = NULL, fill = NULL) +
       ggplot2::theme_minimal(base_size = 10) +
       ggplot2::theme(legend.position = "none")
 
@@ -6785,13 +6559,16 @@ output$l1_net_heatmap <- renderPlotly({
       wide <- cross_compare_data()
       shared <- wide %>% dplyr::filter(presence == "both")
       metric_label <- switch(input$cc_metric,
-        "afc" = "AFC", "agr" = "AGR", "pis" = "PIS")
+        "afc" = "AFC", "afc_up" = "AFC-UP", "afc_down" = "AFC-DOWN",
+        "agr" = "AGR", "pis" = "PIS")
       colors <- sp_colors_reactive()
 
       p <- ggplot2::ggplot(shared, ggplot2::aes(x = x_val, y = y_val,
           color = super_pathway)) +
         ggplot2::geom_abline(slope = 1, intercept = 0,
-          linetype = "dashed", color = "#cbd5e1") +
+          linetype = "solid", color = "#cbd5e1", linewidth = 0.7) +
+        ggplot2::annotate("text", x = Inf, y = Inf, label = "Agreement (x = y)",
+          hjust = 1.1, vjust = 1.5, size = 3.5, color = "#94a3b8") +
         ggplot2::geom_point(size = 2, alpha = 0.75) +
         ggplot2::scale_color_manual(values = colors) +
         ggplot2::labs(
@@ -6802,6 +6579,24 @@ output$l1_net_heatmap <- renderPlotly({
         ggplot2::theme_minimal(base_size = 12)
 
       ggplot2::ggsave(file, p, width = 8, height = 8)
+    }
+  )
+
+  # ── CSV download handler ──
+  output$cc_download_csv <- downloadHandler(
+    filename = function() {
+      paste0("cross_compare_", input$cc_group_x, "_vs_", input$cc_group_y,
+             "_", input$cc_metric, ".csv")
+    },
+    content = function(file) {
+      metric_label <- switch(input$cc_metric,
+        "afc" = "AFC", "afc_up" = "AFC-UP", "afc_down" = "AFC-DOWN",
+        "agr" = "AGR", "pis" = "PIS")
+      export_df <- format_comparison_export(
+        cross_compare_data(), cc_correlations(),
+        input$cc_group_x, input$cc_group_y, metric_label
+      )
+      utils::write.csv(export_df, file, row.names = FALSE)
     }
   )
 
