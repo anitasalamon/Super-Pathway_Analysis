@@ -7038,7 +7038,8 @@ output$l1_net_heatmap <- renderPlotly({
     sp_cards <- lapply(seq_len(nrow(sp_agg)), function(i) {
       row <- sp_agg[i, ]
       pct <- round(row$pct_concordant * 100, 0)
-      bar_color <- if (row$sp_pgcs_mean >= 0) "#10b981" else "#f59e0b"
+      sp_gcs <- if (input$cc_gc_aggregation == "median") row$sp_pgcs_median else row$sp_pgcs_mean
+      bar_color <- if (sp_gcs >= 0) "#10b981" else "#f59e0b"
 
       tags$div(
         style = "background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s;",
@@ -7058,7 +7059,8 @@ output$l1_net_heatmap <- renderPlotly({
             "width: ", pct, "%; height: 100%; border-radius: 3px; background: ", bar_color, ";"))
         ),
         tags$div(style = "font-size: 10px; color: #94a3b8; margin-top: 4px;",
-          paste0("GCS: ", round(row$sp_pgcs_mean, 3)))
+          paste0("GCS (", input$cc_gc_aggregation, "): ",
+            round(if (input$cc_gc_aggregation == "median") row$sp_pgcs_median else row$sp_pgcs_mean, 3)))
       )
     })
 
