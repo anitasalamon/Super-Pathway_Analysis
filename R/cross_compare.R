@@ -373,26 +373,45 @@ aggregate_sp_concordance <- function(gene_concordance) {
     ))
   }
 
-  # Deduplicate genes within each SP (same gene can appear in multiple pathways)
-  # Keep entry with largest |gcs| per unique gene per SP
+  # 1. Compute pathway-level PGCS first
+  pw_level <- gene_concordance %>%
+    dplyr::group_by(super_pathway, pathway) %>%
+    dplyr::summarise(
+      pgcs_mean = mean(gcs, na.rm = TRUE),
+      pgcs_median = stats::median(gcs, na.rm = TRUE),
+      .groups = "drop"
+    )
+
+  # 2. SP-level GCS = mean/median of pathway-level PGCS (equal weight per pathway)
+  sp_gcs <- pw_level %>%
+    dplyr::group_by(super_pathway) %>%
+    dplyr::summarise(
+      sp_pgcs_mean = mean(pgcs_mean, na.rm = TRUE),
+      sp_pgcs_median = stats::median(pgcs_median, na.rm = TRUE),
+      n_pathways = dplyr::n(),
+      .groups = "drop"
+    )
+
+  # 3. Deduplicate genes within each SP for gene counts
   gc_dedup <- gene_concordance %>%
     dplyr::mutate(gene_upper = toupper(gene)) %>%
     dplyr::arrange(dplyr::desc(abs(gcs))) %>%
     dplyr::distinct(super_pathway, gene_upper, .keep_all = TRUE)
 
-  gc_dedup %>%
+  sp_genes <- gc_dedup %>%
     dplyr::group_by(super_pathway) %>%
     dplyr::summarise(
-      sp_pgcs_mean = mean(gcs, na.rm = TRUE),
-      sp_pgcs_median = stats::median(gcs, na.rm = TRUE),
-      n_pathways = length(unique(pathway)),
       n_shared_genes = dplyr::n(),
       n_concordant = sum(concordance_type == "concordant"),
       n_discordant = sum(concordance_type == "discordant"),
       n_weak = sum(is_weak),
       pct_concordant = n_concordant / dplyr::n(),
       .groups = "drop"
-    ) %>%
+    )
+
+  # 4. Join pathway-level GCS with gene-level counts
+  sp_gcs %>%
+    dplyr::left_join(sp_genes, by = "super_pathway") %>%
     dplyr::arrange(dplyr::desc(sp_pgcs_mean))
 }
 

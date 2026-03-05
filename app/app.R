@@ -7065,7 +7065,12 @@ output$l1_net_heatmap <- renderPlotly({
           tags$div(style = paste0(
             "width: ", pct, "%; height: 100%; border-radius: 3px; background: ", bar_color, ";"))
         ),
-        tags$div(style = "font-size: 10px; color: #94a3b8; margin-top: 4px;",
+        tags$div(style = "display: flex; gap: 8px; font-size: 10px; margin-top: 5px;",
+          tags$span(style = "color: #10b981;", paste0(row$n_concordant, " concordant")),
+          tags$span(style = "color: #f59e0b;", paste0(row$n_discordant, " discordant")),
+          tags$span(style = "color: #94a3b8;", paste0(row$n_weak, " weak"))
+        ),
+        tags$div(style = "font-size: 10px; color: #94a3b8; margin-top: 3px;",
           paste0("GCS (", input$cc_gc_aggregation, "): ",
             round(if (input$cc_gc_aggregation == "median") row$sp_pgcs_median else row$sp_pgcs_mean, 3)))
       )
