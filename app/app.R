@@ -6751,9 +6751,9 @@ output$l1_net_heatmap <- renderPlotly({
     if (nrow(gc) == 0) return(tags$p(style = "color: #94a3b8;", "No shared genes found"))
 
     agg <- cc_pgcs_data()
+    sp_agg <- tryCatch(cc_sp_concordance(), error = function(e) data.frame())
 
     # Deduplicate: one gene can appear in multiple pathways with same GCS.
-    # Keep the entry with the largest |gcs| per unique gene (case-insensitive).
     gc$gene_upper <- toupper(gc$gene)
     gc <- gc[order(-abs(gc$gcs)), ]
     gc_unique <- gc[!duplicated(gc$gene_upper), ]
@@ -6763,13 +6763,41 @@ output$l1_net_heatmap <- renderPlotly({
     n_disc <- sum(gc_unique$concordance_type == "discordant")
     n_weak <- sum(gc_unique$is_weak)
     pct_conc <- round(n_conc / n_genes * 100, 1)
+
+    # Breakdown: shared vs only-in-one-group
+    # Genes with fc_g1==0 were missing from group X; fc_g2==0 missing from group Y
+    n_shared <- sum(gc_unique$fc_g1 != 0 & gc_unique$fc_g2 != 0)
+    n_only_x <- sum(gc_unique$fc_g1 != 0 & gc_unique$fc_g2 == 0)
+    n_only_y <- sum(gc_unique$fc_g1 == 0 & gc_unique$fc_g2 != 0)
+
+    group_x_name <- input$cc_group_x
+    group_y_name <- input$cc_group_y
+
+    # Mean GCS across pathway-level PGCS values
+    metric_label <- input$cc_gc_aggregation
+    metric_col <- if (metric_label == "median") "pgcs_median" else "pgcs_mean"
+    overall_gcs <- round(mean(agg[[metric_col]], na.rm = TRUE), 3)
+
     best_pw <- agg$pathway[which.max(agg$pgcs_mean)]
     worst_pw <- agg$pathway[which.min(agg$pgcs_mean)]
 
+    # Unique ID for the expandable breakdown
+    expand_id <- "gc_gene_breakdown"
+
     tagList(
-      tags$div(class = "gc-stat-row",
-        tags$span(class = "gc-stat-label", "Unique genes:"),
-        tags$span(class = "gc-stat-value", format(n_genes, big.mark = ","))),
+      # All DE genes (union) — clickable to expand breakdown
+      tags$div(class = "gc-stat-row", style = "cursor: pointer;",
+        onclick = paste0("var el = document.getElementById('", expand_id, "'); el.style.display = el.style.display === 'none' ? 'block' : 'none';"),
+        tags$span(class = "gc-stat-label", "All DE genes (union):"),
+        tags$span(class = "gc-stat-value",
+          format(n_genes, big.mark = ","),
+          tags$span(style = "font-size: 9px; color: #94a3b8; margin-left: 4px;", "\u25BC"))),
+      # Hidden breakdown
+      tags$div(id = expand_id, style = "display: none; padding-left: 12px; margin-bottom: 4px; border-left: 2px solid #e2e8f0;",
+        tags$div(style = "font-size: 11px; color: #64748b; line-height: 1.6;",
+          tags$div(paste0("Shared: ", format(n_shared, big.mark = ","))),
+          tags$div(paste0("Only in ", group_x_name, ": ", format(n_only_x, big.mark = ","))),
+          tags$div(paste0("Only in ", group_y_name, ": ", format(n_only_y, big.mark = ","))))),
       tags$div(class = "gc-stat-row",
         tags$span(class = "gc-stat-label", "Concordant:"),
         tags$span(class = "gc-stat-value gc-concordant", paste0(n_conc, " (", pct_conc, "%)"))),
@@ -6780,6 +6808,10 @@ output$l1_net_heatmap <- renderPlotly({
         tags$span(class = "gc-stat-label", "Weak (|GCS| < 0.1):"),
         tags$span(class = "gc-stat-value", n_weak)),
       tags$hr(style = "margin: 8px 0; border-color: #e2e8f0;"),
+      tags$div(class = "gc-stat-row",
+        tags$span(class = "gc-stat-label", paste0("GCS (", metric_label, "):")),
+        tags$span(class = "gc-stat-value", style = paste0("font-weight: 600; color: ",
+          if (overall_gcs >= 0) "#10b981" else "#f59e0b", ";"), overall_gcs)),
       tags$div(class = "gc-stat-row",
         tags$span(class = "gc-stat-label", "Most concordant:"),
         tags$span(class = "gc-stat-value", style = "font-size: 11px;",
@@ -7066,9 +7098,12 @@ output$l1_net_heatmap <- renderPlotly({
             "width: ", pct, "%; height: 100%; border-radius: 3px; background: ", bar_color, ";"))
         ),
         tags$div(style = "display: flex; gap: 8px; font-size: 10px; margin-top: 5px;",
-          tags$span(style = "color: #10b981;", paste0(row$n_concordant, " concordant")),
-          tags$span(style = "color: #f59e0b;", paste0(row$n_discordant, " discordant")),
-          tags$span(style = "color: #94a3b8;", paste0(row$n_weak, " weak"))
+          tags$span(style = "color: #10b981;",
+            paste0(row$n_concordant, " concordant",
+              if (row$n_weak_concordant > 0) paste0(" (", row$n_weak_concordant, " weak)") else "")),
+          tags$span(style = "color: #f59e0b;",
+            paste0(row$n_discordant, " discordant",
+              if (row$n_weak_discordant > 0) paste0(" (", row$n_weak_discordant, " weak)") else ""))
         ),
         tags$div(style = "font-size: 10px; color: #94a3b8; margin-top: 3px;",
           paste0("GCS (", input$cc_gc_aggregation, "): ",

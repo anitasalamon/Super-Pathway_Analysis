@@ -369,6 +369,7 @@ aggregate_sp_concordance <- function(gene_concordance) {
       sp_pgcs_median = numeric(), n_pathways = integer(),
       n_shared_genes = integer(), n_concordant = integer(),
       n_discordant = integer(), n_weak = integer(),
+      n_weak_concordant = integer(), n_weak_discordant = integer(),
       pct_concordant = numeric(), stringsAsFactors = FALSE
     ))
   }
@@ -405,6 +406,8 @@ aggregate_sp_concordance <- function(gene_concordance) {
       n_concordant = sum(concordance_type == "concordant"),
       n_discordant = sum(concordance_type == "discordant"),
       n_weak = sum(is_weak),
+      n_weak_concordant = sum(is_weak & concordance_type == "concordant"),
+      n_weak_discordant = sum(is_weak & concordance_type == "discordant"),
       pct_concordant = n_concordant / dplyr::n(),
       .groups = "drop"
     )
