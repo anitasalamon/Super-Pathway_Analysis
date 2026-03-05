@@ -4358,8 +4358,10 @@ ui <- dashboardPage(
                     choices = c("Mean" = "mean", "Median" = "median"),
                     selected = "mean", width = "100%")
                 ),
-                div(style = "margin-top: 12px;",
-                  downloadButton("cc_gc_download_csv", "Download Gene CSV",
+                div(style = "margin-top: 12px; display: flex; flex-direction: column; gap: 6px;",
+                  downloadButton("cc_gc_download_csv", "Download by Pathway",
+                    class = "btn-sm", style = "width: 100%;"),
+                  downloadButton("cc_gc_download_union", "Download All DE Genes (Union)",
                     class = "btn-sm", style = "width: 100%;")
                 )
               )
@@ -6773,10 +6775,11 @@ output$l1_net_heatmap <- renderPlotly({
     group_x_name <- input$cc_group_x
     group_y_name <- input$cc_group_y
 
-    # Mean GCS across pathway-level PGCS values
+    # Overall GCS across pathway-level PGCS values (respects aggregation toggle)
     metric_label <- input$cc_gc_aggregation
     metric_col <- if (metric_label == "median") "pgcs_median" else "pgcs_mean"
-    overall_gcs <- round(mean(agg[[metric_col]], na.rm = TRUE), 3)
+    agg_fn <- if (metric_label == "median") stats::median else mean
+    overall_gcs <- round(agg_fn(agg[[metric_col]], na.rm = TRUE), 3)
 
     best_pw <- agg$pathway[which.max(agg$pgcs_mean)]
     worst_pw <- agg$pathway[which.min(agg$pgcs_mean)]
@@ -7117,7 +7120,7 @@ output$l1_net_heatmap <- renderPlotly({
     )
   })
 
-  # ── CSV download for gene concordance ──
+  # ── CSV download for gene concordance (by pathway) ──
   output$cc_gc_download_csv <- downloadHandler(
     filename = function() {
       paste0("gene_concordance_", input$cc_group_x, "_vs_", input$cc_group_y, ".csv")
@@ -7126,6 +7129,39 @@ output$l1_net_heatmap <- renderPlotly({
       gc <- cc_gene_concordance()
       agg <- cc_pgcs_data()
       export_df <- format_concordance_export(gc, agg, input$cc_group_x, input$cc_group_y)
+      utils::write.csv(export_df, file, row.names = FALSE)
+    }
+  )
+
+  # ── CSV download for unique DE genes (union) ──
+  output$cc_gc_download_union <- downloadHandler(
+    filename = function() {
+      paste0("all_DE_genes_union_", input$cc_group_x, "_vs_", input$cc_group_y, ".csv")
+    },
+    content = function(file) {
+      gc <- cc_gene_concordance()
+      # Deduplicate by gene, keep entry with largest |gcs|
+      gc$gene_upper <- toupper(gc$gene)
+      gc <- gc[order(-abs(gc$gcs)), ]
+      gc_unique <- gc[!duplicated(gc$gene_upper), ]
+
+      group_x <- input$cc_group_x
+      group_y <- input$cc_group_y
+
+      # Classify presence
+      gc_unique$presence <- dplyr::case_when(
+        gc_unique$fc_g1 != 0 & gc_unique$fc_g2 != 0 ~ "Both groups",
+        gc_unique$fc_g1 != 0 & gc_unique$fc_g2 == 0 ~ paste0("Only ", group_x),
+        gc_unique$fc_g1 == 0 & gc_unique$fc_g2 != 0 ~ paste0("Only ", group_y),
+        TRUE ~ "Neither"
+      )
+
+      export_df <- gc_unique[, c("gene", "fc_g1", "fc_g2", "gcs",
+        "concordance_type", "is_weak", "presence")]
+      names(export_df) <- c("Gene", paste0("log2FC_", group_x),
+        paste0("log2FC_", group_y), "GCS", "Type", "Weak", "Presence")
+      export_df <- export_df[order(-export_df$GCS), ]
+
       utils::write.csv(export_df, file, row.names = FALSE)
     }
   )
