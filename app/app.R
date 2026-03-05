@@ -4335,7 +4335,7 @@ ui <- dashboardPage(
                         "Gene-Level"),
               tags$p(style = "color: #64748b; font-size: 13px; margin: 0; margin-left: auto;",
                      "GCS = (FC", tags$sub("G1"), " \u00d7 FC", tags$sub("G2"),
-                     ") / (1 + | |FC", tags$sub("G1"), "| \u2212 |FC", tags$sub("G2"), "| |)")
+                     ") / (1 + |FC", tags$sub("G1"), " \u2212 FC", tags$sub("G2"), "|)")
             ),
 
             # Row 1: Top 10 lollipop + Concordance Summary

@@ -185,7 +185,7 @@ format_comparison_export <- function(comparison_table, correlations, group_x, gr
 #' For each pathway shared between two groups, identifies genes present in both
 #' groups and computes a concordance score based on fold-change agreement.
 #'
-#' Formula: GCS = (FC_G1 * FC_G2) / (1 + abs(abs(FC_G1) - abs(FC_G2)))
+#' Formula: GCS = (FC_G1 * FC_G2) / (1 + abs(FC_G1 - FC_G2))
 #'
 #' @param pathway_data Prioritized pathway data (from prioritized_all_groups()).
 #'   Must contain: pathway, super_pathway, sub_pathway, group, all_DE_genes
@@ -260,8 +260,8 @@ compute_gene_concordance <- function(pathway_data, de_data_std, group_x, group_y
     fc_g1 <- ifelse(all_genes %in% names(fc_lookup_x), fc_lookup_x[all_genes], 0)
     fc_g2 <- ifelse(all_genes %in% names(fc_lookup_y), fc_lookup_y[all_genes], 0)
 
-    # GCS = (FC_G1 * FC_G2) / (1 + abs(|FC_G1| - |FC_G2|))
-    gcs <- (fc_g1 * fc_g2) / (1 + abs(abs(fc_g1) - abs(fc_g2)))
+    # GCS = (FC_G1 * FC_G2) / (1 + abs(FC_G1 - FC_G2))
+    gcs <- (fc_g1 * fc_g2) / (1 + abs(fc_g1 - fc_g2))
 
     # Concordant (GCS > 0) vs Discordant (GCS <= 0) for % calculation
     # Weak flag: abs(GCS) < 0.1
