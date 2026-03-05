@@ -6763,12 +6763,13 @@ output$l1_net_heatmap <- renderPlotly({
     n_genes <- nrow(gc_unique)
     n_conc <- sum(gc_unique$concordance_type == "concordant")
     n_disc <- sum(gc_unique$concordance_type == "discordant")
-    n_weak <- sum(gc_unique$is_weak)
-    pct_conc <- round(n_conc / n_genes * 100, 1)
+    n_uniq <- sum(gc_unique$concordance_type == "unique")
+    n_shared <- n_conc + n_disc
+    n_weak <- sum(gc_unique$is_weak & gc_unique$concordance_type != "unique")
+    pct_conc <- if (n_shared > 0) round(n_conc / n_shared * 100, 1) else NA
+    gene_overlap <- round(n_shared / n_genes * 100, 1)
 
-    # Breakdown: shared vs only-in-one-group
-    # Genes with fc_g1==0 were missing from group X; fc_g2==0 missing from group Y
-    n_shared <- sum(gc_unique$fc_g1 != 0 & gc_unique$fc_g2 != 0)
+    # Breakdown: group-unique genes
     n_only_x <- sum(gc_unique$fc_g1 != 0 & gc_unique$fc_g2 == 0)
     n_only_y <- sum(gc_unique$fc_g1 == 0 & gc_unique$fc_g2 != 0)
 
@@ -6802,14 +6803,21 @@ output$l1_net_heatmap <- renderPlotly({
           tags$div(paste0("Only in ", group_x_name, ": ", format(n_only_x, big.mark = ","))),
           tags$div(paste0("Only in ", group_y_name, ": ", format(n_only_y, big.mark = ","))))),
       tags$div(class = "gc-stat-row",
+        tags$span(class = "gc-stat-label", "Shared genes:"),
+        tags$span(class = "gc-stat-value", n_shared)),
+      tags$div(class = "gc-stat-row",
         tags$span(class = "gc-stat-label", "Concordant:"),
-        tags$span(class = "gc-stat-value gc-concordant", paste0(n_conc, " (", pct_conc, "%)"))),
+        tags$span(class = "gc-stat-value gc-concordant",
+          paste0(n_conc, if (!is.na(pct_conc)) paste0(" (", pct_conc, "%)") else ""))),
       tags$div(class = "gc-stat-row",
         tags$span(class = "gc-stat-label", "Discordant:"),
         tags$span(class = "gc-stat-value gc-discordant", n_disc)),
       tags$div(class = "gc-stat-row",
         tags$span(class = "gc-stat-label", "Weak (|GCS| < 0.1):"),
         tags$span(class = "gc-stat-value", n_weak)),
+      tags$div(class = "gc-stat-row",
+        tags$span(class = "gc-stat-label", "Gene Overlap:"),
+        tags$span(class = "gc-stat-value", paste0(gene_overlap, "%"))),
       tags$hr(style = "margin: 8px 0; border-color: #e2e8f0;"),
       tags$div(class = "gc-stat-row",
         tags$span(class = "gc-stat-label", paste0("GCS (", metric_label, "):")),
@@ -6852,8 +6860,9 @@ output$l1_net_heatmap <- renderPlotly({
         "<b>", pathway, "</b><br>",
         "Super-Pathway: ", super_pathway, "<br>",
         "PGCS (", input$cc_gc_aggregation, "): ", round(pgcs, 3), "<br>",
-        "Shared genes: ", n_shared_genes, "<br>",
-        "Concordant: ", n_concordant, " | Discordant: ", n_discordant
+        "Shared: ", n_shared_genes, " | Unique: ", n_unique, "<br>",
+        "Concordant: ", n_concordant, " | Discordant: ", n_discordant, "<br>",
+        "Gene Overlap: ", round(gene_overlap * 100, 1), "%"
       )
     )) +
       ggplot2::geom_segment(ggplot2::aes(x = 0, xend = pgcs, y = pathway, yend = pathway),
@@ -6941,8 +6950,9 @@ output$l1_net_heatmap <- renderPlotly({
       text = paste0(
         "<b>", pathway, "</b><br>",
         "PGCS (", input$cc_gc_aggregation, "): ", round(pgcs, 3), "<br>",
-        "Shared genes: ", n_shared_genes, "<br>",
-        "Concordant: ", n_concordant, " | Discordant: ", n_discordant,
+        "Shared: ", n_shared_genes, " | Unique: ", n_unique, "<br>",
+        "Concordant: ", n_concordant, " | Discordant: ", n_discordant, "<br>",
+        "Gene Overlap: ", round(gene_overlap * 100, 1), "%",
         "<br><i>Click to view gene detail</i>"
       )
     )) +
@@ -6979,15 +6989,21 @@ output$l1_net_heatmap <- renderPlotly({
     n <- nrow(detail)
     n_conc <- sum(detail$concordance_type == "concordant")
     n_disc <- sum(detail$concordance_type == "discordant")
-    mean_gcs <- if (n > 0) round(mean(detail$gcs, na.rm = TRUE), 3) else NA
+    n_shared <- n_conc + n_disc
+    n_total <- nrow(detail)
+    overlap_pct <- if (n_total > 0) round(n_shared / n_total * 100, 1) else 0
+    # PGCS from shared genes only
+    shared_gcs <- detail$gcs[detail$concordance_type != "unique"]
+    mean_gcs <- if (length(shared_gcs) > 0) round(mean(shared_gcs, na.rm = TRUE), 3) else NA
 
     tagList(
       tags$div(style = "margin-bottom: 16px;",
         tags$h4(style = "margin: 0 0 4px; font-size: 16px; font-weight: 600; color: #0f172a;", pw),
         tags$div(style = "display: flex; gap: 16px; font-size: 13px; color: #64748b;",
-          tags$span(paste0(n, " shared genes")),
+          tags$span(paste0(n_total, " genes (", n_shared, " shared)")),
           tags$span(class = "gc-concordant", paste0(n_conc, " concordant")),
           tags$span(class = "gc-discordant", paste0(n_disc, " discordant")),
+          tags$span(paste0("Overlap: ", overlap_pct, "%")),
           tags$span(paste0("Mean GCS: ", mean_gcs))
         )
       )
@@ -7079,7 +7095,8 @@ output$l1_net_heatmap <- renderPlotly({
     # Grid layout: 3 columns of SP cards
     sp_cards <- lapply(seq_len(nrow(sp_agg)), function(i) {
       row <- sp_agg[i, ]
-      pct <- round(row$pct_concordant * 100, 0)
+      pct <- if (!is.na(row$pct_concordant)) round(row$pct_concordant * 100, 0) else 0
+      overlap_pct <- round(row$gene_overlap * 100, 0)
       sp_gcs <- if (input$cc_gc_aggregation == "median") row$sp_pgcs_median else row$sp_pgcs_mean
       bar_color <- if (sp_gcs >= 0) "#10b981" else "#f59e0b"
 
@@ -7092,13 +7109,32 @@ output$l1_net_heatmap <- renderPlotly({
           row$super_pathway),
         tags$div(style = "display: flex; justify-content: space-between; font-size: 11px; color: #64748b;",
           tags$span(paste0(row$n_pathways, " pathways")),
-          tags$span(paste0(row$n_shared_genes, " genes")),
+          tags$span(paste0(row$n_union, " genes (", row$n_shared_genes, " shared)")),
           tags$span(style = paste0("font-weight: 600; color: ", bar_color, ";"),
-            paste0(pct, "%"))
+            paste0("GCS: ", round(if (input$cc_gc_aggregation == "median") row$sp_pgcs_median else row$sp_pgcs_mean, 3)))
         ),
-        tags$div(style = "margin-top: 6px; background: #e2e8f0; border-radius: 3px; height: 5px; overflow: hidden;",
-          tags$div(style = paste0(
-            "width: ", pct, "%; height: 100%; border-radius: 3px; background: ", bar_color, ";"))
+        # Concordance bar
+        tags$div(style = "display: flex; align-items: center; gap: 6px; margin-top: 6px;",
+          tags$span(style = "font-size: 9px; color: #64748b; min-width: 32px;",
+            paste0(pct, "%")),
+          tags$div(style = "flex: 1; background: #e2e8f0; border-radius: 3px; height: 5px; overflow: hidden;",
+            tags$div(style = paste0(
+              "width: ", pct, "%; height: 100%; border-radius: 3px; background: ", bar_color, ";")))
+        ),
+        # Overlap bar
+        tags$div(style = "display: flex; align-items: center; gap: 6px; margin-top: 3px;",
+          tags$span(style = "font-size: 9px; color: #64748b; min-width: 32px;",
+            paste0(overlap_pct, "%")),
+          tags$div(style = "flex: 1; background: #e2e8f0; border-radius: 3px; height: 5px; overflow: hidden;",
+            tags$div(style = paste0(
+              "width: ", overlap_pct, "%; height: 100%; border-radius: 3px; background: #6366f1;")))
+        ),
+        # Labels for bars
+        tags$div(style = "display: flex; justify-content: space-between; font-size: 9px; color: #94a3b8; margin-top: 2px;",
+          tags$span(""),
+          tags$div(style = "display: flex; gap: 10px;",
+            tags$span(style = paste0("color: ", bar_color, ";"), "Concordance"),
+            tags$span(style = "color: #6366f1;", "Overlap"))
         ),
         tags$div(style = "display: flex; gap: 8px; font-size: 10px; margin-top: 5px;",
           tags$span(style = "color: #10b981;",
@@ -7107,10 +7143,7 @@ output$l1_net_heatmap <- renderPlotly({
           tags$span(style = "color: #f59e0b;",
             paste0(row$n_discordant, " discordant",
               if (row$n_weak_discordant > 0) paste0(" (", row$n_weak_discordant, " weak)") else ""))
-        ),
-        tags$div(style = "font-size: 10px; color: #94a3b8; margin-top: 3px;",
-          paste0("GCS (", input$cc_gc_aggregation, "): ",
-            round(if (input$cc_gc_aggregation == "median") row$sp_pgcs_median else row$sp_pgcs_mean, 3)))
+        )
       )
     })
 

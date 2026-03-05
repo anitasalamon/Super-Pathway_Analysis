@@ -263,9 +263,11 @@ compute_gene_concordance <- function(pathway_data, de_data_std, group_x, group_y
     # GCS = (FC_G1 * FC_G2) / (1 + abs(FC_G1 - FC_G2))
     gcs <- (fc_g1 * fc_g2) / (1 + abs(fc_g1 - fc_g2))
 
-    # Concordant (GCS > 0) vs Discordant (GCS <= 0) for % calculation
-    # Weak flag: abs(GCS) < 0.1
-    concordance_type <- ifelse(gcs > 0, "concordant", "discordant")
+    # Three-category classification:
+    #   concordant (GCS > 0), discordant (GCS < 0), group-unique (one FC == 0)
+    is_unique <- (fc_g1 == 0) | (fc_g2 == 0)
+    concordance_type <- ifelse(is_unique, "unique",
+                        ifelse(gcs > 0, "concordant", "discordant"))
     is_weak <- abs(gcs) < 0.1
 
     # Get hierarchy info
@@ -320,11 +322,12 @@ parse_gene_list <- function(gene_string) {
 #' Aggregate Gene Concordance to Pathway Level
 #'
 #' Computes mean and median GCS per pathway (Pathway Gene Concordance Score).
+#' PGCS is computed from shared genes only (excludes group-unique).
 #'
 #' @param gene_concordance Data frame from compute_gene_concordance()
 #' @return Data frame with columns: pathway, super_pathway, sub_pathway,
-#'   pgcs_mean, pgcs_median, n_shared_genes, n_concordant, n_discordant,
-#'   n_weak, pct_concordant
+#'   pgcs_mean, pgcs_median, n_union, n_shared_genes, n_concordant, n_discordant,
+#'   n_unique, n_weak, pct_concordant, gene_overlap
 #' @export
 aggregate_gene_concordance <- function(gene_concordance) {
   if (nrow(gene_concordance) == 0) {
@@ -341,13 +344,20 @@ aggregate_gene_concordance <- function(gene_concordance) {
   gene_concordance %>%
     dplyr::group_by(pathway, super_pathway, sub_pathway) %>%
     dplyr::summarise(
-      pgcs_mean = mean(gcs, na.rm = TRUE),
-      pgcs_median = stats::median(gcs, na.rm = TRUE),
-      n_shared_genes = dplyr::n(),
+      # PGCS from shared genes only (excludes group-unique)
+      pgcs_mean = mean(gcs[concordance_type != "unique"], na.rm = TRUE),
+      pgcs_median = stats::median(gcs[concordance_type != "unique"], na.rm = TRUE),
+      n_union = dplyr::n(),
+      n_shared_genes = sum(concordance_type != "unique"),
       n_concordant = sum(concordance_type == "concordant"),
       n_discordant = sum(concordance_type == "discordant"),
-      n_weak = sum(is_weak),
-      pct_concordant = n_concordant / dplyr::n(),
+      n_unique = sum(concordance_type == "unique"),
+      n_weak = sum(is_weak & concordance_type != "unique"),
+      # Direction concordance among shared genes only
+      pct_concordant = ifelse(n_shared_genes > 0,
+        n_concordant / n_shared_genes, NA_real_),
+      # Gene overlap = shared / union
+      gene_overlap = n_shared_genes / dplyr::n(),
       .groups = "drop"
     ) %>%
     dplyr::arrange(dplyr::desc(abs(pgcs_mean)))
@@ -374,8 +384,9 @@ aggregate_sp_concordance <- function(gene_concordance) {
     ))
   }
 
-  # 1. Compute pathway-level PGCS first
+  # 1. Compute pathway-level PGCS from shared genes only
   pw_level <- gene_concordance %>%
+    dplyr::filter(concordance_type != "unique") %>%
     dplyr::group_by(super_pathway, pathway) %>%
     dplyr::summarise(
       pgcs_mean = mean(gcs, na.rm = TRUE),
@@ -402,13 +413,19 @@ aggregate_sp_concordance <- function(gene_concordance) {
   sp_genes <- gc_dedup %>%
     dplyr::group_by(super_pathway) %>%
     dplyr::summarise(
-      n_shared_genes = dplyr::n(),
+      n_union = dplyr::n(),
+      n_shared_genes = sum(concordance_type != "unique"),
       n_concordant = sum(concordance_type == "concordant"),
       n_discordant = sum(concordance_type == "discordant"),
-      n_weak = sum(is_weak),
+      n_unique = sum(concordance_type == "unique"),
+      n_weak = sum(is_weak & concordance_type != "unique"),
       n_weak_concordant = sum(is_weak & concordance_type == "concordant"),
       n_weak_discordant = sum(is_weak & concordance_type == "discordant"),
-      pct_concordant = n_concordant / dplyr::n(),
+      # Direction concordance among shared genes only
+      pct_concordant = ifelse(n_shared_genes > 0,
+        n_concordant / n_shared_genes, NA_real_),
+      # Gene overlap
+      gene_overlap = n_shared_genes / dplyr::n(),
       .groups = "drop"
     )
 
@@ -474,10 +491,12 @@ format_concordance_export <- function(gene_concordance, aggregated, group_x, gro
     row[[1]] <- aggregated$pathway[i]
     row[[2]] <- aggregated$super_pathway[i]
     row[[3]] <- aggregated$sub_pathway[i]
-    row[[4]] <- paste0("n_shared=", aggregated$n_shared_genes[i])
+    row[[4]] <- paste0("n_shared=", aggregated$n_shared_genes[i],
+                       " n_unique=", aggregated$n_unique[i])
     row[[5]] <- paste0("mean_GCS=", round(aggregated$pgcs_mean[i], 4))
     row[[6]] <- paste0("median_GCS=", round(aggregated$pgcs_median[i], 4))
-    row[[7]] <- paste0("concordant=", round(aggregated$pct_concordant[i] * 100, 1), "%")
+    row[[7]] <- paste0("concordant=", round(aggregated$pct_concordant[i] * 100, 1),
+                       "% overlap=", round(aggregated$gene_overlap[i] * 100, 1), "%")
     row
   })
 
