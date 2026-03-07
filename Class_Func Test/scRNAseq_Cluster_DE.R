@@ -9,9 +9,9 @@ if (!require("MAST", quietly = TRUE)) {
 }
 
 # Helper function to find cluster names across all Seurat slots
-find_cluster_column <- function(seurat_obj, cluster_names) {
+find_cluster_column <- function(SeurObj, cluster_names) {
   # 1. Check metadata columns first
-  metadata <- seurat_obj@meta.data
+  metadata <- SeurObj@meta.data
   for (col in names(metadata)) {
     col_values <- unique(as.character(metadata[[col]]))
     if (all(cluster_names %in% col_values)) {
@@ -20,14 +20,14 @@ find_cluster_column <- function(seurat_obj, cluster_names) {
   }
 
   # 2. Check active.ident (current cell identities)
-  ident_values <- unique(as.character(Seurat::Idents(seurat_obj)))
+  ident_values <- unique(as.character(Seurat::Idents(SeurObj)))
   if (all(cluster_names %in% ident_values)) {
     return(list(location = "active.ident", column = NA))
   }
 
   # 3. Check all assays
-  for (assay_name in names(seurat_obj@assays)) {
-    assay_obj <- seurat_obj@assays[[assay_name]]
+  for (assay_name in names(SeurObj@assays)) {
+    assay_obj <- SeurObj@assays[[assay_name]]
     # Check if cluster names are in feature names (gene names)
     features <- rownames(assay_obj)
     if (all(cluster_names %in% features)) {
@@ -36,8 +36,8 @@ find_cluster_column <- function(seurat_obj, cluster_names) {
   }
 
   # 4. Check dimensional reductions (PCA, UMAP, etc.)
-  for (dr_name in names(seurat_obj@reductions)) {
-    dr_obj <- seurat_obj@reductions[[dr_name]]
+  for (dr_name in names(SeurObj@reductions)) {
+    dr_obj <- SeurObj@reductions[[dr_name]]
     if (!is.null(dr_obj@misc)) {
       if (all(cluster_names %in% names(dr_obj@misc))) {
         return(list(location = "reduction_misc", column = dr_name))
@@ -58,8 +58,8 @@ find_cluster_column <- function(seurat_obj, cluster_names) {
 # Updated DE function
 #cluster1 is numerator, cluster2 is denominator
 SC_DE_analysis <- function(
-  seurat_obj,
-  species = "mouse",
+  SeurObj = rnaData$seurat_obj,
+  species = rnaData$species,
   cluster1,
   cluster2,
   assay = "RNA",
@@ -68,8 +68,11 @@ SC_DE_analysis <- function(
   min.pct = 0.3,
   verbose = TRUE
 ) {
+  if(cluster1 == "" || cluster2 == ""){
+    stop("Specify clusters to compare.")
+  }
   # Find the correct location of clusters
-  cluster_info <- find_cluster_column(seurat_obj, c(cluster1, cluster2))
+  cluster_info <- find_cluster_column(SeurObj, c(cluster1, cluster2))
 
   if (is.null(cluster_info)) {
     stop("Could not find cluster names in Seurat object")
@@ -89,17 +92,17 @@ SC_DE_analysis <- function(
 
   # Set active identity based on location
   if (cluster_info$location == "metadata") {
-    Seurat::Idents(seurat_obj) <- seurat_obj@meta.data[[cluster_info$column]]
+    Seurat::Idents(SeurObj) <- SeurObj@meta.data[[cluster_info$column]]
   } else if (cluster_info$location == "active.ident") {
     # Already set, no action needed
   }
 
   # Verify clusters exist
-  cells_1 <- names(Seurat::Idents(seurat_obj))[
-    Seurat::Idents(seurat_obj) == cluster1
+  cells_1 <- names(Seurat::Idents(SeurObj))[
+    Seurat::Idents(SeurObj) == cluster1
   ]
-  cells_2 <- names(Seurat::Idents(seurat_obj))[
-    Seurat::Idents(seurat_obj) == cluster2
+  cells_2 <- names(Seurat::Idents(SeurObj))[
+    Seurat::Idents(SeurObj) == cluster2
   ]
 
   if (length(cells_1) == 0 || length(cells_2) == 0) {
@@ -121,11 +124,11 @@ names(SeurObj[["RNA"]]@layers)
 str(SeurObj[["RNA"]])
 
 #Ensue normalization is done on the correct assay and layer
-seurat_obj <- Seurat::NormalizeData(seurat_obj, assay = assay, verbose = verbose)
+SeurObj <- Seurat::NormalizeData(SeurObj, assay = assay, verbose = verbose)
 
   # Run FindMarkers
   de_results <- Seurat::FindMarkers(
-    object = seurat_obj,
+    object = SeurObj,
     ident.1 = cluster1,
     ident.2 = cluster2,
     assay = assay,
