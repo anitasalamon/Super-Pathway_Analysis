@@ -94,6 +94,48 @@ RNata <- R6::R6Class(
         clusters    = unique(Idents(self$seurat_obj))
       )
     },
+    # Rename clusters using a named vector of old -> new labels
+    rename_clusters = function(cluster_labels) {
+      if (!is.character(cluster_labels) || is.null(names(cluster_labels))) {
+        stop("cluster_labels must be a named character vector e.g. c('0' = 'T cells', '1' = 'B cells')")
+      }
+      
+      # Store the new labels in metadata
+      current_idents <- as.character(Idents(self$seurat_obj))
+      new_idents <- ifelse(current_idents %in% names(cluster_labels),
+                          cluster_labels[current_idents],
+                          current_idents)  # Unlabelled clusters keep their original name
+      
+      self$seurat_obj[["custom_labels"]] <- new_idents
+      message("Cluster labels updated. Use plot_vln() to visualise.")
+      invisible(self)
+    },
+
+    # VlnPlot using custom labels
+    plot_vln = function(features, plot_name = NULL, use_custom_labels = TRUE, cluster_order = NULL, ...) {
+      if (use_custom_labels) {
+        if (!"custom_labels" %in% colnames(self$seurat_obj@meta.data)) {
+          stop("No custom labels found. Run rename_clusters() first.")
+        }
+        Idents(self$seurat_obj) <- self$seurat_obj[["custom_labels"]][, 1]
+      }
+      
+      # Apply custom ordering by setting idents as a factor with specified levels
+      if (!is.null(cluster_order)) {
+        current_idents <- as.character(Idents(self$seurat_obj))
+        Idents(self$seurat_obj) <- factor(current_idents, levels = cluster_order)
+      }
+      
+      p <- VlnPlot(self$seurat_obj, features = features, ...)
+      
+      if (is.null(plot_name)) {
+        plot_name <- paste0("vln_", paste(features, collapse = "_"))
+      }
+      
+      self$add_plot(p, plot_type = "violin", plot_name = plot_name)
+      message("Plot stored as: violin / ", plot_name)
+      invisible(p)
+  },
     
     print = function() {
       cat("RNata Object\n")

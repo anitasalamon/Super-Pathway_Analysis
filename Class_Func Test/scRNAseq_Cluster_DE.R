@@ -145,7 +145,7 @@ SeurObj <- Seurat::NormalizeData(SeurObj, assay = assay, verbose = verbose)
 
   tibble::as_tibble(de_results, rownames = NA)
   message("Writing file...")
-  filename = paste0(pasteDirectory,"/",Sys.Date(),"_",species,"-",cluster1,"vs",cluster2,"_DE-analysis.xlsx")
+  filename = paste0(rnaData$pastepath,"/",Sys.Date(),"_",species,"-",cluster1,"vs",cluster2,"_DE-analysis.xlsx")
   openxlsx::write.xlsx(de_results, filename)
   message(paste0("Written file: ", filename))
 }
