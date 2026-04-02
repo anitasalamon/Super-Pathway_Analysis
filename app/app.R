@@ -2049,8 +2049,10 @@ ui <- dashboardPage(
             // Find hierarchy path
             var c1Name = $(this).closest('.pb-c1').find('.pb-c1-header span:nth-child(2)').text();
             var p1Name = $(this).closest('.pb-p1').find('.pb-p1-header span:nth-child(2)').text();
+            var selGroup = document.getElementById('pb_enrichment_group');
             Shiny.setInputValue('pb_pathway_click', {
-              name: name, id: id, c1: c1Name, p1: p1Name
+              name: name, id: id, c1: c1Name, p1: p1Name,
+              enrichGroup: selGroup ? selGroup.value : null
             }, {priority: 'event'});
           });
 
@@ -2510,12 +2512,14 @@ ui <- dashboardPage(
                         }, 100);
 
                         // Trigger click to load genes
+                        var selGroup2 = document.getElementById('pb_enrichment_group');
                         Shiny.setInputValue('pb_pathway_click', {
                           name: callName,
                           id: callEls[k].getAttribute('data-id'),
                           c1: c1Name,
                           p1: p1Name,
-                          searchGene: searchGene || null
+                          searchGene: searchGene || null,
+                          enrichGroup: selGroup2 ? selGroup2.value : null
                         }, {priority: 'event'});
 
                         return;
@@ -2797,12 +2801,14 @@ ui <- dashboardPage(
                 // Trigger detail panel load
                 var c1Name = c1 ? c1.querySelector('.pb-c1-header span:nth-child(2)').textContent : '';
                 var p1Name = p1 ? p1.querySelector('.pb-p1-header span:nth-child(2)').textContent : '';
+                var selGroup3 = document.getElementById('pb_enrichment_group');
                 Shiny.setInputValue('pb_pathway_click', {
                   name: pwName,
                   id: callEls[i].getAttribute('data-id'),
                   c1: c1Name,
                   p1: p1Name,
-                  searchGene: null
+                  searchGene: null,
+                  enrichGroup: selGroup3 ? selGroup3.value : null
                 }, {priority: 'event'});
                 return;
               }
@@ -2869,6 +2875,20 @@ ui <- dashboardPage(
 
           $(document).on('change', '#pb_enrichment_group', function() {
             Shiny.setInputValue('pb_enrichment_request', {group: this.value}, {priority: 'event'});
+            // Re-trigger detail panel for currently selected pathway with new group
+            var selected = document.querySelector('#pb_tree_container .pb-call.selected');
+            if (selected) {
+              var name = selected.getAttribute('data-name');
+              var id = selected.getAttribute('data-id');
+              var c1 = selected.closest('.pb-c1');
+              var p1 = selected.closest('.pb-p1');
+              var c1Name = c1 ? c1.querySelector('.pb-c1-header span:nth-child(2)').textContent : '';
+              var p1Name = p1 ? p1.querySelector('.pb-p1-header span:nth-child(2)').textContent : '';
+              Shiny.setInputValue('pb_pathway_click', {
+                name: name, id: id, c1: c1Name, p1: p1Name,
+                enrichGroup: this.value
+              }, {priority: 'event'});
+            }
           });
 
         })();
@@ -8055,26 +8075,29 @@ output$l1_net_heatmap <- renderPlotly({
     path_str <- paste0(info$p1, " > ", info$c1)
     search_gene <- if (!is.null(info$searchGene)) info$searchGene else NULL
 
+    # Selected enrichment group (from browser dropdown)
+    sel_group <- info$enrichGroup
+    if (is.null(sel_group) || sel_group == "") sel_group <- if (!is.null(rv$groups)) rv$groups[1] else NULL
+
     # Look up DE genes if analysis is complete
     de_up <- character(0)
     de_down <- character(0)
     enrichment_info <- NULL
 
     if (isTRUE(rv$analysis_complete) && !is.null(rv$combined_all)) {
-      # Get selected enrichment group (or first group)
-      sel_group <- NULL
-      # Try all groups — show union across groups, or respect enrichment selector
-      df <- rv$combined_all[rv$combined_all$pathway == info$name, , drop = FALSE]
+      # Filter by pathway AND selected group
+      df <- rv$combined_all[rv$combined_all$pathway == info$name &
+                            rv$combined_all$group == sel_group, , drop = FALSE]
 
       if (nrow(df) > 0) {
-        # Collect UP genes across all matching rows
+        # Collect UP genes for selected group
         up_raw <- df$up_DE_genes[!is.na(df$up_DE_genes)]
         for (u in up_raw) {
           if (nchar(u) > 0) {
             de_up <- unique(c(de_up, trimws(strsplit(u, ",")[[1]])))
           }
         }
-        # Collect DOWN genes
+        # Collect DOWN genes for selected group
         down_raw <- df$down_DE_genes[!is.na(df$down_DE_genes)]
         for (d in down_raw) {
           if (nchar(d) > 0) {
@@ -8090,7 +8113,7 @@ output$l1_net_heatmap <- renderPlotly({
           n_de_down = length(de_down),
           gr_up = if (length(gr_up) > 0) round(max(gr_up), 3) else NULL,
           gr_down = if (length(gr_down) > 0) round(max(gr_down), 3) else NULL,
-          groups = unique(df$group)
+          groups = sel_group
         )
       }
     }
@@ -8101,11 +8124,17 @@ output$l1_net_heatmap <- renderPlotly({
     fc_groups <- character(0)
     if (isTRUE(rv$analysis_complete) && !is.null(rv$de_data_std)) {
       pathway_genes_upper <- toupper(genes)
-      for (grp in names(rv$de_data_std)) {
-        de_df <- rv$de_data_std[[grp]]
+      # Use selected group for FC data; fall back to first group
+      fc_group_name <- if (!is.null(sel_group) && sel_group %in% names(rv$de_data_std)) {
+        sel_group
+      } else {
+        names(rv$de_data_std)[1]
+      }
+      de_df <- rv$de_data_std[[fc_group_name]]
+      if (!is.null(de_df)) {
         matched <- de_df[toupper(de_df$gene) %in% pathway_genes_upper, , drop = FALSE]
         if (nrow(matched) > 0) {
-          fc_groups <- c(fc_groups, grp)
+          fc_groups <- fc_group_name
           for (r in seq_len(nrow(matched))) {
             gene_name <- matched$gene[r]
             fc_val <- matched$log2FC[r]
@@ -8114,7 +8143,7 @@ output$l1_net_heatmap <- renderPlotly({
               log2FC = round(fc_val, 4),
               padj = if (!is.null(matched$padj) && !is.na(matched$padj[r])) matched$padj[r] else NULL,
               direction = if (fc_val > 0) "UP" else "DOWN",
-              group = grp
+              group = fc_group_name
             )
             # Supplement de_up/de_down from standardized DE data
             # (catches genes in pathways that didn't pass filtering thresholds)
@@ -8131,14 +8160,16 @@ output$l1_net_heatmap <- renderPlotly({
     # Compute 3-stage filtering status for this pathway
     stage_data <- NULL
     if (isTRUE(rv$analysis_complete) && !is.null(rv$combined_all)) {
-      df <- rv$combined_all[rv$combined_all$pathway == info$name, , drop = FALSE]
+      # Filter by pathway AND selected group for stage data
+      df <- rv$combined_all[rv$combined_all$pathway == info$name &
+                            rv$combined_all$group == sel_group, , drop = FALSE]
       n_pw_genes <- length(genes)
       agr_floor <- if (!is.null(input$expert_agr_floor)) input$expert_agr_floor else 0.2
       afc_floor <- if (!is.null(input$expert_afc_floor)) input$expert_afc_floor else 0.5
       pctl <- if (!is.null(input$afc_percentile)) input$afc_percentile else 75
 
       if (nrow(df) > 0) {
-        # Use first group's row for display
+        # Use selected group's row for display
         row <- df[1, , drop = FALSE]
         pw_agr <- if ("agr" %in% names(row)) round(row$agr, 3) else NA
         pw_afc <- if ("afc" %in% names(row)) round(row$afc, 3) else NA
