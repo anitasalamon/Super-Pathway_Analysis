@@ -252,13 +252,18 @@ compute_gene_concordance <- function(pathway_data, de_data_std, group_x, group_y
     # Union of genes from both groups (case-insensitive)
     genes_x_upper <- toupper(genes_x)
     genes_y_upper <- toupper(genes_y)
-    all_genes <- union(genes_x_upper, genes_y_upper)
+    all_genes_upper <- union(genes_x_upper, genes_y_upper)
 
-    if (length(all_genes) == 0) next
+    if (length(all_genes_upper) == 0) next
+
+    # Build case-preserving lookup: prefer original case from group_x, fall back to group_y
+    case_map <- stats::setNames(genes_y, genes_y_upper)  # y first so x overwrites
+    case_map[genes_x_upper] <- genes_x                    # x takes priority
+    all_genes_display <- unname(case_map[all_genes_upper])
 
     # Look up fold changes; genes missing from a group get FC = 0
-    fc_g1 <- ifelse(all_genes %in% names(fc_lookup_x), fc_lookup_x[all_genes], 0)
-    fc_g2 <- ifelse(all_genes %in% names(fc_lookup_y), fc_lookup_y[all_genes], 0)
+    fc_g1 <- ifelse(all_genes_upper %in% names(fc_lookup_x), fc_lookup_x[all_genes_upper], 0)
+    fc_g2 <- ifelse(all_genes_upper %in% names(fc_lookup_y), fc_lookup_y[all_genes_upper], 0)
 
     # GCS = (FC_G1 * FC_G2) / (1 + abs(FC_G1 - FC_G2))
     gcs <- (fc_g1 * fc_g2) / (1 + abs(fc_g1 - fc_g2))
@@ -278,7 +283,7 @@ compute_gene_concordance <- function(pathway_data, de_data_std, group_x, group_y
       pathway = pw,
       super_pathway = sp,
       sub_pathway = sub,
-      gene = all_genes,
+      gene = all_genes_display,
       fc_g1 = as.numeric(fc_g1),
       fc_g2 = as.numeric(fc_g2),
       gcs = as.numeric(gcs),
@@ -453,16 +458,14 @@ get_gene_concordance_detail <- function(gene_concordance, pathway_name) {
 
 #' Format Gene Concordance Data for CSV Export
 #'
-#' Produces a Prism-ready data frame with pathway-level and gene-level data.
+#' Gene-level export only — summary rows are omitted to keep the CSV sortable in Excel.
 #'
 #' @param gene_concordance Data frame from compute_gene_concordance()
-#' @param aggregated Data frame from aggregate_gene_concordance()
 #' @param group_x Name of group 1
 #' @param group_y Name of group 2
 #' @return Data frame ready for write.csv()
 #' @export
-format_concordance_export <- function(gene_concordance, aggregated, group_x, group_y) {
-  # Gene-level export
+format_concordance_export <- function(gene_concordance, group_x, group_y) {
   gene_export <- gene_concordance %>%
     dplyr::arrange(pathway, dplyr::desc(gcs)) %>%
     dplyr::select(
@@ -479,26 +482,5 @@ format_concordance_export <- function(gene_concordance, aggregated, group_x, gro
   names(gene_export)[names(gene_export) == "fc_g1"] <- paste0("log2FC_", group_x)
   names(gene_export)[names(gene_export) == "fc_g2"] <- paste0("log2FC_", group_y)
 
-  # Append pathway summary as trailing rows
-  n_cols <- ncol(gene_export)
-  sep_row <- as.data.frame(matrix("", nrow = 1, ncol = n_cols), stringsAsFactors = FALSE)
-  names(sep_row) <- names(gene_export)
-  sep_row[[1]] <- "--- Pathway Summary (PGCS) ---"
-
-  summary_rows <- lapply(seq_len(nrow(aggregated)), function(i) {
-    row <- as.data.frame(matrix("", nrow = 1, ncol = n_cols), stringsAsFactors = FALSE)
-    names(row) <- names(gene_export)
-    row[[1]] <- aggregated$pathway[i]
-    row[[2]] <- aggregated$super_pathway[i]
-    row[[3]] <- aggregated$sub_pathway[i]
-    row[[4]] <- paste0("n_shared=", aggregated$n_shared_genes[i],
-                       " n_unique=", aggregated$n_unique[i])
-    row[[5]] <- paste0("mean_GCS=", round(aggregated$pgcs_mean[i], 4))
-    row[[6]] <- paste0("median_GCS=", round(aggregated$pgcs_median[i], 4))
-    row[[7]] <- paste0("concordant=", round(aggregated$pct_concordant[i] * 100, 1),
-                       "% overlap=", round(aggregated$gene_overlap[i] * 100, 1), "%")
-    row
-  })
-
-  rbind(gene_export, sep_row, do.call(rbind, summary_rows))
+  gene_export
 }

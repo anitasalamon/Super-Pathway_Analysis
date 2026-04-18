@@ -7180,8 +7180,7 @@ output$l1_net_heatmap <- renderPlotly({
     },
     content = function(file) {
       gc <- cc_gene_concordance()
-      agg <- cc_pgcs_data()
-      export_df <- format_concordance_export(gc, agg, input$cc_group_x, input$cc_group_y)
+      export_df <- format_concordance_export(gc, input$cc_group_x, input$cc_group_y)
       utils::write.csv(export_df, file, row.names = FALSE)
     }
   )
