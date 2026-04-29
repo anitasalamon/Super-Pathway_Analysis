@@ -41,3 +41,12 @@ Untitled
 image.png
 image\ copy*.png
 
+# Validation/analysis artifacts at repo root (DE inputs and exported results)
+Gene_*.csv
+*_filtered_results.csv
+*_SuperPathway_Filtered_Results_*.csv
+duplicate_genes_in_DE_input.csv
+
+# npm lockfile — author's existing convention is to not commit it
+frontend/package-lock.json
+

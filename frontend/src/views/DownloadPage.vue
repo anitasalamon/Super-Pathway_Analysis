@@ -103,14 +103,14 @@ const downloadIcon = 'M13.75 7h-3v5.296l1.943-2.048a.75.75 0 011.114 1.004l-3.25
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
                   class="flex items-start gap-3 p-3 rounded-lg border border-slate-200 hover:border-blue-300 hover:bg-blue-50/50 transition-colors text-left"
-                  @click="downloadCsv(data.summary_filtered, `${group}_filtered_results.csv`)"
+                  @click="downloadCsv(store.getFilteredData(data.summary_filtered), `${group}_filtered_results.csv`)"
                 >
                   <svg class="w-5 h-5 mt-0.5 text-blue-500 flex-shrink-0" viewBox="0 0 20 20" fill="currentColor">
                     <path :d="downloadIcon" />
                   </svg>
                   <div>
                     <div class="text-sm font-medium text-slate-800">Filtered Results (CSV)</div>
-                    <div class="text-xs text-slate-500">Pathways passing all significance thresholds</div>
+                    <div class="text-xs text-slate-500">Pathways passing the live Stage 2 + Stage 3 filters shown in the app</div>
                   </div>
                 </button>
 
