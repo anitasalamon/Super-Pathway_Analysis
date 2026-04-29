@@ -6,7 +6,10 @@ const store = useAnalysisStore()
 
 <template>
   <div class="space-y-3">
-    <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Defaults for new uploads</p>
+    <div class="space-y-0.5">
+      <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Default settings</p>
+      <p class="text-[11px] text-slate-400">Applied to new uploads and to any pending file marked "Using defaults".</p>
+    </div>
     <div class="grid grid-cols-2 gap-3">
       <!-- Species -->
       <div>

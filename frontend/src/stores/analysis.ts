@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import type { FileQueueItem, AnalysisData, PathwaySummaryRow, LogEntry } from '@/types'
 import * as analysisApi from '@/api/analysis'
 import { parseFilePreview } from '@/utils/filePreview'
@@ -67,6 +67,7 @@ export const useAnalysisStore = defineStore('analysis', () => {
       ranSpecies: null,
       ranVersion: null,
       previewData: null,
+      usingDefaults: true,
     }
     queue.value.push(item)
     addLogEntry('info', `File added: ${file.name}`)
@@ -82,8 +83,36 @@ export const useAnalysisStore = defineStore('analysis', () => {
     settings: Partial<Pick<FileQueueItem, 'species' | 'reactomeVer' | 'padjThresh' | 'groupName'>>
   ) {
     const item = queue.value.find(f => f.id === id)
-    if (item) Object.assign(item, settings)
+    if (!item) return
+    Object.assign(item, settings)
+    // Editing species/reactomeVer/padjThresh detaches this file from live defaults.
+    // groupName is per-file by nature (derived from filename) — does not affect the flag.
+    if ('species' in settings || 'reactomeVer' in settings || 'padjThresh' in settings) {
+      item.usingDefaults = false
+    }
   }
+
+  // Re-link a file to live defaults and re-apply current default values.
+  function resetFileToDefaults(id: string) {
+    const item = queue.value.find(f => f.id === id)
+    if (!item) return
+    item.species = defaultSpecies.value
+    item.reactomeVer = defaultReactomeVer.value
+    item.padjThresh = defaultPadjThresh.value
+    item.usingDefaults = true
+  }
+
+  // Propagate default changes to any pending file still using defaults.
+  // Files that already ran (or are running) keep the settings they ran with.
+  watch([defaultSpecies, defaultReactomeVer, defaultPadjThresh], () => {
+    for (const item of queue.value) {
+      if (item.status !== 'pending') continue
+      if (!item.usingDefaults) continue
+      item.species = defaultSpecies.value
+      item.reactomeVer = defaultReactomeVer.value
+      item.padjThresh = defaultPadjThresh.value
+    }
+  })
 
   function removeFile(id: string) {
     queue.value = queue.value.filter(f => f.id !== id)
@@ -242,6 +271,7 @@ export const useAnalysisStore = defineStore('analysis', () => {
     addFile,
     addLogEntry,
     updateFileSettings,
+    resetFileToDefaults,
     removeFile,
     runFile,
     runAll,

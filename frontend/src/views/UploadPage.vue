@@ -37,8 +37,8 @@ const hasFiles = computed(() => analysis.queue.length > 0)
 
     <!-- Two-column layout -->
     <div class="grid grid-cols-12 gap-6">
-      <!-- LEFT column -->
-      <div class="col-span-12 lg:col-span-5 space-y-5">
+      <!-- LEFT column (wider — this is the active workspace) -->
+      <div class="col-span-12 lg:col-span-7 space-y-5">
         <!-- Upload card -->
         <div class="card p-5 space-y-5">
           <FileUploader @files-added="(files: File[]) => files.forEach(f => analysis.addFile(f))" />
@@ -59,8 +59,8 @@ const hasFiles = computed(() => analysis.queue.length > 0)
         <FileQueue v-if="hasFiles" />
       </div>
 
-      <!-- RIGHT column -->
-      <div class="col-span-12 lg:col-span-7 space-y-5">
+      <!-- RIGHT column (reference panels — narrower) -->
+      <div class="col-span-12 lg:col-span-5 space-y-5">
         <ExpectedFileFormat />
         <AnalysisLog />
       </div>

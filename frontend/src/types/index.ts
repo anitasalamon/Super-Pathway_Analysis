@@ -156,6 +156,9 @@ export interface FileQueueItem {
   ranSpecies: string | null
   ranVersion: string | null
   previewData: Record<string, string>[] | null
+  // True while this file follows the global default settings. Flips to false
+  // the moment the user edits species/reactomeVer/padjThresh on this row.
+  usingDefaults: boolean
 }
 
 export interface LogEntry {

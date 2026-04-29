@@ -69,13 +69,35 @@ function rerun() {
 
       <!-- File info -->
       <div class="flex-1 min-w-0">
-        <div class="flex items-center gap-2 mb-2">
+        <div class="flex items-center gap-2 mb-2 flex-wrap">
           <h3 class="text-sm font-medium text-slate-900 truncate">{{ item.filename }}</h3>
           <span class="text-xs text-slate-500">{{ statusLabel }}</span>
+          <!-- Defaults / custom badge -->
+          <span
+            v-if="item.usingDefaults"
+            class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 font-medium"
+            title="Settings follow the global Defaults panel above. Editing any setting will detach this file."
+          >Using defaults</span>
+          <button
+            v-else-if="item.status === 'pending'"
+            class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 font-medium hover:bg-amber-200 transition-colors flex items-center gap-1"
+            title="This file has custom settings. Click to reset to current defaults."
+            @click="analysis.resetFileToDefaults(item.id)"
+          >
+            <svg class="w-2.5 h-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+            </svg>
+            Custom · reset
+          </button>
+          <span
+            v-else
+            class="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-600 font-medium"
+            title="This file used custom settings (not the current defaults)."
+          >Custom</span>
         </div>
 
         <!-- Settings (editable when pending or complete) -->
-        <div v-if="item.status === 'pending' || item.status === 'complete'" class="grid grid-cols-4 gap-3">
+        <div v-if="item.status === 'pending' || item.status === 'complete'" class="grid grid-cols-2 xl:grid-cols-4 gap-3">
           <div>
             <label class="text-xs text-slate-500">Species</label>
             <select
