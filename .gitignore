@@ -32,3 +32,12 @@ frontend/dist/
 
 # Docker
 pgdata_v2/
+
+# Personal notes (symlink kept locally, not tracked)
+career_plan.md
+Untitled
+
+# Session screenshots (paste artifacts, not source)
+image.png
+image\ copy*.png
+
