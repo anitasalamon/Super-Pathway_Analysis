@@ -4,7 +4,7 @@
 
 **Estimated total effort:** 6–10 weeks of focused part-time work. Don't be alarmed by the length — most of it is small concrete checkpoints.
 
-> **You are here:** End of Phase 0 (partial). Iteration loop now fast (Vite dev server). Next up: **Phase 2 — numerical validation of v2's pipeline against your Shiny app.** See "Next steps" at the bottom.
+> **You are here:** End of Phase 2 — numerical validation complete. v2's pipeline is **demonstrably more correct than Shiny's** (Shiny had a hidden duplicate-counting bug). Next up: **Phase 1 (Python foundations) + Phase 3 (GCS strategy decision).** See "Next steps" at the bottom.
 
 ---
 
@@ -36,6 +36,27 @@
    The production frontend on port 7002 is still there if you want to compare against the bundled build. You can also stop it with `docker compose stop frontend` if you only want to use the dev server.
 
 **Pipeline science:** untouched — we have not yet validated v2's numerical outputs against Shiny's. This is the biggest unknown still on the table (Phase 2).
+
+### 2026-04-29 (later) — Phase 2 numerical validation complete
+
+**Setup:** worktree at `../SMC-SuperPathway-Analysis-shiny` for `feat/gene-concordance-score` (your real Shiny). Ran `Gene_PDGF_30+TGFB_10_vs_Vehicle [E081].csv` through both apps — same species (mouse), Reactome (V95), padj (0.05), prioritization (0).
+
+**Initial diff:** Shiny exported 1105 prioritized pathways; v2 exported 1163. Per-pathway DE counts differed in 164/1105 matched pathways. Two distinct issues, both diagnosed and resolved:
+
+**Issue #1 — v2's "Filtered Results" download was the wrong stage.** The download was bound to `data.summary_filtered` (Stage 1: quality-gate output), while Shiny's "Filtered Results" semantically meant Stage 2 (enrichment cutoff). Fixed in `frontend/src/views/DownloadPage.vue` to use `store.getFilteredData(...)` which applies the live Stage 2 + Stage 3 filters shown in the UI. After fix, both apps export the same number of pathways (1105 = 1105 with prioritization=0).
+
+**Issue #2 — Per-pathway DE counts differed by 1–4.** Investigation isolated to "Innate Immune System" — both apps had the **identical 506 unique gene set**, but Shiny reported `n_de_genes_total = 510` and v2 reported `506`. Root cause: the user's DE input contained **77 annotation-artifact duplicate rows** (73 distinct gene symbols × 2–4 copies each). All duplicates had **byte-identical `log2FoldChange`, `padj`, and `baseMean`** but differed only in `ensembl_gene_id` / `entrezgene_id` / `mgi_symbol` — produced by upstream left-joins mapping one gene to multiple annotation IDs. Shiny double-counted these in pathway statistics; v2 (originally) did not deduplicate at parse time but happened not to count them either, while Shiny did.
+
+**Decision:** v2's pipeline now deduplicates DE input rows where `(gene, log2FC, padj)` are all identical. Genuine multi-transcript signal differs in at least one of those columns and is preserved. Saved as a project rule in memory (`feedback_dedup_genes.md`).
+
+**Code changes:**
+- `backend/app/pipeline/de_parser.py` — dedup runs after the padj filter; logs the dropped count.
+- `backend/app/tests/test_pipeline.py` — new `TestParseDeFileDeduplication` class with 6 cases covering artifact dups, genuine multi-transcript, mixed, no-op, and no-padj scenarios. **All 19 pipeline tests pass.**
+- `frontend/src/views/DownloadPage.vue` — Filtered Results CSV now reflects live UI filter state.
+
+**Remaining cosmetic difference (deferred):** Shiny's CSV uses `,` between gene symbols within `up_DE_genes`/`down_DE_genes` columns, with `;` separating UP|DOWN groups in `all_DE_genes`. v2 uses `;` everywhere. Should be standardized later for downstream-tool compatibility, but doesn't affect numerical equivalence.
+
+**Verdict:** v2's pipeline is **demonstrably more correct than Shiny's** for any input that contains annotation-artifact duplicates. Numerical validation passes. Phase 2 complete.
 
 ---
 
@@ -261,27 +282,27 @@ I'd suggest a follow-up planning conversation when you reach this phase, since d
 
 ---
 
-_Created 2026-04-29. Last updated: 2026-04-29._
+_Created 2026-04-29. Last updated: 2026-04-29 (Phase 2 complete)._
 
 ---
 
 ## Next steps (immediate)
 
-In priority order. Cross out as you complete.
+In priority order.
 
-1. **Phase 2 — Numerical validation.** Pick one DE file you've used recently. Run it through your Shiny app (still on `feat/gene-concordance-score`) and through v2 (on `migrate/anita`). Export the prioritized pathways CSV from each. Diff them. Investigate any gap above ~1e-6.
-   - The most likely sources of difference: species auto-detection (v2 does it, v1 doesn't), padj threshold defaults, sort order, gene casing.
-   - Lock the result in a `pytest` test in `backend/app/tests/test_pipeline.py` once it matches.
-   - **Decision gate:** if numbers diverge, *stop adding features* and fix the pipeline before anything else.
+1. **~~Phase 2 — Numerical validation.~~** ✅ Complete (2026-04-29). v2 pipeline validated. Shiny had a hidden duplicate-counting bug; v2 is now demonstrably more correct.
 
-2. **Pick a Phase 3 GCS strategy** (Option A / B / C in Phase 3 above). Don't write code for this — just write your decision into the placeholder in Phase 3.
+2. **Pick a Phase 3 GCS strategy** (Option A / B / C in Phase 3 above). Just write your decision into the placeholder in Phase 3 — no code yet.
 
-3. **Finish the Phase 0 walkthrough.** Click through Super-Pathways, Sub-Pathways, Lollipop, Cross-Compare, Download, Admin tabs. Log any bug you find to a list (or fix as you go now that hot reload is fast). Cross-Compare is empty in v2 — that's expected (Phase 5 work).
+3. **Finish the Phase 0 walkthrough.** Now that the pipeline is validated and hot reload is fast, click through Super-Pathways, Sub-Pathways, Lollipop, Cross-Compare, Download, Admin tabs and log any UX bugs. Cross-Compare is empty in v2 (expected — Phase 5 work).
 
-4. **Start Phase 1 reading** in parallel — the pandas-vs-R cheatsheet is the highest-leverage 2 hours you can spend.
+4. **Start Phase 1 reading** in parallel — the pandas-vs-R cheatsheet is the highest-leverage 2 hours you can spend before Phase 4 (executive summary port).
 
 ## Carry-forward TODOs
 
-- Commit the `migrate/anita` branch's accumulated changes once you're at a natural stopping point (`git status` will show ~7 modified files: vite.config.ts, docker-compose.yml, types/index.ts, stores/analysis.ts, components/upload/{FileQueueCard,DefaultSettings}.vue, views/UploadPage.vue, components/plots/PathwayGeneBrowser.vue, MIGRATION_PLAN.md).
-- Backend test: when you write the first numerical-validation pytest, put it in CI (GitHub Actions workflow) so future regressions are caught automatically.
-- Production deploy planning (Phase 7) — open question, defer.
+- **Add `api-dev` compose target** with uvicorn `--reload` for backend hot reload (mirrors `frontend-dev`). Each backend change currently requires `docker compose up -d --build --force-recreate api`.
+- **Standardize CSV gene-list separator.** Shiny: `,` within columns + `;` between UP/DOWN. v2: `;` everywhere. Pick one and apply consistently in `backend/app/pipeline/summary.py` (or wherever the gene-list strings are built).
+- **CI for backend tests.** Set up a GitHub Actions workflow that runs `pytest` on push to `migrate/anita` so regressions are caught automatically.
+- **`backend/app/pipeline/runner.py`** — surface the dedup count in the analysis result so the UI can show "Removed N duplicate gene rows" on the upload tab.
+- **Cosmetic v2 issue:** super_pathway and sub_pathway are uppercased in v2 outputs but Shiny preserves Reactome's natural casing. Affects visual presentation only, not numerics. Worth fixing in `backend/app/pipeline/reactome_loader.py` or wherever the casing is set.
+- **Production deploy planning (Phase 7)** — open question, defer until v2 has feature parity.

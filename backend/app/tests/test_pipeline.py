@@ -145,3 +145,74 @@ class TestFilters:
         assert quality_gate(df).empty
         assert stage2_filter(df).empty
         assert stage3_filter(df).empty
+
+
+class TestParseDeFileDeduplication:
+    """Phase 2 numerical validation (2026-04-29) found that v1 Shiny over-counted
+    duplicate gene rows produced by upstream annotation joins. The dedup rule:
+    drop rows where (gene, log2FC, padj) are all identical; keep the first.
+    Genuine multi-transcript signal differs in at least one of those columns.
+    """
+
+    def _write(self, tmp_path, rows):
+        path = tmp_path / "de.csv"
+        pd.DataFrame(rows).to_csv(path, index=False)
+        return path
+
+    def test_drops_annotation_artifact_duplicates(self, tmp_path):
+        # Same gene + identical statistics + different annotation IDs
+        path = self._write(tmp_path, [
+            {"gene": "Gnai3", "log2FoldChange": 0.56, "padj": 1e-10, "ensembl_gene_id": "ENSMUSG1"},
+            {"gene": "Gnai3", "log2FoldChange": 0.56, "padj": 1e-10, "ensembl_gene_id": "ENSMUSG2"},
+        ])
+        result = parse_de_file(path)
+        assert len(result) == 1
+        assert result.iloc[0]["gene"] == "Gnai3"
+
+    def test_keeps_genuine_multi_transcript_signal(self, tmp_path):
+        # Same gene symbol but log2FC differs: real biological variation
+        path = self._write(tmp_path, [
+            {"gene": "Foxp1", "log2FoldChange": 1.5, "padj": 0.001},
+            {"gene": "Foxp1", "log2FoldChange": -0.8, "padj": 0.01},
+        ])
+        result = parse_de_file(path)
+        assert len(result) == 2
+
+    def test_keeps_when_padj_differs(self, tmp_path):
+        # Same gene + same log2FC but different padj: rare, but kept
+        path = self._write(tmp_path, [
+            {"gene": "Acta2", "log2FoldChange": 2.0, "padj": 0.001},
+            {"gene": "Acta2", "log2FoldChange": 2.0, "padj": 0.01},
+        ])
+        result = parse_de_file(path)
+        assert len(result) == 2
+
+    def test_mixed_artifact_and_real_duplicates(self, tmp_path):
+        # 3 rows for one gene: 2 are identical (artifact), 1 differs
+        path = self._write(tmp_path, [
+            {"gene": "Il6", "log2FoldChange": 1.2, "padj": 0.005},  # kept
+            {"gene": "Il6", "log2FoldChange": 1.2, "padj": 0.005},  # dropped (artifact dup)
+            {"gene": "Il6", "log2FoldChange": 0.7, "padj": 0.02},   # kept (different log2FC)
+        ])
+        result = parse_de_file(path)
+        assert len(result) == 2
+        assert sorted(result["log2FC"].tolist()) == [0.7, 1.2]
+
+    def test_dedup_is_silent_when_no_duplicates(self, tmp_path):
+        path = self._write(tmp_path, [
+            {"gene": "Gene1", "log2FoldChange": 1.0, "padj": 0.01},
+            {"gene": "Gene2", "log2FoldChange": 2.0, "padj": 0.02},
+            {"gene": "Gene3", "log2FoldChange": -1.5, "padj": 0.001},
+        ])
+        result = parse_de_file(path)
+        assert len(result) == 3
+
+    def test_dedup_works_without_padj_column(self, tmp_path):
+        # No padj column -> dedup falls back to (gene, log2FC) only
+        path = self._write(tmp_path, [
+            {"gene": "Tnf", "log2FoldChange": 1.5},
+            {"gene": "Tnf", "log2FoldChange": 1.5},
+            {"gene": "Tnf", "log2FoldChange": 0.5},
+        ])
+        result = parse_de_file(path)
+        assert len(result) == 2

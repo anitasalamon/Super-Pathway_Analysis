@@ -130,6 +130,21 @@ def parse_de_file(
             padj_thresh, before, len(result),
         )
 
+    # Drop annotation-artifact duplicates: same gene symbol with identical
+    # log2FoldChange AND padj almost certainly comes from a left-join in the
+    # upstream DE pipeline mapping one gene to multiple Ensembl/Entrez IDs.
+    # Genuine multi-transcript DE results would have at least one differing
+    # statistic, so we deduplicate only on exact triplet matches.
+    dedup_cols = ["gene", "log2FC"] + (["padj"] if "padj" in result.columns else [])
+    before_dedup = len(result)
+    result = result.drop_duplicates(subset=dedup_cols, keep="first")
+    n_dropped = before_dedup - len(result)
+    if n_dropped > 0:
+        logger.info(
+            "Removed %d duplicate gene rows (identical symbol + log2FC + padj): %d -> %d",
+            n_dropped, before_dedup, len(result),
+        )
+
     result = result.reset_index(drop=True)
     logger.info(
         "Parsed %d DE genes from %s (group: %s)",
