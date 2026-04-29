@@ -205,9 +205,40 @@ function collapseAll() {
 function selectPathway(call: TreeCAll, p1Name: string, c1Name: string) {
   selectedPathway.value = call.name
 
-  // Find the matching row from qcData (or broader data)
-  const row = call.row || qcData.value.find(r => r.pathway === call.name) || null
+  // Find the matching row: enriched data first, then unfiltered summary, then synthesize a stub
+  // so that pathways which had no DE genes still display their identity in the right panel.
+  const row =
+    call.row
+    || qcData.value.find(r => r.pathway === call.name)
+    || store.activeResults?.summary_all?.find((r: PathwaySummaryRow) => r.pathway === call.name)
+    || synthesizePathwayStub(call, p1Name, c1Name)
   detailPathway.value = row
+}
+
+// Build a placeholder row for pathways that have no enrichment data (no DE genes in user's set).
+// Only the identity fields are meaningful; the template hides enrichment metrics for these rows.
+function synthesizePathwayStub(call: TreeCAll, p1Name: string, c1Name: string): PathwaySummaryRow {
+  return {
+    group: '—',
+    pathway: call.name,
+    super_pathway: p1Name,
+    sub_pathway: c1Name,
+    n_de_genes_up: 0,
+    n_de_genes_down: 0,
+    n_de_genes_total: 0,
+    n_pathway_genes: call.genes,
+    gene_ratio: 0,
+    gene_ratio_up: 0,
+    gene_ratio_down: 0,
+    afc: 0,
+    afc_up: null,
+    afc_down: null,
+    agr: 0,
+    pis: null,
+    up_DE_genes: null,
+    down_DE_genes: null,
+    all_DE_genes: null,
+  }
 }
 
 function closeDetail() {
@@ -385,9 +416,9 @@ defineExpose({ expandToPathway })
     </div>
 
     <!-- Split layout: Tree + Detail -->
-    <div class="flex gap-4" style="min-height: 500px;">
+    <div class="flex gap-4">
       <!-- Tree panel -->
-      <div class="flex-1 border border-slate-200 rounded-xl bg-white overflow-y-auto" style="max-height: 700px;">
+      <div class="flex-1 border border-slate-200 rounded-xl bg-white overflow-y-auto" style="height: calc(100vh - 360px); min-height: 480px;">
         <div v-if="tree.length === 0" class="p-8 text-center text-sm text-slate-400">
           No hierarchy data available. Run an analysis first.
         </div>
@@ -463,7 +494,7 @@ defineExpose({ expandToPathway })
       </div>
 
       <!-- Detail panel -->
-      <div class="w-[380px] flex-shrink-0 border border-slate-200 rounded-xl bg-white overflow-y-auto" style="max-height: 700px;">
+      <div class="w-[380px] flex-shrink-0 border border-slate-200 rounded-xl bg-white overflow-y-auto" style="height: calc(100vh - 360px); min-height: 480px;">
         <!-- Empty state -->
         <div v-if="!detailPathway" class="flex flex-col items-center justify-center h-full p-8 text-center">
           <svg class="w-10 h-10 text-slate-200 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1">
@@ -508,8 +539,14 @@ defineExpose({ expandToPathway })
             </div>
           </div>
 
-          <!-- Enrichment metrics -->
-          <div class="space-y-1.5">
+          <!-- No-DE notice (pathway not enriched in user's DE set) -->
+          <div v-if="detailPathway.n_de_genes_total === 0" class="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-xs text-amber-800">
+            <div class="font-medium mb-0.5">No DE genes in this pathway</div>
+            <div class="text-[11px] text-amber-700">This pathway is in the Reactome hierarchy but none of its genes were differentially expressed in your dataset, so it has no enrichment metrics.</div>
+          </div>
+
+          <!-- Enrichment metrics (hidden when there are no DE genes — they would all be zero) -->
+          <div v-if="detailPathway.n_de_genes_total > 0" class="space-y-1.5">
             <h4 class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Enrichment Metrics</h4>
             <div class="grid grid-cols-2 gap-2 text-xs">
               <div class="bg-slate-50 rounded px-2.5 py-2">
@@ -543,8 +580,8 @@ defineExpose({ expandToPathway })
             </div>
           </div>
 
-          <!-- 3-Stage filter status -->
-          <div class="space-y-1.5">
+          <!-- 3-Stage filter status (only meaningful when enrichment data exists) -->
+          <div v-if="detailPathway.n_de_genes_total > 0" class="space-y-1.5">
             <h4 class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Filter Stages</h4>
             <div class="space-y-1">
               <div
@@ -597,8 +634,8 @@ defineExpose({ expandToPathway })
             </div>
           </div>
 
-          <!-- Group info -->
-          <div class="text-[10px] text-slate-400 pt-2 border-t border-slate-100">
+          <!-- Group info (hidden for synthesized stubs where group is '—') -->
+          <div v-if="detailPathway.group !== '—'" class="text-[10px] text-slate-400 pt-2 border-t border-slate-100">
             Group: {{ detailPathway.group }}
           </div>
         </div>
