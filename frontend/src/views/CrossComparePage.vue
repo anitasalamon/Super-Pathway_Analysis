@@ -273,12 +273,28 @@ function renderScatter() {
       bgcolor: 'rgba(255,255,255,0.9)',
       bordercolor: '#e2e8f0',
       borderwidth: 1,
-      itemclick: 'toggle' as const,
-      itemdoubleclick: 'toggleothers' as const,
     },
   }
 
   Plotly.newPlot(plotDiv.value, [diagonal, ...traces], layout, { responsive: true })
+
+  // Click an SP in the legend → isolate that SP (sets focusSp). Returning
+  // false suppresses Plotly's default click-to-hide behavior so a single
+  // click acts like the toolbar's Focus dropdown.
+  ;(plotDiv.value as any).on('plotly_legendclick', (ev: any) => {
+    if (colorBy.value !== 'super-pathway') return true
+    const name = ev?.data?.[ev.curveNumber]?.name
+    if (typeof name === 'string' && name) {
+      // If they re-click the already-focused SP, clear the filter.
+      focusSp.value = focusSp.value === name ? '' : name
+    }
+    return false
+  })
+  // Double-click anywhere in the legend → clear the focus filter.
+  ;(plotDiv.value as any).on('plotly_legenddoubleclick', () => {
+    focusSp.value = ''
+    return false
+  })
 }
 
 function renderBarChart() {
@@ -436,7 +452,7 @@ function exportPng() {
         <div ref="plotDiv" class="w-full h-[600px]" />
       </div>
       <p class="mt-1 text-[11px] text-slate-400 px-1">
-        Click a legend entry to hide that super-pathway · double-click to isolate it · double-click again to reset.
+        Click a super-pathway in the legend to isolate it · click it again (or double-click anywhere in the legend) to reset · or use the Focus dropdown above.
       </p>
 
       <!-- Loading / error -->
