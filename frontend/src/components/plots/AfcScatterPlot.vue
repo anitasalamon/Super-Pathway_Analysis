@@ -27,14 +27,15 @@ const emit = defineEmits<{
 
 const plotDiv = ref<HTMLDivElement>()
 
-// Grow the wrapper height to match the legend size so the scatter area
-// itself stays a usable ~500 px regardless of how many super-pathways are
-// drawn in the legend below.
+// Grow the wrapper height with the legend size, but adaptively: when the
+// user has narrowed to a single super-pathway the plot area can shrink too,
+// otherwise the wrapper sits too tall and overlaps content below it.
 const plotHeight = computed(() => {
-  const sps = new Set(props.prioritizedData.map(r => r.super_pathway))
-  const rows = Math.ceil(sps.size / 4)
-  // 500 px plot area + 50 top margin + 110 base bottom margin + 20 px per legend row.
-  return 500 + 50 + 110 + rows * 20
+  const nSps = new Set(props.prioritizedData.map(r => r.super_pathway)).size
+  const rows = Math.ceil(Math.max(nSps, 1) / 4)
+  const plotArea = nSps <= 1 ? 380 : nSps <= 5 ? 440 : 500
+  // plotArea + top margin + base bottom margin + per-legend-row growth.
+  return plotArea + 50 + 80 + rows * 18
 })
 
 // Categorical palette for super-pathways
@@ -250,7 +251,7 @@ function render() {
       // size used in the prioritized layer (which scales with #DE genes).
       itemsizing: 'constant' as const,
     },
-    margin: { t: 50, r: 30, b: 110 + Math.ceil(nLegendItems / 4) * 20, l: 70 },
+    margin: { t: 50, r: 30, b: 80 + Math.ceil(Math.max(nLegendItems, 1) / 4) * 18, l: 70 },
     dragmode: 'select' as const,
     shapes,
   }

@@ -161,14 +161,15 @@ const availableSps = computed(() => {
   return Array.from(new Set(comparisonData.value.map(r => r.superPathway))).sort()
 })
 
-// Grow the wrapper height to match the legend so the scatter area itself
-// stays ~550 px regardless of how many SPs land in the legend below.
+// Wrapper height grows with the legend, but adaptively: a single-SP focused
+// view doesn't need 550 px of plot area or it overlaps content below.
 const scatterHeight = computed(() => {
-  const traceCount = colorBy.value === 'super-pathway'
+  const nSps = colorBy.value === 'super-pathway'
     ? new Set(focusedComparisonData.value.map(r => r.superPathway)).size
     : 3
-  const rows = Math.ceil(Math.max(traceCount, 1) / 4)
-  return 550 + 50 + 110 + rows * 20
+  const rows = Math.ceil(Math.max(nSps, 1) / 4)
+  const plotArea = nSps <= 1 ? 400 : nSps <= 5 ? 470 : 550
+  return plotArea + 50 + 80 + rows * 18
 })
 
 // Apply the focusSp filter on top of comparisonData; this is what the scatter renders.
@@ -269,9 +270,9 @@ function renderScatter() {
     plot_bgcolor: '#ffffff',
     paper_bgcolor: '#ffffff',
     font: { family: 'Inter', size: 12, color: '#334155' },
-    // Reserve more bottom margin when the legend has many entries (Plotly
-    // wraps to multiple rows). Includes headroom for the x-axis title.
-    margin: { t: 50, r: 30, b: 110 + Math.ceil(nLegendItems / 4) * 20, l: 70 },
+    // Bottom margin scales with the number of wrapped legend rows; includes
+    // headroom for the x-axis title above the legend.
+    margin: { t: 50, r: 30, b: 80 + Math.ceil(Math.max(nLegendItems, 1) / 4) * 18, l: 70 },
     showlegend: true,
     legend: {
       orientation: 'h' as const,
