@@ -167,8 +167,23 @@ function render() {
     plot_bgcolor: '#ffffff',
     paper_bgcolor: '#ffffff',
     font: { family: 'Inter', size: 11, color: '#334155' },
-    margin: { t: 50, r: 30, b: 120, l: 70 },
-    legend: { x: 1, y: 1, xanchor: 'right' as const },
+    // Bottom margin holds the rotated SP labels (110 px) plus a 2-entry
+    // horizontal legend below them — consistent with the Cross-Compare and
+    // Pathway Change scatters' below-the-plot legend placement.
+    margin: { t: 50, r: 30, b: 170, l: 70 },
+    showlegend: true,
+    legend: {
+      orientation: 'h' as const,
+      x: 0.5,
+      xanchor: 'center' as const,
+      y: -0.32,
+      yanchor: 'top' as const,
+      font: { size: 10 },
+      bgcolor: 'rgba(255,255,255,0.9)',
+      bordercolor: '#e2e8f0',
+      borderwidth: 1,
+      itemsizing: 'constant' as const,
+    },
     // Zero line shape
     shapes: [{
       type: 'line',
@@ -207,5 +222,9 @@ defineExpose({ exportPng })
 </script>
 
 <template>
-  <div ref="plotDiv" class="w-full" :style="{ height: `${height}px` }" />
+  <div
+    ref="plotDiv"
+    class="w-full overflow-hidden"
+    :style="{ height: `${height}px` }"
+  />
 </template>

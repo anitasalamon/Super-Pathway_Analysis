@@ -23,7 +23,10 @@ const direction = ref<'all' | 'up' | 'down'>('all')
 
 // Display settings
 const showSettings = ref(false)
-const showValues = ref(true)
+// Default OFF — overlaid numeric labels on the strip plot crowd the chart
+// once you have more than ~20 pathways per super-pathway. Users can flip it
+// on from the Display Settings panel when they need exact values.
+const showValues = ref(false)
 const stripHeight = ref(600)
 const stripWidth = ref(1000)
 const heatmapHeight = ref(400)
