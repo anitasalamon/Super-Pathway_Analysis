@@ -1,10 +1,16 @@
 import client from './client'
 import type {
   AnalysisJob,
+  AnalysisListItem,
   AnalysisResults,
   CrossCompareResponse,
   GeneConcordanceResponse,
 } from '@/types'
+
+export async function listMyAnalyses(): Promise<AnalysisListItem[]> {
+  const { data } = await client.get<AnalysisListItem[]>('/analysis/me')
+  return data
+}
 
 export async function uploadFile(file: File): Promise<void> {
   const formData = new FormData()

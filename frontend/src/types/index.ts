@@ -66,6 +66,22 @@ export interface AnalysisJob {
   completed_at: string | null
 }
 
+export interface AnalysisListItem {
+  id: number
+  filename: string
+  group_name: string
+  species: string
+  reactome_ver: string
+  padj_thresh: number
+  status: 'pending' | 'running' | 'complete' | 'error'
+  n_pathways_quality_gate: number | null
+  n_pathways_stage2: number | null
+  n_input_genes_total: number | null
+  has_de_genes: boolean
+  created_at: string
+  completed_at: string | null
+}
+
 export interface AnalysisResults {
   id: number
   filename: string

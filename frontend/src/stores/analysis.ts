@@ -1,6 +1,12 @@
 import { defineStore } from 'pinia'
 import { ref, computed, watch } from 'vue'
-import type { FileQueueItem, AnalysisData, PathwaySummaryRow, LogEntry } from '@/types'
+import type {
+  FileQueueItem,
+  AnalysisData,
+  AnalysisListItem,
+  PathwaySummaryRow,
+  LogEntry,
+} from '@/types'
 import * as analysisApi from '@/api/analysis'
 import { parseFilePreview } from '@/utils/filePreview'
 
@@ -22,6 +28,14 @@ export const useAnalysisStore = defineStore('analysis', () => {
   const queue = ref<FileQueueItem[]>([])
   const combinedResults = ref<Map<string, AnalysisData>>(new Map())
   const logEntries = ref<LogEntry[]>([])
+  // Server-side analysis catalog (slim metadata). Populated by hydrateFromBackend()
+  // on app boot — backs the My Analyses page and lets the analysis pages survive
+  // a browser refresh by lazily loading a job's full results when the user opens it.
+  const availableJobs = ref<AnalysisListItem[]>([])
+  // Tracks which job IDs have been loaded into combinedResults so we don't refetch.
+  const loadedJobIds = ref<Set<number>>(new Set())
+  const hydrating = ref(false)
+  const hydrateError = ref<string | null>(null)
 
   // Defaults for new uploads
   const defaultSpecies = ref('human')
@@ -195,7 +209,50 @@ export const useAnalysisStore = defineStore('analysis', () => {
   function clearResults() {
     queue.value = []
     combinedResults.value.clear()
+    loadedJobIds.value.clear()
     selectedGroup.value = null
+  }
+
+  // ---------------------------------------------------------------------------
+  // Server-side hydration (state survives browser refresh)
+  // ---------------------------------------------------------------------------
+
+  /** Pull the catalog of the user's analysis jobs from the backend (no result_json). */
+  async function hydrateFromBackend(): Promise<void> {
+    hydrating.value = true
+    hydrateError.value = null
+    try {
+      availableJobs.value = await analysisApi.listMyAnalyses()
+    } catch (e: any) {
+      hydrateError.value = e?.response?.data?.detail || e?.message || 'Failed to load analyses'
+    } finally {
+      hydrating.value = false
+    }
+  }
+
+  /**
+   * Lazily load a single job's full results into combinedResults so the analysis
+   * pages can render it. Idempotent — re-calling for an already-loaded id is a no-op.
+   */
+  async function loadJobIntoStore(jobId: number): Promise<string | null> {
+    if (loadedJobIds.value.has(jobId)) {
+      const meta = availableJobs.value.find(j => j.id === jobId)
+      return meta?.group_name ?? null
+    }
+    const meta = availableJobs.value.find(j => j.id === jobId)
+    if (!meta || meta.status !== 'complete') return null
+
+    const full = await analysisApi.getJobResults(jobId)
+    if (!full.results) return null
+    combinedResults.value.set(meta.group_name, full.results)
+    loadedJobIds.value.add(jobId)
+    return meta.group_name
+  }
+
+  /** Bulk-hydrate every completed job. Used by "Load all" on My Analyses. */
+  async function loadAllCompletedIntoStore(): Promise<void> {
+    const completed = availableJobs.value.filter(j => j.status === 'complete')
+    await Promise.all(completed.map(j => loadJobIntoStore(j.id)))
   }
 
   /** Stage 2: AGR/AFC floor thresholds */
@@ -258,6 +315,10 @@ export const useAnalysisStore = defineStore('analysis', () => {
     queue,
     combinedResults,
     logEntries,
+    availableJobs,
+    loadedJobIds,
+    hydrating,
+    hydrateError,
     defaultSpecies,
     defaultReactomeVer,
     defaultPadjThresh,
@@ -280,5 +341,8 @@ export const useAnalysisStore = defineStore('analysis', () => {
     getPrioritizedData,
     getPercentileCutoffs,
     getFilteredData,
+    hydrateFromBackend,
+    loadJobIntoStore,
+    loadAllCompletedIntoStore,
   }
 })
