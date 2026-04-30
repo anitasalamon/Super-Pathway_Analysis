@@ -375,6 +375,47 @@ watch(() => props.navigateTo?.ts, () => {
   expandToPathway(pw.super_pathway, pw.sub_pathway, pw.pathway, pw)
 })
 
+// When the active group changes, re-resolve detailPathway against the new
+// group's data so the right-hand panel reflects the new condition's DE genes
+// and metrics. Without this, detailPathway stays frozen on the row captured
+// when the user first clicked the pathway, and the only way to refresh is to
+// click a different pathway and click back.
+watch(
+  () => store.selectedGroup,
+  () => {
+    if (!selectedPathway.value) return
+    const key = selectedPathway.value.toUpperCase()
+    const fresh =
+      qcData.value.find(r => r.pathway.toUpperCase() === key)
+      || store.activeResults?.summary_all?.find((r: PathwaySummaryRow) => r.pathway.toUpperCase() === key)
+    if (fresh) {
+      detailPathway.value = fresh
+    } else if (detailPathway.value) {
+      // Pathway exists in hierarchy but has no DE genes in the new group.
+      // Keep the identity fields, zero out the metrics so the panel shows the
+      // amber "No DE genes" notice for this group.
+      detailPathway.value = {
+        ...detailPathway.value,
+        group: '—',
+        n_de_genes_up: 0,
+        n_de_genes_down: 0,
+        n_de_genes_total: 0,
+        gene_ratio: 0,
+        gene_ratio_up: 0,
+        gene_ratio_down: 0,
+        afc: 0,
+        afc_up: null,
+        afc_down: null,
+        agr: 0,
+        pis: null,
+        up_DE_genes: null,
+        down_DE_genes: null,
+        all_DE_genes: null,
+      }
+    }
+  },
+)
+
 function blurSearch() {
   globalThis.setTimeout(() => { searchFocused.value = false }, 200)
 }
