@@ -4,7 +4,7 @@
 
 **Estimated total effort:** 6–10 weeks of focused part-time work. Don't be alarmed by the length — most of it is small concrete checkpoints.
 
-> **You are here:** **Phase 5 (Gene Concordance port) — complete.** All four PRs landed (backend pipeline, API endpoints, frontend panel, polish). Next is end-to-end verification with fresh analyses, then **Phase 6 (promote v2 to `main`)**. See "Next steps" at the bottom.
+> **You are here:** **Phase 5 (Gene Concordance port) — complete + post-Phase-5 polish.** All four PRs landed plus a round of UX tightening across Pathway Change, Super-Pathways, Sub-Pathways, and Cross-Compare (shared SP color palette, per-SP legend & filter affordances, hover side box, case-insensitive pathway lookups, group-switch refresh, plot-height math fixes). Next is end-to-end verification with fresh analyses, then **Phase 6 (promote v2 to `main`)**. See "Next steps" at the bottom.
 
 ---
 
@@ -291,7 +291,7 @@ I'd suggest a follow-up planning conversation when you reach this phase, since d
 
 ---
 
-_Created 2026-04-29. Last updated: 2026-04-29 (Phase 2 complete)._
+_Created 2026-04-29. Last updated: 2026-04-30 (Phase 5 + post-Phase-5 polish complete)._
 
 ---
 
@@ -313,21 +313,32 @@ In priority order.
    - ✅ PR 3: Gene Concordance frontend panel (`GeneConcordancePanel.vue`) + super-pathway summary cards, lollipop, gene table, CSV export
    - ✅ PR 4: Cross-compare polish — wired `/cross-compare` into `CrossComparePage.vue` (Lin's CCC + per-SP correlations, backend top-differences), added Cross-Compare CSV download button, improved 1-of-2-groups empty state
 
-6. **End-to-end verification (next).** Run two fresh analyses through the v2 dev server, switch to Cross-Compare, and confirm:
-   - Pearson r and Lin's CCC populate in the Summary panel
-   - Per-super-pathway correlation table appears with sane numbers
-   - Both CSV download buttons (cross-compare + gene-concordance) return well-formed files
-   - 1-of-2 empty state shows the correct group name
+6. **~~Post-Phase-5 polish (2026-04-30).~~** ✅ Done. A pass through every visualization tab triggered by user feedback. Summary of what landed (commits `937a656` → `9fc2887`):
 
-7. **Phase 6 — Promote v2 to `main`, archive v1.** See plan above.
+   - **Cross-Compare scatter & filters**: focus-by-super-pathway dropdown, single-click-to-isolate from the legend, `Lin's CCC` + per-SP correlation table from the backend, CSV download button, "1 of 2 groups" empty state, SP in the right-side hover box (matches Pathway Change UX).
+   - **Pathway Browser (Pathway Change tab)**: case-insensitive pathway lookup fixed a long-standing bug where every clicked leaf showed "No DE genes" because the hierarchy CSV is uppercase but the GMT-derived summary preserves Reactome casing. Detail panel now also re-resolves against the new group's data when the user switches groups in the FilterToolbar (was a stale snapshot before).
+   - **Pipeline**: `enrichment.py` no longer uppercases `super_pathway` / `sub_pathway` values — only the lookup key — so new analyses store readable names like "Signal Transduction" instead of "SIGNAL TRANSDUCTION". Old jobs retain the old casing until re-run.
+   - **Shared SP palette**: new `frontend/src/composables/useSpColors.ts` indexes the canonical palette against the union of super-pathways across all loaded analyses, so the same SP gets the same color on every page. `ColorPanel` now defaults to a "Default" mode that emits an empty override so AfcScatterPlot falls back to this composable.
+   - **Scatter legends (both pages)**: split the marker trace into per-SP traces with meaningful names; legend lives below the plot, horizontal, `itemsizing: 'constant'`. Plot wrapper grows with legend rows; `layout.height` pinned + `overflow-hidden` so the legend never escapes the wrapper bounds and overlaps content below.
+   - **Strip plot (Super- and Sub-Pathways)**: numeric value labels off by default; new `Color by` toggle in Display Settings — defaults to coloring by super-pathway (matches the scatters) with a fallback to the original UP rose / DOWN indigo.
+   - **Gene Concordance panel**: super-pathway summary now shows ALL SPs with shared genes in a scrollable grid (was hardcoded to top 8, hiding lower-ranked SPs like Autophagy). Cards are clickable to filter the lollipop to that SP.
 
-8. **Phase 0 walkthrough + Phase 1 reading** continue in the background as you have time.
+7. **End-to-end verification (next).** Run two fresh analyses through the v2 dev server and walk every tab with both groups loaded:
+   - Cross-Compare: Pearson r + Lin's CCC populate, per-SP correlation table appears, both CSV download buttons return well-formed files, click an SP in the legend → isolation works, 1-of-2 empty state shows the right group name.
+   - Pathway Change: clicking pathways in the gene browser shows real DE genes (not "No DE genes"), switching groups in the toolbar refreshes the detail panel, scatter colors match Cross-Compare colors for the same SP.
+   - Super-Pathways / Sub-Pathways: strip plot opens without numeric labels, color toggle works, dot colors match Pathway Change.
+   - Gene Concordance: all super-pathways visible (including Autophagy), card click filters lollipop, CSV export works.
 
-9. **Carry-forward TODOs** (low priority, can pick up any time):
-   - `api-dev` compose target with uvicorn `--reload` (mirror what we did for the frontend)
-   - Standardize CSV gene-list separator (`;` vs `,`) for v2 ↔ Shiny CSV interchange
-   - CI for backend tests
-   - Cosmetic: super-pathway / sub-pathway names are uppercased in v2; Shiny preserved casing
+8. **Phase 6 — Promote v2 to `main`, archive v1.** See plan above.
+
+9. **Phase 0 walkthrough + Phase 1 reading** continue in the background as you have time.
+
+10. **Carry-forward TODOs** (low priority, can pick up any time):
+    - `api-dev` compose target with uvicorn `--reload` (mirror what we did for the frontend)
+    - Standardize CSV gene-list separator (`;` vs `,`) for v2 ↔ Shiny CSV interchange
+    - CI for backend tests
+    - Re-run old analyses to pick up the lowercase-preserving `super_pathway` / `sub_pathway` casing (cosmetic only; the case-insensitive frontend lookup already handles either casing).
+    - HeatmapPlot legend / hover styling consistency pass (deferred from the strip-plot polish round).
 
 ## Carry-forward TODOs
 
