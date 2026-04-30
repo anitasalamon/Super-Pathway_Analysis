@@ -161,15 +161,21 @@ const availableSps = computed(() => {
   return Array.from(new Set(comparisonData.value.map(r => r.superPathway))).sort()
 })
 
-// Wrapper height grows with the legend, but adaptively: a single-SP focused
-// view doesn't need 550 px of plot area or it overlaps content below.
+// Wrapper height = top + plot area + bottom margin (which reserves the
+// legend.y pixel offset + per-row growth). Plot area stays constant so the
+// scatter doesn't shift when the focus filter changes.
+const SCATTER_PLOT_AREA = 550
+const SCATTER_TOP_MARGIN = 50
+function scatterBottomMargin(nLegendItems: number): number {
+  // legend.y = -0.15 → 0.15 * 550 = 82 px below plot bottom for the legend top.
+  const rows = Math.ceil(Math.max(nLegendItems, 1) / 4)
+  return 82 + rows * 18 + 25
+}
 const scatterHeight = computed(() => {
   const nSps = colorBy.value === 'super-pathway'
     ? new Set(focusedComparisonData.value.map(r => r.superPathway)).size
     : 3
-  const rows = Math.ceil(Math.max(nSps, 1) / 4)
-  const plotArea = nSps <= 1 ? 400 : nSps <= 5 ? 470 : 550
-  return plotArea + 50 + 80 + rows * 18
+  return SCATTER_PLOT_AREA + SCATTER_TOP_MARGIN + scatterBottomMargin(nSps)
 })
 
 // Apply the focusSp filter on top of comparisonData; this is what the scatter renders.
@@ -270,16 +276,15 @@ function renderScatter() {
     plot_bgcolor: '#ffffff',
     paper_bgcolor: '#ffffff',
     font: { family: 'Inter', size: 12, color: '#334155' },
-    // Bottom margin scales with the number of wrapped legend rows; includes
-    // headroom for the x-axis title above the legend.
-    margin: { t: 50, r: 30, b: 80 + Math.ceil(Math.max(nLegendItems, 1) / 4) * 18, l: 70 },
+    // Bottom margin matches the wrapper-height calculation so the legend
+    // never renders outside the wrapper bounds.
+    margin: { t: SCATTER_TOP_MARGIN, r: 30, b: scatterBottomMargin(nLegendItems), l: 70 },
     showlegend: true,
     legend: {
       orientation: 'h' as const,
       x: 0.5,
       xanchor: 'center' as const,
-      // Pushed below the plot so it clears the x-axis title.
-      y: -0.28,
+      y: -0.15,
       yanchor: 'top' as const,
       font: { size: 10 },
       bgcolor: 'rgba(255,255,255,0.9)',

@@ -27,15 +27,22 @@ const emit = defineEmits<{
 
 const plotDiv = ref<HTMLDivElement>()
 
-// Grow the wrapper height with the legend size, but adaptively: when the
-// user has narrowed to a single super-pathway the plot area can shrink too,
-// otherwise the wrapper sits too tall and overlaps content below it.
+// Wrapper height = top margin + plot area + bottom margin, where the bottom
+// margin accommodates legend.y (the offset between the plot bottom and the
+// legend top, in pixels: |y| * plot_area) plus the wrapped legend rows.
+// Keeping the plot area constant means the scatter doesn't change size when
+// the focus filter swaps between "all SPs" and a single SP.
+const PLOT_AREA = 500
+const TOP_MARGIN = 50
+function bottomMarginFor(nLegendItems: number): number {
+  // legend.y = -0.15 → legend top sits 0.15 * 500 = 75 px below plot bottom.
+  // Reserve that, plus 18 px per wrapped row, plus 25 px breathing room.
+  const rows = Math.ceil(Math.max(nLegendItems, 1) / 4)
+  return 75 + rows * 18 + 25
+}
 const plotHeight = computed(() => {
   const nSps = new Set(props.prioritizedData.map(r => r.super_pathway)).size
-  const rows = Math.ceil(Math.max(nSps, 1) / 4)
-  const plotArea = nSps <= 1 ? 380 : nSps <= 5 ? 440 : 500
-  // plotArea + top margin + base bottom margin + per-legend-row growth.
-  return plotArea + 50 + 80 + rows * 18
+  return PLOT_AREA + TOP_MARGIN + bottomMarginFor(nSps)
 })
 
 // Categorical palette for super-pathways
@@ -240,18 +247,17 @@ function render() {
       orientation: 'h' as const,
       x: 0.5,
       xanchor: 'center' as const,
-      // Push the legend further below the plot so it clears the x-axis title.
-      y: -0.28,
+      // Sits just below the plot — bottomMarginFor() reserves room for this
+      // offset plus the wrapped legend rows.
+      y: -0.15,
       yanchor: 'top' as const,
       font: { size: 10 },
       bgcolor: 'rgba(255,255,255,0.9)',
       bordercolor: '#e2e8f0',
       borderwidth: 1,
-      // Constant-size markers in the legend, regardless of the per-point
-      // size used in the prioritized layer (which scales with #DE genes).
       itemsizing: 'constant' as const,
     },
-    margin: { t: 50, r: 30, b: 80 + Math.ceil(Math.max(nLegendItems, 1) / 4) * 18, l: 70 },
+    margin: { t: TOP_MARGIN, r: 30, b: bottomMarginFor(nLegendItems), l: 70 },
     dragmode: 'select' as const,
     shapes,
   }
