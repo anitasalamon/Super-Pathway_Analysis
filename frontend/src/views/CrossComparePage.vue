@@ -161,6 +161,16 @@ const availableSps = computed(() => {
   return Array.from(new Set(comparisonData.value.map(r => r.superPathway))).sort()
 })
 
+// Grow the wrapper height to match the legend so the scatter area itself
+// stays ~550 px regardless of how many SPs land in the legend below.
+const scatterHeight = computed(() => {
+  const traceCount = colorBy.value === 'super-pathway'
+    ? new Set(focusedComparisonData.value.map(r => r.superPathway)).size
+    : 3
+  const rows = Math.ceil(Math.max(traceCount, 1) / 4)
+  return 550 + 50 + 110 + rows * 20
+})
+
 // Apply the focusSp filter on top of comparisonData; this is what the scatter renders.
 const focusedComparisonData = computed(() => {
   if (!focusSp.value) return comparisonData.value
@@ -451,7 +461,7 @@ function exportPng() {
       </div>
 
       <div class="card p-4">
-        <div ref="plotDiv" class="w-full h-[600px]" />
+        <div ref="plotDiv" class="w-full" :style="{ height: scatterHeight + 'px' }" />
       </div>
       <p class="mt-1 text-[11px] text-slate-400 px-1">
         Click a super-pathway chip above (or in the legend) to isolate it · click again to show all · or use the Focus dropdown.

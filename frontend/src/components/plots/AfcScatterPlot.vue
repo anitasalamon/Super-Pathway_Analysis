@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import Plotly from 'plotly.js-dist-min'
 import type { PathwaySummaryRow } from '@/types'
 
@@ -26,6 +26,16 @@ const emit = defineEmits<{
 }>()
 
 const plotDiv = ref<HTMLDivElement>()
+
+// Grow the wrapper height to match the legend size so the scatter area
+// itself stays a usable ~500 px regardless of how many super-pathways are
+// drawn in the legend below.
+const plotHeight = computed(() => {
+  const sps = new Set(props.prioritizedData.map(r => r.super_pathway))
+  const rows = Math.ceil(sps.size / 4)
+  // 500 px plot area + 50 top margin + 110 base bottom margin + 20 px per legend row.
+  return 500 + 50 + 110 + rows * 20
+})
 
 // Categorical palette for super-pathways
 const SP_COLORS = [
@@ -302,5 +312,5 @@ defineExpose({ exportPng })
 </script>
 
 <template>
-  <div ref="plotDiv" class="w-full h-[500px]" />
+  <div ref="plotDiv" class="w-full" :style="{ height: plotHeight + 'px' }" />
 </template>
