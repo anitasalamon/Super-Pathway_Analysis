@@ -4,7 +4,7 @@
 
 **Estimated total effort:** 6–10 weeks of focused part-time work. Don't be alarmed by the length — most of it is small concrete checkpoints.
 
-> **You are here:** End of Phase 3 — picked **Option D** (freeze Shiny GCS, move all new work to v2 on the corrected pipeline). Next up: **harvest any Shiny GCS outputs needed now, then start Phase 4 (Executive Summary port) as your v2 stack onboarding feature.** See "Next steps" at the bottom.
+> **You are here:** **Phase 5 (Gene Concordance port) — complete.** All four PRs landed (backend pipeline, API endpoints, frontend panel, polish). Next is end-to-end verification with fresh analyses, then **Phase 6 (promote v2 to `main`)**. See "Next steps" at the bottom.
 
 ---
 
@@ -303,16 +303,31 @@ In priority order.
 
 2. **~~Phase 3 — GCS strategy decision.~~** ✅ Complete (2026-04-29). Chose **Option D**: freeze Shiny GCS, move all new GCS work to v2.
 
-3. **Harvest any Shiny GCS outputs you need now** (1–2 days, your work). In the Shiny worktree at `../SMC-SuperPathway-Analysis-shiny`:
-   - List the analyses / figures / tables you need from Shiny GCS for current manuscripts or upcoming presentations.
-   - Run them. Save outputs with `_v1shiny` suffix (e.g., `gcs_PDGF_TGFB_v1shiny.csv`) so you can tell pipeline provenance later.
-   - When done, **stop** working on `feat/gene-concordance-score`. No new commits.
+3. **~~Harvest Shiny GCS outputs.~~** Skipped (2026-04-29). User decided not to harvest — moving directly to v2 GCS port. Shiny GCS history remains available on `feat/gene-concordance-score` if anything is needed retrospectively.
 
-4. **Finish the Phase 0 walkthrough.** Click through Super-Pathways, Sub-Pathways, Lollipop, Cross-Compare, Download, Admin tabs in v2 and log any UX bugs. Cross-Compare is empty (expected — Phase 5 work).
+4. **~~Phase 4 — Executive Summary port.~~** Deferred (2026-04-29). User chose to skip the stepping stone and go straight to Phase 5. Executive Summary may be done later or folded into v2 if needed.
 
-5. **Start Phase 1 reading** in parallel — the pandas-vs-R cheatsheet is the highest-leverage 2 hours you can spend before Phase 4 (Executive Summary port).
+5. **~~Phase 5 — Gene Concordance port.~~** ✅ Complete (2026-04-30). Port of `R/cross_compare.R` and the Shiny cross-compare tab into v2 shipped in 4 PRs:
+   - ✅ PR 1: Backend pipeline (`backend/app/pipeline/cross_compare.py`) + 35 pytest cases
+   - ✅ PR 2: API endpoints (`/cross-compare`, `/gene-concordance`, CSV exports) + Pydantic schemas
+   - ✅ PR 3: Gene Concordance frontend panel (`GeneConcordancePanel.vue`) + super-pathway summary cards, lollipop, gene table, CSV export
+   - ✅ PR 4: Cross-compare polish — wired `/cross-compare` into `CrossComparePage.vue` (Lin's CCC + per-SP correlations, backend top-differences), added Cross-Compare CSV download button, improved 1-of-2-groups empty state
 
-6. **Phase 4 — Executive Summary port.** Once Phase 1 reading is partially under your belt, port the Shiny `feature/executive-summary` work into v2 as your first end-to-end Vue+FastAPI feature.
+6. **End-to-end verification (next).** Run two fresh analyses through the v2 dev server, switch to Cross-Compare, and confirm:
+   - Pearson r and Lin's CCC populate in the Summary panel
+   - Per-super-pathway correlation table appears with sane numbers
+   - Both CSV download buttons (cross-compare + gene-concordance) return well-formed files
+   - 1-of-2 empty state shows the correct group name
+
+7. **Phase 6 — Promote v2 to `main`, archive v1.** See plan above.
+
+8. **Phase 0 walkthrough + Phase 1 reading** continue in the background as you have time.
+
+9. **Carry-forward TODOs** (low priority, can pick up any time):
+   - `api-dev` compose target with uvicorn `--reload` (mirror what we did for the frontend)
+   - Standardize CSV gene-list separator (`;` vs `,`) for v2 ↔ Shiny CSV interchange
+   - CI for backend tests
+   - Cosmetic: super-pathway / sub-pathway names are uppercased in v2; Shiny preserved casing
 
 ## Carry-forward TODOs
 

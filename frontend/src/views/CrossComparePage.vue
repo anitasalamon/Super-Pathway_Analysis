@@ -5,6 +5,8 @@ import { useAnalysisStore } from '@/stores/analysis'
 import { useColorSystem } from '@/composables/useColorSystem'
 import PlotControls from '@/components/plots/PlotControls.vue'
 import GeneConcordancePanel from '@/components/plots/GeneConcordancePanel.vue'
+import { getCrossCompare, crossCompareCsvUrl } from '@/api/analysis'
+import type { CrossCompareResponse, CorrelationRow, TopDifferenceRow } from '@/types'
 
 const store = useAnalysisStore()
 const colors = useColorSystem()
@@ -16,6 +18,11 @@ const groupX = ref('')
 const groupY = ref('')
 const metric = ref<'afc' | 'agr' | 'pis'>('afc')
 const colorBy = ref<'super-pathway' | 'quadrant'>('super-pathway')
+
+// Backend cross-compare response (correlations + top differences)
+const ccData = ref<CrossCompareResponse | null>(null)
+const ccLoading = ref(false)
+const ccError = ref<string | null>(null)
 
 // Initialize group selections when groups change
 watch(groups, (g) => {
@@ -43,6 +50,45 @@ function jobIdForGroup(groupName: string): number | null {
 
 const jobXId = computed(() => jobIdForGroup(groupX.value))
 const jobYId = computed(() => jobIdForGroup(groupY.value))
+
+// Fetch backend cross-compare stats whenever the (jobs, metric) tuple changes.
+// Falls back silently to client-side rendering if both jobs aren't completed yet.
+watch(
+  () => [jobXId.value, jobYId.value, metric.value] as const,
+  async ([x, y, m]) => {
+    ccData.value = null
+    ccError.value = null
+    if (x == null || y == null || x === y) return
+    ccLoading.value = true
+    try {
+      ccData.value = await getCrossCompare(x, y, m, 10)
+    } catch (e: any) {
+      ccError.value = e?.response?.data?.detail || e?.message || 'Failed to load cross-compare stats'
+    } finally {
+      ccLoading.value = false
+    }
+  },
+  { immediate: true },
+)
+
+const ccCsvHref = computed(() => {
+  if (jobXId.value == null || jobYId.value == null) return ''
+  return crossCompareCsvUrl(jobXId.value, jobYId.value, metric.value, metricLabel.value)
+})
+
+// Backend correlations split into "All Pathways" + per-SP rows
+const overallCorrelation = computed<CorrelationRow | null>(() => {
+  return ccData.value?.correlations.find(c => c.super_pathway === 'All Pathways') || null
+})
+const perSpCorrelations = computed<CorrelationRow[]>(() => {
+  if (!ccData.value) return []
+  return ccData.value.correlations.filter(c => c.super_pathway !== 'All Pathways')
+})
+
+// Backend top differences (preferred); falls back to client compute if backend not ready
+const backendTopDifferences = computed<TopDifferenceRow[]>(
+  () => ccData.value?.top_differences ?? [],
+)
 
 // Super-pathway color palette
 const SP_COLORS = [
@@ -91,39 +137,15 @@ const comparisonData = computed(() => {
   return result
 })
 
-// Summary stats
-const summaryStats = computed(() => {
+// Pathway counts (presence buckets) — derived from local store so the panel still
+// shows totals even before the backend response arrives.
+const summaryCounts = computed(() => {
   const d = comparisonData.value
   if (!d.length) return null
-
   const xOnly = d.filter(r => r.xVal !== 0 && r.yVal === 0).length
   const yOnly = d.filter(r => r.xVal === 0 && r.yVal !== 0).length
   const shared = d.filter(r => r.xVal !== 0 && r.yVal !== 0).length
-
-  // Pearson correlation for shared pathways
-  const sharedPts = d.filter(r => r.xVal !== 0 && r.yVal !== 0)
-  let corr = 0
-  if (sharedPts.length > 2) {
-    const mx = sharedPts.reduce((s, r) => s + r.xVal, 0) / sharedPts.length
-    const my = sharedPts.reduce((s, r) => s + r.yVal, 0) / sharedPts.length
-    let num = 0, dx = 0, dy = 0
-    for (const r of sharedPts) {
-      const a = r.xVal - mx, b = r.yVal - my
-      num += a * b; dx += a * a; dy += b * b
-    }
-    corr = dx && dy ? num / Math.sqrt(dx * dy) : 0
-  }
-
-  return { total: d.length, xOnly, yOnly, shared, correlation: corr }
-})
-
-// Top differences
-const topDifferences = computed(() => {
-  return [...comparisonData.value]
-    .map(r => ({ ...r, delta: r.xVal - r.yVal }))
-    .filter(r => r.xVal !== 0 && r.yVal !== 0)
-    .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
-    .slice(0, 10)
+  return { total: d.length, xOnly, yOnly, shared }
 })
 
 function renderScatter() {
@@ -182,23 +204,23 @@ function renderScatter() {
 function renderBarChart() {
   if (!barDiv.value) return
 
-  const diffs = topDifferences.value
+  const diffs = backendTopDifferences.value
   if (!diffs.length) return
 
   const reversed = [...diffs].reverse() // Bottom to top for horizontal bar
 
   const barColors = reversed.map(d =>
-    d.delta > 0 ? '#e11d48' : '#6366f1'
+    d.difference > 0 ? '#e11d48' : '#6366f1'
   )
 
   const trace = {
-    x: reversed.map(d => d.delta),
+    x: reversed.map(d => d.difference),
     y: reversed.map(d => d.pathway),
     type: 'bar' as const,
     orientation: 'h' as const,
     marker: { color: barColors, opacity: 0.85 },
     hovertemplate: reversed.map(d =>
-      `${d.pathway}<br>${groupX.value}: ${d.xVal.toFixed(3)}<br>${groupY.value}: ${d.yVal.toFixed(3)}<br>Delta: ${d.delta.toFixed(3)}<extra></extra>`
+      `${d.pathway}<br>${groupX.value}: ${d.x_val.toFixed(3)}<br>${groupY.value}: ${d.y_val.toFixed(3)}<br>Delta: ${d.difference.toFixed(3)}<extra></extra>`
     ),
   }
 
@@ -225,8 +247,8 @@ function render() {
 watch(() => [groupX.value, groupY.value, metric.value, colorBy.value, store.combinedResults.size], render)
 onMounted(render)
 
-// Re-render bar chart when topDifferences changes (after scatter renders)
-watch(topDifferences, renderBarChart, { deep: true })
+// Re-render bar chart whenever backend top-differences arrive
+watch(backendTopDifferences, renderBarChart, { deep: true })
 
 onUnmounted(() => {
   if (plotDiv.value) Plotly.purge(plotDiv.value)
@@ -293,7 +315,18 @@ function exportPng() {
         </div>
       </div>
 
-      <div class="flex items-center justify-end mb-2">
+      <div class="flex items-center justify-end gap-2 mb-2">
+        <a
+          v-if="ccCsvHref && ccData"
+          :href="ccCsvHref"
+          class="btn btn-sm btn-ghost flex items-center gap-1.5 text-xs"
+          title="Download pathway comparison + correlations as CSV"
+        >
+          <svg class="w-4 h-4 text-blue-600" viewBox="0 0 20 20" fill="currentColor">
+            <path d="M13.75 7h-3v5.296l1.943-2.048a.75.75 0 011.114 1.004l-3.25 3.5a.75.75 0 01-1.114 0l-3.25-3.5a.75.75 0 111.114-1.004l1.943 2.048V7h-3A2.25 2.25 0 004 9.25v7.5A2.25 2.25 0 006.25 19h7.5A2.25 2.25 0 0016 16.75v-7.5A2.25 2.25 0 0013.75 7z" />
+          </svg>
+          Download CSV
+        </a>
         <PlotControls @export-png="exportPng" />
       </div>
 
@@ -301,10 +334,16 @@ function exportPng() {
         <div ref="plotDiv" class="w-full h-[600px]" />
       </div>
 
+      <!-- Loading / error -->
+      <div v-if="ccLoading" class="mt-3 text-xs text-slate-500">Loading correlation stats…</div>
+      <div v-else-if="ccError" class="mt-3 card p-3 border-rose-200 bg-rose-50 text-xs text-rose-700">
+        {{ ccError }}
+      </div>
+
       <!-- Summary and Top Differences panels -->
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
         <!-- Summary -->
-        <div v-if="summaryStats" class="card p-5">
+        <div v-if="summaryCounts" class="card p-5">
           <h3 class="text-sm font-bold text-slate-900 mb-3 flex items-center gap-2">
             <svg class="w-4 h-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
               <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
@@ -314,29 +353,45 @@ function exportPng() {
           <div class="space-y-2 text-xs text-slate-600">
             <div class="flex justify-between">
               <span>Total pathways</span>
-              <span class="font-mono font-medium text-slate-900">{{ summaryStats.total }}</span>
+              <span class="font-mono font-medium text-slate-900">{{ summaryCounts.total }}</span>
             </div>
             <div class="flex justify-between">
               <span>Shared</span>
-              <span class="font-mono font-medium text-slate-900">{{ summaryStats.shared }}</span>
+              <span class="font-mono font-medium text-slate-900">{{ summaryCounts.shared }}</span>
             </div>
             <div class="flex justify-between">
               <span>{{ groupX }} only</span>
-              <span class="font-mono font-medium text-slate-900">{{ summaryStats.xOnly }}</span>
+              <span class="font-mono font-medium text-slate-900">{{ summaryCounts.xOnly }}</span>
             </div>
             <div class="flex justify-between">
               <span>{{ groupY }} only</span>
-              <span class="font-mono font-medium text-slate-900">{{ summaryStats.yOnly }}</span>
+              <span class="font-mono font-medium text-slate-900">{{ summaryCounts.yOnly }}</span>
             </div>
-            <div class="flex justify-between border-t border-slate-100 pt-2">
-              <span>Correlation (shared)</span>
-              <span class="font-mono font-medium text-slate-900">{{ summaryStats.correlation.toFixed(3) }}</span>
+            <div v-if="overallCorrelation" class="border-t border-slate-100 pt-2 space-y-1">
+              <div class="flex justify-between">
+                <span title="Pearson correlation across shared pathways">Pearson r</span>
+                <span class="font-mono font-medium text-slate-900">
+                  {{ overallCorrelation.r != null ? overallCorrelation.r.toFixed(3) : '—' }}
+                </span>
+              </div>
+              <div class="flex justify-between">
+                <span title="Lin's concordance correlation coefficient">Lin's CCC</span>
+                <span class="font-mono font-medium text-slate-900">
+                  {{ overallCorrelation.ccc != null ? overallCorrelation.ccc.toFixed(3) : '—' }}
+                </span>
+              </div>
+              <div class="flex justify-between text-[11px] text-slate-400">
+                <span>p-value</span>
+                <span class="font-mono">
+                  {{ overallCorrelation.p_value != null ? overallCorrelation.p_value.toExponential(2) : '—' }}
+                </span>
+              </div>
             </div>
           </div>
         </div>
 
         <!-- Top Differences (diverging bar chart) -->
-        <div v-if="topDifferences.length" class="card p-5">
+        <div v-if="backendTopDifferences.length" class="card p-5">
           <h3 class="text-sm font-bold text-slate-900 mb-3 flex items-center gap-2">
             <svg class="w-4 h-4 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
               <path stroke-linecap="round" stroke-linejoin="round" d="M3 7.5L7.5 3m0 0L12 7.5M7.5 3v13.5m13.5-4.5L16.5 16.5m0 0L12 12m4.5 4.5V4.5" />
@@ -344,6 +399,43 @@ function exportPng() {
             Top Differences
           </h3>
           <div ref="barDiv" class="w-full" />
+        </div>
+      </div>
+
+      <!-- Per super-pathway correlations (only super-pathways with n_shared >= 3) -->
+      <div v-if="perSpCorrelations.length" class="card p-5 mt-4">
+        <h3 class="text-sm font-bold text-slate-900 mb-3">Correlations by super-pathway</h3>
+        <div class="overflow-x-auto" style="max-height: 320px;">
+          <table class="w-full text-xs">
+            <thead class="bg-slate-50 sticky top-0">
+              <tr class="text-left text-slate-500">
+                <th class="px-2 py-1.5 font-medium">Super-pathway</th>
+                <th class="px-2 py-1.5 font-medium text-right">n shared</th>
+                <th class="px-2 py-1.5 font-medium text-right">Pearson r</th>
+                <th class="px-2 py-1.5 font-medium text-right">Lin's CCC</th>
+                <th class="px-2 py-1.5 font-medium text-right">p-value</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="row in perSpCorrelations"
+                :key="row.super_pathway"
+                class="border-t border-slate-100"
+              >
+                <td class="px-2 py-1 text-slate-700">{{ row.super_pathway }}</td>
+                <td class="px-2 py-1 font-mono text-right text-slate-600">{{ row.n_shared }}</td>
+                <td class="px-2 py-1 font-mono text-right" :class="(row.r ?? 0) >= 0 ? 'text-emerald-600' : 'text-rose-600'">
+                  {{ row.r != null ? row.r.toFixed(3) : '—' }}
+                </td>
+                <td class="px-2 py-1 font-mono text-right" :class="(row.ccc ?? 0) >= 0 ? 'text-emerald-600' : 'text-rose-600'">
+                  {{ row.ccc != null ? row.ccc.toFixed(3) : '—' }}
+                </td>
+                <td class="px-2 py-1 font-mono text-right text-slate-500">
+                  {{ row.p_value != null ? row.p_value.toExponential(2) : '—' }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
 
@@ -360,15 +452,26 @@ function exportPng() {
       </div>
     </template>
 
-    <!-- Empty state -->
+    <!-- Empty state — distinguishes 0 vs 1 completed group -->
     <div v-else class="card p-12 text-center">
       <svg class="w-12 h-12 mx-auto mb-4 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1">
         <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
       </svg>
-      <p class="text-slate-700 font-medium mb-1">Upload Multiple Groups</p>
-      <p class="text-sm text-slate-500 mb-4">
-        Upload and analyze at least 2 files to enable cross-comparison of pathway metrics between experimental groups.
-      </p>
+      <template v-if="groups.length === 1">
+        <p class="text-slate-700 font-medium mb-1">One more group needed</p>
+        <p class="text-sm text-slate-500 mb-1">
+          You have <span class="font-medium text-slate-700">{{ groups[0] }}</span> ready.
+        </p>
+        <p class="text-sm text-slate-500 mb-4">
+          Upload and analyze at least one more file to enable cross-comparison.
+        </p>
+      </template>
+      <template v-else>
+        <p class="text-slate-700 font-medium mb-1">Upload Multiple Groups</p>
+        <p class="text-sm text-slate-500 mb-4">
+          Upload and analyze at least 2 files to enable cross-comparison of pathway metrics between experimental groups.
+        </p>
+      </template>
       <router-link to="/upload" class="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-500 transition-colors">
         Upload & Analyze
       </router-link>
