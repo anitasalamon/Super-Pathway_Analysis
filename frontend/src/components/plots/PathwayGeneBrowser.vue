@@ -52,10 +52,15 @@ const tree = computed<TreeP1[]>(() => {
   const hierarchy = activeData.hierarchy
   if (!hierarchy?.length) return []
 
-  // Build lookup of enriched pathways (from summary_filtered = Stage 1 passed)
+  // CASE-INSENSITIVE LOOKUP: the hierarchy CSV stores pathway / super-pathway /
+  // sub-pathway names in ALL CAPS (e.g. "INTRINSIC PATHWAY FOR APOPTOSIS"),
+  // while the GMT-derived summary preserves Reactome's original casing
+  // (e.g. "Intrinsic Pathway for Apoptosis"). Without normalisation, every
+  // tree node's enrichment lookup misses and every pathway falls through to
+  // the synthesised "No DE genes" stub regardless of which group is active.
   const enrichedMap = new Map<string, PathwaySummaryRow>()
   for (const row of qcData.value) {
-    enrichedMap.set(row.pathway, row)
+    enrichedMap.set(row.pathway.toUpperCase(), row)
   }
 
   // Build tree from hierarchy
@@ -93,10 +98,13 @@ const tree = computed<TreeP1[]>(() => {
       let c1Genes = 0
 
       for (const call of c1.calls.sort((a, b) => a.name.localeCompare(b.name))) {
-        const enrichRow = enrichedMap.get(call.name) || null
+        const enrichRow = enrichedMap.get(call.name.toUpperCase()) || null
         const geneCount = enrichRow?.n_pathway_genes ?? 0
+        // Prefer the enriched row's display casing when we have it; only fall
+        // back to the hierarchy CSV's all-caps name for non-enriched leaves.
+        const displayName = enrichRow?.pathway || call.name
         callChildren.push({
-          name: call.name,
+          name: displayName,
           id: call.id,
           genes: geneCount,
           enriched: enrichRow !== null,
@@ -207,10 +215,12 @@ function selectPathway(call: TreeCAll, p1Name: string, c1Name: string) {
 
   // Find the matching row: enriched data first, then unfiltered summary, then synthesize a stub
   // so that pathways which had no DE genes still display their identity in the right panel.
+  // Comparisons are case-insensitive — see the long comment in tree.value.
+  const callKey = call.name.toUpperCase()
   const row =
     call.row
-    || qcData.value.find(r => r.pathway === call.name)
-    || store.activeResults?.summary_all?.find((r: PathwaySummaryRow) => r.pathway === call.name)
+    || qcData.value.find(r => r.pathway.toUpperCase() === callKey)
+    || store.activeResults?.summary_all?.find((r: PathwaySummaryRow) => r.pathway.toUpperCase() === callKey)
     || synthesizePathwayStub(call, p1Name, c1Name)
   detailPathway.value = row
 }
@@ -252,18 +262,24 @@ function navigateToResult(result: { pathway: string; p1: string; c1: string }) {
   expandToPathway(result.p1, result.c1, result.pathway, null)
 }
 
-// Expand tree to a specific pathway, optionally with a known row
+// Expand tree to a specific pathway, optionally with a known row.
+// All comparisons are case-insensitive: callers may pass mixed-case names from
+// the summary while the tree's underlying hierarchy CSV is uppercase (or vice
+// versa for super_pathway / sub_pathway after the recent enrichment.py fix).
 function expandToPathway(p1Name: string, c1Name: string, pathwayName: string, knownRow?: PathwaySummaryRow | null) {
-  // Search the tree for this pathway — try exact match first, then scan all
+  const p1Up = p1Name.toUpperCase()
+  const c1Up = c1Name.toUpperCase()
+  const pwUp = pathwayName.toUpperCase()
+
   let foundP1 = ''
   let foundC1 = ''
   let foundCall: TreeCAll | null = null
 
   for (const p1 of tree.value) {
-    if (p1.name === p1Name) {
+    if (p1.name.toUpperCase() === p1Up) {
       for (const c1 of p1.children) {
-        if (c1.name === c1Name) {
-          const call = c1.children.find(c => c.name === pathwayName)
+        if (c1.name.toUpperCase() === c1Up) {
+          const call = c1.children.find(c => c.name.toUpperCase() === pwUp)
           if (call) {
             foundP1 = p1.name; foundC1 = c1.name; foundCall = call
             break
@@ -278,7 +294,7 @@ function expandToPathway(p1Name: string, c1Name: string, pathwayName: string, kn
   if (!foundCall) {
     for (const p1 of tree.value) {
       for (const c1 of p1.children) {
-        const call = c1.children.find(c => c.name === pathwayName)
+        const call = c1.children.find(c => c.name.toUpperCase() === pwUp)
         if (call) {
           foundP1 = p1.name; foundC1 = c1.name; foundCall = call
           break
@@ -293,7 +309,9 @@ function expandToPathway(p1Name: string, c1Name: string, pathwayName: string, kn
   const c1Key = foundC1 || c1Name
   expandedP1.value = new Set([...expandedP1.value, p1Key])
   expandedC1.value = new Set([...expandedC1.value, `${p1Key}|${c1Key}`])
-  selectedPathway.value = pathwayName
+  // Use the tree's actual display name when we resolved one, so the highlight
+  // matches the [data-pathway] attribute we render against.
+  selectedPathway.value = foundCall?.name ?? pathwayName
 
   // Set detail panel — use the known row if provided, or the tree's row, or search qcData
   if (knownRow) {
@@ -301,16 +319,15 @@ function expandToPathway(p1Name: string, c1Name: string, pathwayName: string, kn
   } else if (foundCall?.row) {
     detailPathway.value = foundCall.row
   } else {
-    // Final fallback: search all available data
-    const match = qcData.value.find(r => r.pathway === pathwayName)
-      || store.activeResults?.summary_all?.find((r: PathwaySummaryRow) => r.pathway === pathwayName)
+    const match = qcData.value.find(r => r.pathway.toUpperCase() === pwUp)
+      || store.activeResults?.summary_all?.find((r: PathwaySummaryRow) => r.pathway.toUpperCase() === pwUp)
       || null
     detailPathway.value = match
   }
 
   // Scroll into view
   nextTick(() => {
-    const el = document.querySelector(`[data-pathway="${CSS.escape(pathwayName)}"]`)
+    const el = document.querySelector(`[data-pathway="${CSS.escape(selectedPathway.value ?? pathwayName)}"]`)
     el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   })
 }
