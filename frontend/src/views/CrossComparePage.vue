@@ -244,15 +244,13 @@ function renderScatter() {
     hoverinfo: 'skip' as const,
   }
 
-  // Show the legend only when it carries useful information:
-  //   - quadrant mode: 1–3 entries, always informative
-  //   - super-pathway mode + focused: a single SP entry confirms what's shown
-  //   - super-pathway mode + all SPs: 20+ entries crowd the plot, hide it
-  //     (the Focus dropdown is the better affordance for this case).
-  const showLegend =
-    colorBy.value === 'quadrant'
-    || (colorBy.value === 'super-pathway' && !!focusSp.value)
-
+  // Always show the legend — it doubles as an interactive SP filter:
+  //   • single-click an entry hides that super-pathway
+  //   • double-click an entry isolates it (everything else hidden)
+  //   • double-click again or click any entry to bring them all back
+  // Wrapping horizontal layout below the plot keeps the controls in the top-
+  // right uncluttered and lets the legend scale to many super-pathways.
+  const nLegendItems = traces.length
   const titleSuffix = focusSp.value ? ` · ${focusSp.value}` : ''
   const layout: any = {
     title: { text: `Cross-Compare: ${groupX.value} vs ${groupY.value}${titleSuffix}`, font: { size: 16, family: 'Inter' } },
@@ -261,19 +259,22 @@ function renderScatter() {
     plot_bgcolor: '#ffffff',
     paper_bgcolor: '#ffffff',
     font: { family: 'Inter', size: 12, color: '#334155' },
-    // Reserve a bit more bottom margin when the legend is shown so it doesn't
-    // overlap the x-axis title.
-    margin: { t: 50, r: 30, b: showLegend ? 100 : 60, l: 70 },
-    showlegend: showLegend,
+    // Reserve more bottom margin when the legend has many entries (Plotly
+    // wraps to multiple rows). Rough heuristic: ~4 entries fit per row.
+    margin: { t: 50, r: 30, b: 70 + Math.ceil(nLegendItems / 4) * 18, l: 70 },
+    showlegend: true,
     legend: {
       orientation: 'h' as const,
       x: 0.5,
       xanchor: 'center' as const,
-      y: -0.18,
+      y: -0.15,
       yanchor: 'top' as const,
+      font: { size: 10 },
       bgcolor: 'rgba(255,255,255,0.9)',
       bordercolor: '#e2e8f0',
       borderwidth: 1,
+      itemclick: 'toggle' as const,
+      itemdoubleclick: 'toggleothers' as const,
     },
   }
 
@@ -434,6 +435,9 @@ function exportPng() {
       <div class="card p-4">
         <div ref="plotDiv" class="w-full h-[600px]" />
       </div>
+      <p class="mt-1 text-[11px] text-slate-400 px-1">
+        Click a legend entry to hide that super-pathway · double-click to isolate it · double-click again to reset.
+      </p>
 
       <!-- Loading / error -->
       <div v-if="ccLoading" class="mt-3 text-xs text-slate-500">Loading correlation stats…</div>
