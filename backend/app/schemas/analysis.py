@@ -34,6 +34,24 @@ class AnalysisResultsOut(BaseModel):
     completed_at: datetime | None
 
 
+class AnalysisListItem(BaseModel):
+    """Slim metadata for the My Analyses listing — no result_json blob."""
+
+    id: int
+    filename: str
+    group_name: str
+    species: str
+    reactome_ver: str
+    padj_thresh: float
+    status: str
+    n_pathways_quality_gate: int | None
+    n_pathways_stage2: int | None
+    n_input_genes_total: int | None
+    has_de_genes: bool
+    created_at: datetime
+    completed_at: datetime | None
+
+
 # ---------------------------------------------------------------------------
 # Cross-compare schemas
 # ---------------------------------------------------------------------------

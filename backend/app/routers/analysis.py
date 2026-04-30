@@ -31,6 +31,7 @@ from app.pipeline.cross_compare import (
 )
 from app.pipeline.runner import ProgressCallback, run_pipeline
 from app.schemas import (
+    AnalysisListItem,
     AnalysisParams,
     AnalysisResultsOut,
     AnalysisStatusOut,
@@ -43,6 +44,46 @@ from app.schemas import (
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/analysis", tags=["analysis"])
+
+
+@router.get("/me", response_model=list[AnalysisListItem])
+async def list_my_analyses(
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Slim metadata for every analysis the current user owns — newest first.
+
+    Used by the My Analyses page and the on-boot store hydration. Excludes
+    the heavy ``result_json`` payload; clients fetch full results lazily via
+    ``GET /analysis/{id}/results`` when the user actually opens an analysis.
+    """
+    result = await db.execute(
+        select(AnalysisJob)
+        .where(AnalysisJob.user_id == user.id)
+        .order_by(AnalysisJob.id.desc())
+    )
+    jobs = result.scalars().all()
+
+    items: list[AnalysisListItem] = []
+    for job in jobs:
+        rj = job.result_json or {}
+        summary = rj.get("summary") or {}
+        items.append(AnalysisListItem(
+            id=job.id,
+            filename=job.filename,
+            group_name=_extract_group_name(job),
+            species=job.species,
+            reactome_ver=job.reactome_ver,
+            padj_thresh=job.padj_thresh,
+            status=job.status,
+            n_pathways_quality_gate=summary.get("n_pathways_quality_gate"),
+            n_pathways_stage2=summary.get("n_pathways_stage2"),
+            n_input_genes_total=summary.get("n_input_genes_total"),
+            has_de_genes=bool(rj.get("de_genes")),
+            created_at=job.created_at,
+            completed_at=job.completed_at,
+        ))
+    return items
 
 
 @router.post("/upload", response_model=MessageResponse)

@@ -19,6 +19,7 @@ from app.schemas.scan import (
     ScanUpdateRequest,
 )
 from app.schemas.analysis import (
+    AnalysisListItem,
     AnalysisParams,
     AnalysisStatusOut,
     AnalysisResultsOut,
@@ -46,6 +47,7 @@ __all__ = [
     "ScanCreateRequest",
     "ScanOut",
     "ScanUpdateRequest",
+    "AnalysisListItem",
     "AnalysisParams",
     "AnalysisStatusOut",
     "AnalysisResultsOut",
