@@ -18,6 +18,8 @@ const groupX = ref('')
 const groupY = ref('')
 const metric = ref<'afc' | 'agr' | 'pis'>('afc')
 const colorBy = ref<'super-pathway' | 'quadrant'>('super-pathway')
+// "" means "All super-pathways"; any other value filters scatter + bar to one SP.
+const focusSp = ref<string>('')
 
 // Backend cross-compare response (correlations + top differences)
 const ccData = ref<CrossCompareResponse | null>(null)
@@ -31,6 +33,12 @@ watch(groups, (g) => {
     if (!groupY.value || !g.includes(groupY.value)) groupY.value = g[1]
   }
 }, { immediate: true })
+
+// Reset the SP focus filter when the group pair changes — a saved SP from a
+// previous pair likely doesn't exist in the new comparison.
+watch(() => [groupX.value, groupY.value], () => {
+  focusSp.value = ''
+})
 
 function swapGroups() {
   const tmp = groupX.value
@@ -148,13 +156,35 @@ const summaryCounts = computed(() => {
   return { total: d.length, xOnly, yOnly, shared }
 })
 
+// Distinct super-pathways present in the current comparison, sorted alphabetically.
+const availableSps = computed(() => {
+  return Array.from(new Set(comparisonData.value.map(r => r.superPathway))).sort()
+})
+
+// Apply the focusSp filter on top of comparisonData; this is what the scatter renders.
+const focusedComparisonData = computed(() => {
+  if (!focusSp.value) return comparisonData.value
+  return comparisonData.value.filter(r => r.superPathway === focusSp.value)
+})
+
+// Backend top differences also get filtered to the focused SP when one is selected.
+const focusedTopDifferences = computed<TopDifferenceRow[]>(() => {
+  if (!focusSp.value) return backendTopDifferences.value
+  return backendTopDifferences.value.filter(r => r.super_pathway === focusSp.value)
+})
+
 function renderScatter() {
   if (!plotDiv.value || !groupX.value || !groupY.value) return
 
-  const data = comparisonData.value
-  if (!data.length) return
+  const data = focusedComparisonData.value
+  if (!data.length) {
+    Plotly.purge(plotDiv.value)
+    return
+  }
 
-  const allSps = Array.from(new Set(data.map(r => r.superPathway))).sort()
+  // Color palette indexes against the FULL SP list so a given super-pathway
+  // keeps the same color whether it's viewed alone or alongside others.
+  const allSps = availableSps.value
 
   let markerColors: string[]
   if (colorBy.value === 'super-pathway') {
@@ -188,8 +218,9 @@ function renderScatter() {
     hoverinfo: 'skip' as const,
   }
 
+  const titleSuffix = focusSp.value ? ` · ${focusSp.value}` : ''
   const layout = {
-    title: { text: `Cross-Compare: ${groupX.value} vs ${groupY.value}`, font: { size: 16, family: 'Inter' } },
+    title: { text: `Cross-Compare: ${groupX.value} vs ${groupY.value}${titleSuffix}`, font: { size: 16, family: 'Inter' } },
     xaxis: { title: `${metricLabel.value} (${groupX.value})`, gridcolor: '#e2e8f0' },
     yaxis: { title: `${metricLabel.value} (${groupY.value})`, gridcolor: '#e2e8f0' },
     plot_bgcolor: '#ffffff',
@@ -204,8 +235,11 @@ function renderScatter() {
 function renderBarChart() {
   if (!barDiv.value) return
 
-  const diffs = backendTopDifferences.value
-  if (!diffs.length) return
+  const diffs = focusedTopDifferences.value
+  if (!diffs.length) {
+    Plotly.purge(barDiv.value)
+    return
+  }
 
   const reversed = [...diffs].reverse() // Bottom to top for horizontal bar
 
@@ -244,11 +278,14 @@ function render() {
   renderBarChart()
 }
 
-watch(() => [groupX.value, groupY.value, metric.value, colorBy.value, store.combinedResults.size], render)
+watch(
+  () => [groupX.value, groupY.value, metric.value, colorBy.value, focusSp.value, store.combinedResults.size],
+  render,
+)
 onMounted(render)
 
-// Re-render bar chart whenever backend top-differences arrive
-watch(backendTopDifferences, renderBarChart, { deep: true })
+// Re-render bar chart whenever backend top-differences arrive (or the focus filter changes)
+watch(focusedTopDifferences, renderBarChart, { deep: true })
 
 onUnmounted(() => {
   if (plotDiv.value) Plotly.purge(plotDiv.value)
@@ -312,6 +349,22 @@ function exportPng() {
             <option value="super-pathway">Super-Pathway</option>
             <option value="quadrant">Quadrant</option>
           </select>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <label class="text-xs font-medium text-slate-600">Focus:</label>
+          <select v-model="focusSp" class="input w-auto text-xs" :disabled="!availableSps.length">
+            <option value="">All super-pathways</option>
+            <option v-for="sp in availableSps" :key="sp" :value="sp">{{ sp }}</option>
+          </select>
+          <button
+            v-if="focusSp"
+            class="text-[11px] text-blue-600 hover:underline"
+            @click="focusSp = ''"
+            title="Clear super-pathway filter"
+          >
+            clear
+          </button>
         </div>
       </div>
 
@@ -391,7 +444,7 @@ function exportPng() {
         </div>
 
         <!-- Top Differences (diverging bar chart) -->
-        <div v-if="backendTopDifferences.length" class="card p-5">
+        <div v-if="focusedTopDifferences.length" class="card p-5">
           <h3 class="text-sm font-bold text-slate-900 mb-3 flex items-center gap-2">
             <svg class="w-4 h-4 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
               <path stroke-linecap="round" stroke-linejoin="round" d="M3 7.5L7.5 3m0 0L12 7.5M7.5 3v13.5m13.5-4.5L16.5 16.5m0 0L12 12m4.5 4.5V4.5" />

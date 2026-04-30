@@ -28,6 +28,8 @@ const data = ref<GeneConcordanceResponse | null>(null)
 const loading = ref(false)
 const error = ref<string | null>(null)
 const selectedPathway = ref<string | null>(null)
+// "" = all super-pathways. Clicking an SP card filters the lollipop to that SP.
+const selectedSp = ref<string>('')
 const lollipopDiv = ref<HTMLDivElement>()
 
 // Fetch whenever the pair of job IDs changes
@@ -37,6 +39,7 @@ watch(
     data.value = null
     error.value = null
     selectedPathway.value = null
+    selectedSp.value = ''
     if (x == null || y == null || x === y) return
 
     loading.value = true
@@ -54,14 +57,29 @@ watch(
   { immediate: true },
 )
 
-// Top 15 pathways by absolute mean PGCS for the lollipop
+// Top 15 pathways by absolute mean PGCS for the lollipop. When an SP card is
+// clicked, restrict the ranking to that super-pathway so the user can drill in.
 const topPathways = computed<PathwayAggregateRow[]>(() => {
   if (!data.value) return []
-  return [...data.value.pathway_aggregate]
+  const pool = selectedSp.value
+    ? data.value.pathway_aggregate.filter(p => p.super_pathway === selectedSp.value)
+    : data.value.pathway_aggregate
+  return [...pool]
     .filter(p => p.pgcs_mean != null)
     .sort((a, b) => Math.abs(b.pgcs_mean!) - Math.abs(a.pgcs_mean!))
     .slice(0, 15)
 })
+
+// When the SP filter changes, default the gene-table selection to the new top pathway
+// so the right-hand pane never goes blank.
+watch(selectedSp, () => {
+  const top = topPathways.value[0]
+  selectedPathway.value = top ? top.pathway : null
+})
+
+function toggleSp(sp: string) {
+  selectedSp.value = selectedSp.value === sp ? '' : sp
+}
 
 // Genes for the currently-selected pathway, sorted by GCS desc
 const selectedGenes = computed<GeneConcordanceRow[]>(() => {
@@ -78,7 +96,11 @@ const downloadUrl = computed(() => {
 
 // Render the lollipop chart with Plotly. Re-runs when topPathways or container change.
 function renderLollipop() {
-  if (!lollipopDiv.value || !topPathways.value.length) return
+  if (!lollipopDiv.value) return
+  if (!topPathways.value.length) {
+    Plotly.purge(lollipopDiv.value)
+    return
+  }
 
   // Reverse so top-ranked pathway sits at the top of the chart (Plotly bottom-up)
   const rows = [...topPathways.value].reverse()
@@ -197,12 +219,16 @@ onUnmounted(() => {
 
     <!-- Main display -->
     <template v-else>
-      <!-- Super-pathway summary (top 8) -->
+      <!-- Super-pathway summary (top 8). Click a card to filter the lollipop to that SP. -->
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        <div
+        <button
           v-for="sp in data.sp_aggregate.slice(0, 8)"
           :key="sp.super_pathway"
-          class="card p-3"
+          type="button"
+          class="card p-3 text-left transition hover:border-blue-400 hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
+          :class="selectedSp === sp.super_pathway ? 'ring-2 ring-blue-500 border-blue-400 bg-blue-50/40' : ''"
+          :title="selectedSp === sp.super_pathway ? 'Click again to clear filter' : `Filter lollipop to ${sp.super_pathway}`"
+          @click="toggleSp(sp.super_pathway)"
         >
           <div class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider truncate">
             {{ sp.super_pathway }}
@@ -218,15 +244,31 @@ onUnmounted(() => {
           <div class="text-[10px] text-slate-400 mt-0.5">
             {{ sp.n_pathways }} pathway{{ sp.n_pathways === 1 ? '' : 's' }}
           </div>
-        </div>
+        </button>
       </div>
 
       <!-- Lollipop + gene table side by side -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <!-- Lollipop -->
         <div class="card p-4">
-          <div class="text-sm font-semibold text-slate-800 mb-2">
-            Top pathways by |PGCS| (click to select)
+          <div class="flex items-center justify-between mb-2 gap-2">
+            <div class="text-sm font-semibold text-slate-800">
+              Top pathways by |PGCS|
+              <span v-if="selectedSp" class="text-blue-600">— {{ selectedSp }}</span>
+              <span class="text-slate-400 font-normal text-xs ml-1">(click a bar to view genes)</span>
+            </div>
+            <button
+              v-if="selectedSp"
+              type="button"
+              class="text-[11px] text-blue-600 hover:underline whitespace-nowrap"
+              @click="selectedSp = ''"
+              title="Show top pathways across all super-pathways"
+            >
+              clear filter
+            </button>
+          </div>
+          <div v-if="!topPathways.length" class="text-sm text-slate-400 text-center py-8">
+            No pathways with a PGCS in {{ selectedSp || 'this comparison' }}.
           </div>
           <div ref="lollipopDiv" class="w-full" />
         </div>

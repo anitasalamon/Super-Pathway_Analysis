@@ -25,7 +25,10 @@ def calculate_pathway_enrichment(
             gene_ratio, gene_ratio_signed, n_de_genes, n_pathway_genes,
             sum_abs_fc, overlapping_genes
     """
-    # Build pathway -> super/sub mapping from hierarchy
+    # Build pathway -> super/sub mapping from hierarchy.
+    # The KEY is uppercased so the GMT lookup is case-insensitive, but the
+    # VALUES preserve Reactome's original casing (e.g. "Signal Transduction",
+    # not "SIGNAL TRANSDUCTION") so display strings stay legible.
     pathway_map = {}
     for _, row in hierarchy.iterrows():
         call_name = row.get("CAll.Name") or row.get("CAll_Name") or ""
@@ -33,8 +36,8 @@ def calculate_pathway_enrichment(
         c1_name = row.get("C1.Name") or row.get("C1_Name") or ""
         if call_name:
             pathway_map[call_name.upper()] = {
-                "super_pathway": p1_name.upper() if p1_name else "",
-                "sub_pathway": c1_name.upper() if c1_name else "",
+                "super_pathway": p1_name or "",
+                "sub_pathway": c1_name or "",
             }
 
     # Split DE genes by direction
