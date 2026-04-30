@@ -12,14 +12,17 @@ const props = withDefaults(defineProps<{
   percentileCutoffs: { agr: number; afc: number }
   showCentroids?: boolean
   colorMap?: Record<string, string> | null
+  focusSp?: string
 }>(), {
   showCentroids: false,
   colorMap: null,
+  focusSp: '',
 })
 
 const emit = defineEmits<{
   select: [pathways: PathwaySummaryRow[]]
   click: [pathway: PathwaySummaryRow]
+  'focus-sp': [sp: string]
 }>()
 
 const plotDiv = ref<HTMLDivElement>()
@@ -61,7 +64,8 @@ function render() {
 
   const traces: any[] = []
 
-  // Layer 1: Gray background dots
+  // Layer 1: Gray background dots — kept as a single trace, not in the legend
+  // (the legend is reserved for per-SP entries from the prioritized layer).
   if (grayRows.length > 0) {
     traces.push({
       x: grayRows.map(r => r.agr),
@@ -71,6 +75,7 @@ function render() {
       mode: 'markers',
       type: 'scatter',
       name: 'QC-passed',
+      showlegend: false,
       marker: {
         color: '#cbd5e1',
         size: 6,
@@ -80,7 +85,7 @@ function render() {
     })
   }
 
-  // Layer 2: Enriched (colored by super-pathway, faded)
+  // Layer 2: Enriched (colored by super-pathway, faded) — also background.
   if (coloredRows.length > 0) {
     traces.push({
       x: coloredRows.map(r => r.agr),
@@ -90,6 +95,7 @@ function render() {
       mode: 'markers',
       type: 'scatter',
       name: 'Enriched',
+      showlegend: false,
       marker: {
         color: coloredRows.map(r => getSuperPathwayColor(r.super_pathway, allSps)),
         size: 8,
@@ -99,24 +105,31 @@ function render() {
     })
   }
 
-  // Layer 3: Prioritized (colored by super-pathway, bold)
+  // Layer 3: Prioritized — one trace per super-pathway so the legend doubles
+  // as a per-SP filter (single click in the legend isolates one SP). The QC
+  // and Enriched layers above stay as single faded background traces with
+  // showlegend: false to keep the legend focused on actionable items.
   if (highlightRows.length > 0) {
-    traces.push({
-      x: highlightRows.map(r => r.agr),
-      y: highlightRows.map(r => Math.abs(r.afc)),
-      text: highlightRows.map(r => `${r.pathway}<br>SP: ${r.super_pathway}<br>AGR: ${r.agr.toFixed(3)}<br>AFC: ${Math.abs(r.afc).toFixed(2)}<br>DE: ${r.n_de_genes_total}`),
-      customdata: highlightRows,
-      mode: 'markers',
-      type: 'scatter',
-      name: 'Prioritized',
-      marker: {
-        color: highlightRows.map(r => getSuperPathwayColor(r.super_pathway, allSps)),
-        size: highlightRows.map(r => Math.max(8, Math.min(22, r.n_de_genes_total))),
-        opacity: 0.9,
-        line: { color: '#ffffff', width: 0.5 },
-      },
-      hovertemplate: '%{text}<extra>Prioritized</extra>',
-    })
+    const spsInView = Array.from(new Set(highlightRows.map(r => r.super_pathway))).sort()
+    for (const sp of spsInView) {
+      const rows = highlightRows.filter(r => r.super_pathway === sp)
+      traces.push({
+        x: rows.map(r => r.agr),
+        y: rows.map(r => Math.abs(r.afc)),
+        text: rows.map(r => `${r.pathway}<br>SP: ${r.super_pathway}<br>AGR: ${r.agr.toFixed(3)}<br>AFC: ${Math.abs(r.afc).toFixed(2)}<br>DE: ${r.n_de_genes_total}`),
+        customdata: rows,
+        mode: 'markers',
+        type: 'scatter',
+        name: sp,
+        marker: {
+          color: getSuperPathwayColor(sp, allSps),
+          size: rows.map(r => Math.max(8, Math.min(22, r.n_de_genes_total))),
+          opacity: 0.9,
+          line: { color: '#ffffff', width: 0.5 },
+        },
+        hovertemplate: `%{text}<extra>${sp}</extra>`,
+      })
+    }
   }
 
   // Centroids per super-pathway (if enabled)
@@ -198,15 +211,32 @@ function render() {
     })
   }
 
+  // Count legend entries (only the per-SP prioritized traces; QC + Enriched
+  // are showlegend:false). Bottom margin scales with the number of rows so
+  // the wrapped legend never overlaps the x-axis title.
+  const nLegendItems = traces.filter((t: any) => t.showlegend !== false).length
+  const focusSuffix = props.focusSp ? ` · ${props.focusSp}` : ''
+
   const layout = {
-    title: { text: 'Pathway Change: AGR vs AFC', font: { size: 16, family: 'Inter' } },
+    title: { text: `Pathway Change: AGR vs AFC${focusSuffix}`, font: { size: 16, family: 'Inter' } },
     xaxis: { title: 'Absolute Gene Ratio (AGR)', gridcolor: '#e2e8f0' },
     yaxis: { title: 'Average Fold Change (AFC)', gridcolor: '#e2e8f0' },
     plot_bgcolor: '#ffffff',
     paper_bgcolor: '#ffffff',
     font: { family: 'Inter', size: 12, color: '#334155' },
-    legend: { x: 1, y: 1, xanchor: 'right' as const },
-    margin: { t: 50, r: 30, b: 60, l: 70 },
+    showlegend: true,
+    legend: {
+      orientation: 'h' as const,
+      x: 0.5,
+      xanchor: 'center' as const,
+      y: -0.15,
+      yanchor: 'top' as const,
+      font: { size: 10 },
+      bgcolor: 'rgba(255,255,255,0.9)',
+      bordercolor: '#e2e8f0',
+      borderwidth: 1,
+    },
+    margin: { t: 50, r: 30, b: 70 + Math.ceil(nLegendItems / 4) * 18, l: 70 },
     dragmode: 'select' as const,
     shapes,
   }
@@ -231,10 +261,24 @@ function render() {
       emit('click', point.customdata as PathwaySummaryRow)
     }
   })
+
+  // Click an SP in the legend → isolate it (parent listens via @focus-sp).
+  // Click the same SP again to clear the filter.
+  ;(plotDiv.value as any).on('plotly_legendclick', (ev: any) => {
+    const name = ev?.data?.[ev.curveNumber]?.name
+    if (typeof name === 'string' && name) {
+      emit('focus-sp', props.focusSp === name ? '' : name)
+    }
+    return false
+  })
+  ;(plotDiv.value as any).on('plotly_legenddoubleclick', () => {
+    emit('focus-sp', '')
+    return false
+  })
 }
 
 watch(
-  () => [props.qcData, props.enrichedData, props.prioritizedData, props.agrThreshold, props.afcThreshold, props.percentileCutoffs, props.showCentroids, props.colorMap],
+  () => [props.qcData, props.enrichedData, props.prioritizedData, props.agrThreshold, props.afcThreshold, props.percentileCutoffs, props.showCentroids, props.colorMap, props.focusSp],
   render,
   { deep: true }
 )
