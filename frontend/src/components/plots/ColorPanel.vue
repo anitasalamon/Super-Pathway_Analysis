@@ -9,8 +9,9 @@ const emit = defineEmits<{
   'update:colorMap': [map: Record<string, string>]
 }>()
 
-// Mode: palette | highlight | custom
-const mode = ref<'palette' | 'highlight' | 'custom'>('palette')
+// Mode: default (use the shared canonical palette from useSpColors — same
+// colors as the Cross-Compare scatter) | palette | highlight | custom
+const mode = ref<'default' | 'palette' | 'highlight' | 'custom'>('default')
 
 // --- Palette Mode ---
 const palettes: Record<string, string[]> = {
@@ -49,10 +50,16 @@ watch([() => props.superPathways, activePalette], ([sps, pal]) => {
   customColors.value = newCustom
 }, { immediate: true })
 
-// Computed color map based on current mode
+// Computed color map based on current mode. In "default" mode we emit an
+// empty map so the consumer (AfcScatterPlot) falls back to useSpColors —
+// same canonical colors as the Cross-Compare scatter.
 const colorMap = computed<Record<string, string>>(() => {
   const sps = props.superPathways
   const map: Record<string, string> = {}
+
+  if (mode.value === 'default') {
+    return map
+  }
 
   if (mode.value === 'palette') {
     const colors = palettes[activePalette.value]
@@ -117,14 +124,20 @@ const isOpen = ref(false)
       <!-- Mode tabs -->
       <div class="flex gap-1 bg-slate-100 rounded-lg p-1 mb-4">
         <button
-          v-for="m in (['palette', 'highlight', 'custom'] as const)"
+          v-for="m in (['default', 'palette', 'highlight', 'custom'] as const)"
           :key="m"
-          class="flex-1 px-3 py-1.5 text-xs font-medium rounded-md transition-colors"
+          class="flex-1 px-2 py-1.5 text-xs font-medium rounded-md transition-colors"
           :class="mode === m ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'"
           @click="mode = m"
         >
-          {{ m === 'palette' ? 'Palette' : m === 'highlight' ? 'Highlight' : 'Custom' }}
+          {{ m === 'default' ? 'Default' : m === 'palette' ? 'Palette' : m === 'highlight' ? 'Highlight' : 'Custom' }}
         </button>
+      </div>
+
+      <!-- Default Mode -->
+      <div v-if="mode === 'default'" class="text-xs text-slate-500 leading-relaxed">
+        Using the standard super-pathway palette — the same colors as the Cross-Compare scatter.
+        Switch to another mode to override.
       </div>
 
       <!-- Palette Mode -->

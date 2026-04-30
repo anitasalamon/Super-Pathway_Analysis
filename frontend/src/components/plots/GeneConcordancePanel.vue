@@ -219,10 +219,11 @@ onUnmounted(() => {
 
     <!-- Main display -->
     <template v-else>
-      <!-- Super-pathway summary (top 8). Click a card to filter the lollipop to that SP. -->
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      <!-- All super-pathways with shared genes. Click a card to filter the
+           lollipop to that SP. Sorted by |sp_pgcs_mean| desc on the backend. -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 max-h-[420px] overflow-y-auto pr-1">
         <button
-          v-for="sp in data.sp_aggregate.slice(0, 8)"
+          v-for="sp in data.sp_aggregate"
           :key="sp.super_pathway"
           type="button"
           class="card p-3 text-left transition hover:border-blue-400 hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
