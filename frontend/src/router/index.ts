@@ -16,6 +16,12 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/analyses',
+      name: 'analyses',
+      component: () => import('@/views/AnalysesPage.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/pathway-change',
       name: 'pathway-change',
       component: () => import('@/views/PathwayChangePage.vue'),

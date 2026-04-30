@@ -37,6 +37,13 @@ function nav(path: string) {
       <!-- Right-aligned nav -->
       <nav class="flex items-center gap-0.5">
         <NavItem label="Home" path="/" :active="route.path === '/'" @click="nav('/')" />
+        <NavItem
+          v-if="auth.isAuthenticated"
+          label="My Analyses"
+          path="/analyses"
+          :active="route.path === '/analyses'"
+          @click="nav('/analyses')"
+        />
         <NavItem label="Docs" path="/docs" :active="route.path === '/docs'" @click="nav('/docs')" />
       </nav>
 
