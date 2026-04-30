@@ -242,6 +242,10 @@ function render() {
     plot_bgcolor: '#ffffff',
     paper_bgcolor: '#ffffff',
     font: { family: 'Inter', size: 12, color: '#334155' },
+    // Pin the chart height explicitly — without this, responsive:true lets
+    // the legend overflow the wrapper bounds and visually overlap whatever
+    // sits below the card (footnote, button).
+    height: plotHeight.value,
     showlegend: true,
     legend: {
       orientation: 'h' as const,
@@ -319,5 +323,9 @@ defineExpose({ exportPng })
 </script>
 
 <template>
-  <div ref="plotDiv" class="w-full" :style="{ height: plotHeight + 'px' }" />
+  <div
+    ref="plotDiv"
+    class="w-full overflow-hidden"
+    :style="{ height: plotHeight + 'px' }"
+  />
 </template>

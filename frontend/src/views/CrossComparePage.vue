@@ -279,6 +279,8 @@ function renderScatter() {
     // Bottom margin matches the wrapper-height calculation so the legend
     // never renders outside the wrapper bounds.
     margin: { t: SCATTER_TOP_MARGIN, r: 30, b: scatterBottomMargin(nLegendItems), l: 70 },
+    // Pin the chart height — see same rationale in AfcScatterPlot.
+    height: scatterHeight.value,
     showlegend: true,
     legend: {
       orientation: 'h' as const,
@@ -467,7 +469,11 @@ function exportPng() {
       </div>
 
       <div class="card p-4">
-        <div ref="plotDiv" class="w-full" :style="{ height: scatterHeight + 'px' }" />
+        <div
+          ref="plotDiv"
+          class="w-full overflow-hidden"
+          :style="{ height: scatterHeight + 'px' }"
+        />
       </div>
       <p class="mt-1 text-[11px] text-slate-400 px-1">
         Click a super-pathway chip above (or in the legend) to isolate it · click again to show all · or use the Focus dropdown.
