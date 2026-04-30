@@ -4,7 +4,7 @@
 
 **Estimated total effort:** 6–10 weeks of focused part-time work. Don't be alarmed by the length — most of it is small concrete checkpoints.
 
-> **You are here:** End of Phase 2 — numerical validation complete. v2's pipeline is **demonstrably more correct than Shiny's** (Shiny had a hidden duplicate-counting bug). Next up: **Phase 1 (Python foundations) + Phase 3 (GCS strategy decision).** See "Next steps" at the bottom.
+> **You are here:** End of Phase 3 — picked **Option D** (freeze Shiny GCS, move all new work to v2 on the corrected pipeline). Next up: **harvest any Shiny GCS outputs needed now, then start Phase 4 (Executive Summary port) as your v2 stack onboarding feature.** See "Next steps" at the bottom.
 
 ---
 
@@ -167,15 +167,24 @@ You're mid-flight on `feat/gene-concordance-score`. You have three choices:
 - Cons: GCS sits idle for 2–3 weeks
 - Best if: you want a confidence builder before tackling GCS
 
-**My recommendation:** Option C. The executive summary is contained, you already know its logic, and it touches both backend (data shaping) and frontend (Vue component) — perfect first end-to-end feature. Then do GCS as your second feature, when you understand the patterns.
+**Option D (added 2026-04-29 after Phase 2 finding) — Run existing Shiny GCS once for the record, then move to v2.**
+- Generate any Shiny-GCS analyses needed *now* (figures, tables for current manuscripts), save outputs as data files with version metadata, then freeze the Shiny GCS branch.
+- All future GCS work happens in v2 on the corrected pipeline.
+- Pros: salvages in-progress work without committing to maintaining two implementations; clean break.
+- Cons: two sets of GCS numbers exist (Shiny vs v2); must be explicit about provenance when citing.
 
-**Definition of done:** A written decision in this file (edit the section below) explaining which option you chose and why.
+### Decision (2026-04-29)
 
-> _Decision (Anita to fill in):_
->
-> Chosen option: ___
->
-> Reasoning: ___
+**Chosen option: D**
+
+**Reasoning:** Phase 2 numerical validation confirmed that v2's pipeline is more correct than Shiny's (Shiny over-counted annotation-artifact duplicate rows when computing pathway-level statistics). Continuing to invest in Shiny GCS would mean knowingly producing slightly-inflated AGR/AFC/PIS values on a pipeline we're about to retire. Option D preserves the Shiny GCS work that's already done (committed history on `feat/gene-concordance-score`) without committing to keep maintaining it, and lets the GCS port to v2 happen on the corrected pipeline once we have v2 stack fluency from Phase 4.
+
+### Operating rules under Option D
+
+1. **Shiny GCS is frozen as of 2026-04-29.** No new commits to `feat/gene-concordance-score`. Bug fixes only if a paper depends on them.
+2. **Anything generated from Shiny GCS gets a `_v1shiny` suffix in the filename** (e.g., `gcs_results_PDGF_v1shiny.csv`) so future-you can tell at a glance which pipeline produced it.
+3. **Citations / methods sections** that include Shiny GCS numbers must note: "Pathway-level statistics were computed using SuperPathway v1.x; minor (≤5%) overcounting of annotation-artifact duplicate rows in this version slightly inflates AGR/AFC/PIS values vs the corrected v2 platform."
+4. **New GCS work** waits for Phase 5 (v2 GCS port).
 
 ---
 
@@ -292,11 +301,18 @@ In priority order.
 
 1. **~~Phase 2 — Numerical validation.~~** ✅ Complete (2026-04-29). v2 pipeline validated. Shiny had a hidden duplicate-counting bug; v2 is now demonstrably more correct.
 
-2. **Pick a Phase 3 GCS strategy** (Option A / B / C in Phase 3 above). Just write your decision into the placeholder in Phase 3 — no code yet.
+2. **~~Phase 3 — GCS strategy decision.~~** ✅ Complete (2026-04-29). Chose **Option D**: freeze Shiny GCS, move all new GCS work to v2.
 
-3. **Finish the Phase 0 walkthrough.** Now that the pipeline is validated and hot reload is fast, click through Super-Pathways, Sub-Pathways, Lollipop, Cross-Compare, Download, Admin tabs and log any UX bugs. Cross-Compare is empty in v2 (expected — Phase 5 work).
+3. **Harvest any Shiny GCS outputs you need now** (1–2 days, your work). In the Shiny worktree at `../SMC-SuperPathway-Analysis-shiny`:
+   - List the analyses / figures / tables you need from Shiny GCS for current manuscripts or upcoming presentations.
+   - Run them. Save outputs with `_v1shiny` suffix (e.g., `gcs_PDGF_TGFB_v1shiny.csv`) so you can tell pipeline provenance later.
+   - When done, **stop** working on `feat/gene-concordance-score`. No new commits.
 
-4. **Start Phase 1 reading** in parallel — the pandas-vs-R cheatsheet is the highest-leverage 2 hours you can spend before Phase 4 (executive summary port).
+4. **Finish the Phase 0 walkthrough.** Click through Super-Pathways, Sub-Pathways, Lollipop, Cross-Compare, Download, Admin tabs in v2 and log any UX bugs. Cross-Compare is empty (expected — Phase 5 work).
+
+5. **Start Phase 1 reading** in parallel — the pandas-vs-R cheatsheet is the highest-leverage 2 hours you can spend before Phase 4 (Executive Summary port).
+
+6. **Phase 4 — Executive Summary port.** Once Phase 1 reading is partially under your belt, port the Shiny `feature/executive-summary` work into v2 as your first end-to-end Vue+FastAPI feature.
 
 ## Carry-forward TODOs
 
