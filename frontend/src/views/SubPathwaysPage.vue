@@ -27,7 +27,11 @@ const direction = ref<'all' | 'up' | 'down'>('all')
 
 // Display settings
 const showSettings = ref(false)
-const showValues = ref(true)
+// Default OFF — overlaid numeric labels crowd the chart at sub-pathway scale.
+const showValues = ref(false)
+// Color strip-plot dots by the parent super-pathway by default — matches the
+// canonical palette used everywhere else.
+const stripColorBy = ref<'super-pathway' | 'direction'>('super-pathway')
 const stripHeight = ref(600)
 const stripWidth = ref(1000)
 const heatmapHeight = ref(400)
@@ -159,6 +163,13 @@ function exportPng() {
             Show Values
           </label>
           <div v-if="activeView === 'strip'">
+            <label class="text-xs text-slate-500 block mb-1">Color by</label>
+            <select v-model="stripColorBy" class="input w-full text-xs">
+              <option value="super-pathway">Super-pathway (matches other tabs)</option>
+              <option value="direction">Direction (UP rose / DOWN indigo)</option>
+            </select>
+          </div>
+          <div v-if="activeView === 'strip'">
             <label class="text-xs text-slate-500 block mb-1">Strip Height: {{ stripHeight }}px</label>
             <input type="range" v-model.number="stripHeight" min="400" max="1200" step="50" class="w-full" />
           </div>
@@ -186,6 +197,7 @@ function exportPng() {
           :height="stripHeight"
           :width="stripWidth"
           :show-values="showValues"
+          :color-by="stripColorBy"
         />
       </div>
 

@@ -27,6 +27,10 @@ const showSettings = ref(false)
 // once you have more than ~20 pathways per super-pathway. Users can flip it
 // on from the Display Settings panel when they need exact values.
 const showValues = ref(false)
+// Default to coloring strip-plot dots by super-pathway, matching the canonical
+// palette used on Pathway Change and Cross-Compare. "direction" reverts to
+// the rose/indigo UP/DOWN scheme.
+const stripColorBy = ref<'super-pathway' | 'direction'>('super-pathway')
 const stripHeight = ref(600)
 const stripWidth = ref(1000)
 const heatmapHeight = ref(400)
@@ -118,6 +122,13 @@ function exportPng() {
             Show Values
           </label>
           <div v-if="activeView === 'strip'">
+            <label class="text-xs text-slate-500 block mb-1">Color by</label>
+            <select v-model="stripColorBy" class="input w-full text-xs">
+              <option value="super-pathway">Super-pathway (matches other tabs)</option>
+              <option value="direction">Direction (UP rose / DOWN indigo)</option>
+            </select>
+          </div>
+          <div v-if="activeView === 'strip'">
             <label class="text-xs text-slate-500 block mb-1">Strip Height: {{ stripHeight }}px</label>
             <input type="range" v-model.number="stripHeight" min="400" max="1200" step="50" class="w-full" />
           </div>
@@ -145,6 +156,7 @@ function exportPng() {
           :height="stripHeight"
           :width="stripWidth"
           :show-values="showValues"
+          :color-by="stripColorBy"
         />
       </div>
 

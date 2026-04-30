@@ -3,6 +3,7 @@ import { ref, watch, onMounted, onUnmounted } from 'vue'
 import Plotly from 'plotly.js-dist-min'
 import type { PathwaySummaryRow } from '@/types'
 import { useColorSystem } from '@/composables/useColorSystem'
+import { useSpColors } from '@/composables/useSpColors'
 
 const props = withDefaults(defineProps<{
   data: PathwaySummaryRow[]
@@ -10,13 +11,19 @@ const props = withDefaults(defineProps<{
   height?: number
   width?: number
   showValues?: boolean
+  // 'super-pathway' = each dot uses the canonical SP color (matches Pathway
+  // Change / Cross-Compare scatters). 'direction' = rose for UP, indigo for
+  // DOWN (the original strip-plot scheme).
+  colorBy?: 'super-pathway' | 'direction'
 }>(), {
   height: 600,
   width: 1000,
   showValues: false,
+  colorBy: 'super-pathway',
 })
 
 const colors = useColorSystem()
+const { colorFor: spColor } = useSpColors()
 const plotDiv = ref<HTMLDivElement>()
 
 // Seeded pseudo-random for consistent jitter across renders
@@ -86,8 +93,17 @@ function render() {
 
   const traces: any[] = []
 
+  // Resolve marker color per dot or per direction depending on colorBy mode.
+  const upDirColor = colors.upColor.value
+  const downDirColor = colors.downColor.value
+  function colorForPoint(p: PivotedPoint): string {
+    if (props.colorBy === 'super-pathway') return spColor(p.superPathway)
+    return p.direction === 'UP' ? upDirColor : downDirColor
+  }
+
   if (upPoints.length > 0) {
     const sizes = upPoints.map(p => 4 + (p.afcDir / maxAfc) * 12)
+    const markerColors = upPoints.map(colorForPoint)
     traces.push({
       x: upPoints.map(p => p.catIdx + rng() * 0.35),
       y: upPoints.map(p => p.geneRatio),
@@ -99,11 +115,14 @@ function render() {
       type: 'scatter' as const,
       mode: (props.showValues ? 'markers+text' : 'markers') as any,
       textposition: 'top center',
-      textfont: { size: 8, color: colors.upColor.value },
+      textfont: { size: 8, color: upDirColor },
       marker: {
-        color: colors.upColor.value,
+        color: markerColors,
         size: sizes,
-        opacity: 0.7,
+        opacity: 0.75,
+        line: props.colorBy === 'super-pathway'
+          ? { color: '#ffffff', width: 0.5 }
+          : undefined,
       },
       hovertemplate: '%{text}<extra>UP</extra>',
     })
@@ -118,6 +137,7 @@ function render() {
 
   if (downPoints.length > 0) {
     const sizes = downPoints.map(p => 4 + (p.afcDir / maxAfc) * 12)
+    const markerColors = downPoints.map(colorForPoint)
     traces.push({
       x: downPoints.map(p => p.catIdx + rng() * 0.35),
       y: downPoints.map(p => p.geneRatio),
@@ -128,11 +148,14 @@ function render() {
       type: 'scatter' as const,
       mode: (props.showValues ? 'markers+text' : 'markers') as any,
       textposition: 'bottom center',
-      textfont: { size: 8, color: colors.downColor.value },
+      textfont: { size: 8, color: downDirColor },
       marker: {
-        color: colors.downColor.value,
+        color: markerColors,
         size: sizes,
-        opacity: 0.7,
+        opacity: 0.75,
+        line: props.colorBy === 'super-pathway'
+          ? { color: '#ffffff', width: 0.5 }
+          : undefined,
       },
       hovertemplate: '%{text}<extra>DOWN</extra>',
     })
@@ -167,11 +190,13 @@ function render() {
     plot_bgcolor: '#ffffff',
     paper_bgcolor: '#ffffff',
     font: { family: 'Inter', size: 11, color: '#334155' },
-    // Bottom margin holds the rotated SP labels (110 px) plus a 2-entry
-    // horizontal legend below them — consistent with the Cross-Compare and
-    // Pathway Change scatters' below-the-plot legend placement.
-    margin: { t: 50, r: 30, b: 170, l: 70 },
-    showlegend: true,
+    // Bottom margin holds the rotated SP labels (110 px) plus the legend
+    // strip when shown — consistent with the Cross-Compare and Pathway
+    // Change scatters' below-the-plot placement.
+    margin: { t: 50, r: 30, b: props.colorBy === 'direction' ? 170 : 130, l: 70 },
+    // In 'super-pathway' mode the X-axis labels already identify the SPs
+    // and a UP/DOWN swatch with multi-colored dots would be misleading.
+    showlegend: props.colorBy === 'direction',
     legend: {
       orientation: 'h' as const,
       x: 0.5,
@@ -198,7 +223,7 @@ function render() {
   Plotly.newPlot(plotDiv.value, traces, layout, { responsive: true })
 }
 
-watch(() => [props.data, props.level, props.height, props.width, props.showValues, colors.upColor.value, colors.downColor.value], render, { deep: true })
+watch(() => [props.data, props.level, props.height, props.width, props.showValues, props.colorBy, colors.upColor.value, colors.downColor.value], render, { deep: true })
 onMounted(render)
 
 onUnmounted(() => {
