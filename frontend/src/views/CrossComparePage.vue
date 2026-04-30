@@ -7,6 +7,7 @@ import PlotControls from '@/components/plots/PlotControls.vue'
 import GeneConcordancePanel from '@/components/plots/GeneConcordancePanel.vue'
 import { getCrossCompare, crossCompareCsvUrl } from '@/api/analysis'
 import { useSpColors } from '@/composables/useSpColors'
+import { useQueryParam } from '@/composables/useUrlState'
 import type { CrossCompareResponse, CorrelationRow, TopDifferenceRow } from '@/types'
 
 const { colorFor: spColor } = useSpColors()
@@ -19,10 +20,40 @@ const barDiv = ref<HTMLDivElement>()
 const groups = computed(() => store.groups)
 const groupX = ref('')
 const groupY = ref('')
-const metric = ref<'afc' | 'agr' | 'pis'>('afc')
-const colorBy = ref<'super-pathway' | 'quadrant'>('super-pathway')
+const metricStr = ref<string>('afc')
+const colorByStr = ref<string>('super-pathway')
 // "" means "All super-pathways"; any other value filters scatter + bar to one SP.
 const focusSp = ref<string>('')
+
+// URL state — pasteable links to a specific comparison view.
+useQueryParam('x', groupX)
+useQueryParam('y', groupY)
+useQueryParam('metric', metricStr)
+useQueryParam('colorBy', colorByStr)
+useQueryParam('focus', focusSp)
+
+// If the URL references groups that haven't been hydrated yet, lazy-load them
+// from the backend. Mirrors the helper in PathwayChangePage.
+async function ensureGroupLoaded(groupName: string): Promise<void> {
+  if (!groupName || store.groups.includes(groupName)) return
+  const meta = store.availableJobs.find(j => j.group_name === groupName && j.status === 'complete')
+  if (!meta) return
+  await store.loadJobIntoStore(meta.id)
+}
+watch([groupX, groupY], ([x, y]) => {
+  void Promise.all([ensureGroupLoaded(x), ensureGroupLoaded(y)])
+}, { immediate: true })
+
+// Narrow the URL-backed string refs into the typed enums the rest of the
+// component uses. Defaults guard against a hand-edited URL with bad values.
+const metric = computed<'afc' | 'agr' | 'pis'>({
+  get: () => (['afc', 'agr', 'pis'].includes(metricStr.value) ? metricStr.value : 'afc') as any,
+  set: v => { metricStr.value = v },
+})
+const colorBy = computed<'super-pathway' | 'quadrant'>({
+  get: () => (['super-pathway', 'quadrant'].includes(colorByStr.value) ? colorByStr.value : 'super-pathway') as any,
+  set: v => { colorByStr.value = v },
+})
 
 // Backend cross-compare response (correlations + top differences)
 const ccData = ref<CrossCompareResponse | null>(null)
@@ -37,9 +68,13 @@ watch(groups, (g) => {
   }
 }, { immediate: true })
 
-// Reset the SP focus filter when the group pair changes — a saved SP from a
-// previous pair likely doesn't exist in the new comparison.
-watch(() => [groupX.value, groupY.value], () => {
+// Reset the SP focus filter when the user actively changes the group pair.
+// Skip the initial transition from "" → loaded values so a URL like
+// ?x=A&y=B&focus=Signal+Transduction doesn't have the focus stripped on mount.
+watch(() => [groupX.value, groupY.value], (_, oldValue) => {
+  if (!oldValue) return
+  const [oldX, oldY] = oldValue as [string, string]
+  if (!oldX || !oldY) return
   focusSp.value = ''
 })
 

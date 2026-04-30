@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useAnalysisStore } from '@/stores/analysis'
 import { useAnalysisFilters } from '@/composables/useAnalysisFilters'
+import { useQueryParam } from '@/composables/useUrlState'
 import FilterToolbar from '@/components/filters/FilterToolbar.vue'
 import AfcScatterPlot from '@/components/plots/AfcScatterPlot.vue'
 import PlotControls from '@/components/plots/PlotControls.vue'
@@ -18,6 +19,33 @@ const showCentroids = ref(false)
 const scatterColorMap = ref<Record<string, string> | null>(null)
 // "" = all super-pathways. Set by clicking a chip below the toolbar.
 const focusSp = ref<string>('')
+
+// URL state — make this view shareable. The "group" query param picks the
+// active group (mirrors store.selectedGroup); "focus" picks the SP filter.
+useQueryParam('focus', focusSp)
+const groupParam = ref<string>('')
+useQueryParam('group', groupParam)
+
+// Lazy-load a group from the backend if a pasted URL references one that's in
+// the user's catalog (availableJobs) but hasn't been hydrated into combinedResults
+// yet. Without this, /pathway-change?group=X would silently fail after a refresh.
+async function ensureGroupLoaded(groupName: string): Promise<void> {
+  if (!groupName || store.groups.includes(groupName)) return
+  const meta = store.availableJobs.find(j => j.group_name === groupName && j.status === 'complete')
+  if (!meta) return
+  await store.loadJobIntoStore(meta.id)
+}
+
+// Two-way mirror: URL ⇆ store.selectedGroup. Both watches are guarded against
+// echo loops by the !== check.
+watch(groupParam, async (g) => {
+  if (!g || g === store.selectedGroup) return
+  await ensureGroupLoaded(g)
+  if (store.groups.includes(g)) store.selectedGroup = g
+}, { immediate: true })
+watch(() => store.selectedGroup, (g) => {
+  if ((g ?? '') !== groupParam.value) groupParam.value = g ?? ''
+})
 
 // Super-pathways list for the color panel
 const superPathwaysForColor = computed(() =>
