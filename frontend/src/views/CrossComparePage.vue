@@ -186,25 +186,51 @@ function renderScatter() {
   // keeps the same color whether it's viewed alone or alongside others.
   const allSps = availableSps.value
 
-  let markerColors: string[]
-  if (colorBy.value === 'super-pathway') {
-    markerColors = data.map(r => SP_COLORS[allSps.indexOf(r.superPathway) % SP_COLORS.length])
-  } else {
-    markerColors = data.map(r => {
-      if (r.xVal > r.yVal) return '#e11d48'
-      if (r.yVal > r.xVal) return '#6366f1'
-      return '#94a3b8'
-    })
-  }
+  // Build one Plotly trace per logical group so the legend has meaningful
+  // labels (instead of the default "trace 1") and so each entry is independently
+  // toggle-able. The diagonal stays as a non-legend reference line.
+  const traces: any[] = []
 
-  const trace = {
-    x: data.map(r => r.xVal),
-    y: data.map(r => r.yVal),
-    text: data.map(r => r.pathway),
-    mode: 'markers' as const,
-    type: 'scatter' as const,
-    marker: { color: markerColors, size: 8, opacity: 0.7 },
-    hovertemplate: '%{text}<br>' + groupX.value + ': %{x:.3f}<br>' + groupY.value + ': %{y:.3f}<extra></extra>',
+  if (colorBy.value === 'super-pathway') {
+    // One trace per SP that actually has points in the (possibly focused) view.
+    const spsInView = Array.from(new Set(data.map(r => r.superPathway))).sort()
+    for (const sp of spsInView) {
+      const rows = data.filter(r => r.superPathway === sp)
+      traces.push({
+        x: rows.map(r => r.xVal),
+        y: rows.map(r => r.yVal),
+        text: rows.map(r => r.pathway),
+        mode: 'markers' as const,
+        type: 'scatter' as const,
+        name: sp,
+        marker: {
+          color: SP_COLORS[allSps.indexOf(sp) % SP_COLORS.length],
+          size: 8,
+          opacity: 0.75,
+        },
+        hovertemplate: `%{text}<br>SP: ${sp}<br>${groupX.value}: %{x:.3f}<br>${groupY.value}: %{y:.3f}<extra></extra>`,
+      })
+    }
+  } else {
+    // Quadrant: three buckets relative to the diagonal.
+    const buckets: { name: string; color: string; rows: typeof data }[] = [
+      { name: `${groupX.value} leading`, color: '#e11d48', rows: data.filter(r => r.xVal > r.yVal) },
+      { name: `${groupY.value} leading`, color: '#6366f1', rows: data.filter(r => r.yVal > r.xVal) },
+      { name: 'equal', color: '#94a3b8', rows: data.filter(r => r.xVal === r.yVal) },
+    ]
+    for (const b of buckets) {
+      if (!b.rows.length) continue
+      traces.push({
+        x: b.rows.map(r => r.xVal),
+        y: b.rows.map(r => r.yVal),
+        text: b.rows.map(r => r.pathway),
+        mode: 'markers' as const,
+        type: 'scatter' as const,
+        name: b.name,
+        marker: { color: b.color, size: 8, opacity: 0.75 },
+        hovertemplate: '%{text}<br>' + groupX.value + ': %{x:.3f}<br>' + groupY.value + ': %{y:.3f}<extra></extra>',
+      })
+    }
   }
 
   const maxVal = Math.max(...data.map(r => r.xVal), ...data.map(r => r.yVal), 0.1)
@@ -218,18 +244,40 @@ function renderScatter() {
     hoverinfo: 'skip' as const,
   }
 
+  // Show the legend only when it carries useful information:
+  //   - quadrant mode: 1–3 entries, always informative
+  //   - super-pathway mode + focused: a single SP entry confirms what's shown
+  //   - super-pathway mode + all SPs: 20+ entries crowd the plot, hide it
+  //     (the Focus dropdown is the better affordance for this case).
+  const showLegend =
+    colorBy.value === 'quadrant'
+    || (colorBy.value === 'super-pathway' && !!focusSp.value)
+
   const titleSuffix = focusSp.value ? ` · ${focusSp.value}` : ''
-  const layout = {
+  const layout: any = {
     title: { text: `Cross-Compare: ${groupX.value} vs ${groupY.value}${titleSuffix}`, font: { size: 16, family: 'Inter' } },
     xaxis: { title: `${metricLabel.value} (${groupX.value})`, gridcolor: '#e2e8f0' },
     yaxis: { title: `${metricLabel.value} (${groupY.value})`, gridcolor: '#e2e8f0' },
     plot_bgcolor: '#ffffff',
     paper_bgcolor: '#ffffff',
     font: { family: 'Inter', size: 12, color: '#334155' },
-    margin: { t: 50, r: 30, b: 60, l: 70 },
+    // Reserve a bit more bottom margin when the legend is shown so it doesn't
+    // overlap the x-axis title.
+    margin: { t: 50, r: 30, b: showLegend ? 100 : 60, l: 70 },
+    showlegend: showLegend,
+    legend: {
+      orientation: 'h' as const,
+      x: 0.5,
+      xanchor: 'center' as const,
+      y: -0.18,
+      yanchor: 'top' as const,
+      bgcolor: 'rgba(255,255,255,0.9)',
+      bordercolor: '#e2e8f0',
+      borderwidth: 1,
+    },
   }
 
-  Plotly.newPlot(plotDiv.value, [diagonal, trace], layout, { responsive: true })
+  Plotly.newPlot(plotDiv.value, [diagonal, ...traces], layout, { responsive: true })
 }
 
 function renderBarChart() {
