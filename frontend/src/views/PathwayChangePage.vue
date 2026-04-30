@@ -16,11 +16,50 @@ const browser = ref<InstanceType<typeof PathwayGeneBrowser>>()
 const selectedPathways = ref<PathwaySummaryRow[]>([])
 const showCentroids = ref(false)
 const scatterColorMap = ref<Record<string, string> | null>(null)
+// "" = all super-pathways. Set by clicking a chip below the toolbar.
+const focusSp = ref<string>('')
 
 // Super-pathways list for the color panel
 const superPathwaysForColor = computed(() =>
   Array.from(new Set(qcData.value.map(r => r.super_pathway))).sort()
 )
+
+// SP color palette — must match AfcScatterPlot's palette so chip dots align with markers.
+const SP_COLORS = [
+  '#6366f1', '#8b5cf6', '#a855f7', '#d946ef', '#ec4899',
+  '#f43f5e', '#ef4444', '#f97316', '#f59e0b', '#eab308',
+  '#84cc16', '#22c55e', '#10b981', '#14b8a6', '#06b6d4',
+  '#0ea5e9', '#3b82f6', '#2563eb', '#4f46e5', '#7c3aed',
+  '#9333ea', '#c026d3', '#db2777', '#e11d48', '#dc2626',
+  '#ea580c', '#d97706', '#ca8a04', '#65a30d',
+]
+function spColorFor(sp: string): string {
+  const i = superPathwaysForColor.value.indexOf(sp)
+  return SP_COLORS[i >= 0 ? i % SP_COLORS.length : 0]
+}
+
+// Apply the focusSp filter on top of qcData/enrichedData/prioritizedData.
+const focusedQcData = computed(() => {
+  if (!focusSp.value) return qcData.value
+  return qcData.value.filter(r => r.super_pathway === focusSp.value)
+})
+const focusedEnrichedData = computed(() => {
+  if (!focusSp.value) return enrichedData.value
+  return enrichedData.value.filter(r => r.super_pathway === focusSp.value)
+})
+const focusedPrioritizedData = computed(() => {
+  if (!focusSp.value) return prioritizedData.value
+  return prioritizedData.value.filter(r => r.super_pathway === focusSp.value)
+})
+
+// Pathway count per SP for the chip badges (over QC-passing data).
+const spCounts = computed<Record<string, number>>(() => {
+  const counts: Record<string, number> = {}
+  for (const r of qcData.value) {
+    counts[r.super_pathway] = (counts[r.super_pathway] || 0) + 1
+  }
+  return counts
+})
 
 // Subtab state
 const activeSubtab = ref<'scatter' | 'browser'>('scatter')
@@ -171,12 +210,51 @@ function downloadCsv() {
           </button>
         </div>
 
+        <!-- Super-pathway chips: click any chip to isolate that SP on the scatter. -->
+        <div class="card p-3 mb-2 border-2 border-blue-200 bg-blue-50/30">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="text-xs font-bold text-blue-700 uppercase tracking-wider">
+              🎯 Click a super-pathway to isolate it on the scatter
+            </span>
+            <span class="text-[11px] text-slate-500">({{ superPathwaysForColor.length }} available)</span>
+            <button
+              v-if="focusSp"
+              class="ml-auto text-xs text-blue-600 hover:underline font-medium"
+              @click="focusSp = ''"
+            >
+              ← show all
+            </button>
+          </div>
+          <div v-if="!superPathwaysForColor.length" class="text-xs text-slate-500 italic py-1">
+            No super-pathways yet. Run an analysis first.
+          </div>
+          <div v-else class="flex flex-wrap gap-1.5">
+            <button
+              v-for="sp in superPathwaysForColor"
+              :key="sp"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium border-2 transition"
+              :class="focusSp === sp
+                ? 'bg-slate-900 text-white border-slate-900 shadow-md'
+                : focusSp
+                  ? 'bg-white text-slate-400 border-slate-200 hover:border-slate-300'
+                  : 'bg-white text-slate-700 border-slate-300 hover:border-slate-500 hover:shadow-sm'"
+              :title="focusSp === sp ? 'Click again to show all super-pathways' : `Isolate ${sp}`"
+              @click="focusSp = focusSp === sp ? '' : sp"
+            >
+              <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" :style="{ backgroundColor: spColorFor(sp) }" />
+              <span class="truncate max-w-[180px]">{{ sp }}</span>
+              <span class="text-[10px] opacity-60">{{ spCounts[sp] }}</span>
+            </button>
+          </div>
+        </div>
+
         <div class="card p-4">
           <AfcScatterPlot
             ref="scatterPlot"
-            :qc-data="qcData"
-            :enriched-data="enrichedData"
-            :prioritized-data="prioritizedData"
+            :qc-data="focusedQcData"
+            :enriched-data="focusedEnrichedData"
+            :prioritized-data="focusedPrioritizedData"
             :agr-threshold="store.agrThreshold"
             :afc-threshold="store.afcThreshold"
             :percentile-cutoffs="percentileCutoffs"

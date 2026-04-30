@@ -466,31 +466,36 @@ function exportPng() {
 
       <!-- Super-pathway chips: click any chip to isolate that SP on the scatter.
            Colors match the markers exactly. The same selection state is shared
-           with the toolbar's Focus dropdown — they're two views on focusSp. -->
-      <div v-if="availableSps.length" class="card p-3 mb-2">
+           with the toolbar's Focus dropdown — they're two views on focusSp.
+           Always render so the user can see whether the data is loaded. -->
+      <div class="card p-3 mb-2 border-2 border-blue-200 bg-blue-50/30">
         <div class="flex items-center gap-2 mb-2">
-          <span class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
-            Super-pathways · click to isolate
+          <span class="text-xs font-bold text-blue-700 uppercase tracking-wider">
+            🎯 Click a super-pathway to isolate it on the scatter
           </span>
+          <span class="text-[11px] text-slate-500">({{ availableSps.length }} available)</span>
           <button
             v-if="focusSp"
-            class="text-[11px] text-blue-600 hover:underline"
+            class="ml-auto text-xs text-blue-600 hover:underline font-medium"
             @click="focusSp = ''"
           >
-            show all
+            ← show all
           </button>
         </div>
-        <div class="flex flex-wrap gap-1.5">
+        <div v-if="!availableSps.length" class="text-xs text-slate-500 italic py-1">
+          No super-pathways in the current comparison. Make sure both groups have completed analyses with shared pathways.
+        </div>
+        <div v-else class="flex flex-wrap gap-1.5">
           <button
             v-for="sp in availableSps"
             :key="sp"
             type="button"
-            class="inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-medium border transition"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium border-2 transition"
             :class="focusSp === sp
-              ? 'bg-slate-900 text-white border-slate-900'
+              ? 'bg-slate-900 text-white border-slate-900 shadow-md'
               : focusSp
                 ? 'bg-white text-slate-400 border-slate-200 hover:border-slate-300'
-                : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'"
+                : 'bg-white text-slate-700 border-slate-300 hover:border-slate-500 hover:shadow-sm'"
             :title="focusSp === sp ? 'Click again to show all super-pathways' : `Isolate ${sp}`"
             @click="focusSp = focusSp === sp ? '' : sp"
           >
