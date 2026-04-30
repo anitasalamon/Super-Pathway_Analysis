@@ -121,6 +121,11 @@ def _build_results(
         """Convert DataFrame to list of dicts, handling NaN."""
         return df.replace({np.nan: None}).to_dict(orient="records")
 
+    # Persist a slim copy of the parsed DE genes so cross-compare features
+    # (which need per-gene log2FC across two groups) can reach them later
+    # without having to re-parse the now-deleted upload.
+    de_slim_cols = [c for c in ["gene", "log2FC", "padj"] if c in de_genes.columns]
+
     return {
         "summary": {
             "species": species,
@@ -139,4 +144,5 @@ def _build_results(
         "summary_filtered": df_to_records(summary_filtered),
         "summary_stage2": df_to_records(summary_stage2),
         "hierarchy": df_to_records(hierarchy),
+        "de_genes": df_to_records(de_genes[de_slim_cols]),
     }

@@ -1,12 +1,16 @@
-"""Analysis endpoints: upload, run, status, results."""
+"""Analysis endpoints: upload, run, status, results, cross-compare, gene concordance."""
 
 import asyncio
+import io
 import logging
 import os
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile
+import numpy as np
+import pandas as pd
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
+from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,8 +19,27 @@ from app.database import async_session, get_db
 from app.dependencies import get_current_user
 from app.models.analysis_job import AnalysisJob
 from app.models.user import User
+from app.pipeline.cross_compare import (
+    aggregate_gene_concordance,
+    aggregate_sp_concordance,
+    build_comparison_table,
+    compute_correlations,
+    compute_gene_concordance,
+    compute_top_differences,
+    format_comparison_export,
+    format_concordance_export,
+)
 from app.pipeline.runner import ProgressCallback, run_pipeline
-from app.schemas import AnalysisParams, AnalysisResultsOut, AnalysisStatusOut, MessageResponse
+from app.schemas import (
+    AnalysisParams,
+    AnalysisResultsOut,
+    AnalysisStatusOut,
+    CrossCompareRequest,
+    CrossCompareResponse,
+    GeneConcordanceRequest,
+    GeneConcordanceResponse,
+    MessageResponse,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/analysis", tags=["analysis"])
@@ -179,3 +202,197 @@ async def _run_job(job_id: int, file_path: str, params: AnalysisParams):
             os.unlink(file_path)
         except OSError:
             pass
+
+
+# ---------------------------------------------------------------------------
+# Cross-compare + Gene concordance endpoints
+# ---------------------------------------------------------------------------
+
+async def _load_completed_job(
+    job_id: int, user: User, db: AsyncSession
+) -> AnalysisJob:
+    """Fetch a job belonging to the user and verify it's complete with results."""
+    result = await db.execute(
+        select(AnalysisJob).where(
+            AnalysisJob.id == job_id,
+            AnalysisJob.user_id == user.id,
+        )
+    )
+    job = result.scalar_one_or_none()
+    if not job:
+        raise HTTPException(status_code=404, detail=f"Job {job_id} not found")
+    if job.status != "complete":
+        raise HTTPException(
+            status_code=400,
+            detail=f"Job {job_id} is not complete (status: {job.status})",
+        )
+    if not job.result_json:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Job {job_id} has no results stored",
+        )
+    return job
+
+
+def _extract_group_name(job: AnalysisJob) -> str:
+    """Job's group name as it appears in summary rows; falls back to filename stem."""
+    rows = job.result_json.get("summary_filtered") or []
+    if rows and "group" in rows[0]:
+        return rows[0]["group"]
+    return Path(job.filename).stem
+
+
+def _build_pair_inputs(
+    job_x: AnalysisJob, job_y: AnalysisJob
+) -> tuple[str, str, pd.DataFrame, dict[str, pd.DataFrame]]:
+    """Combine two completed jobs into the (group_x, group_y, pathway_data, de_data_std)
+    quadruple expected by cross_compare functions.
+
+    pathway_data uses summary_stage2 — the pipeline's prioritized output (Stage 2).
+    Cross-compare math operates on pathways significant in at least one of the groups.
+    """
+    group_x = _extract_group_name(job_x)
+    group_y = _extract_group_name(job_y)
+    if group_x == group_y:
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot cross-compare a group against itself",
+        )
+
+    rows_x = job_x.result_json.get("summary_stage2") or []
+    rows_y = job_y.result_json.get("summary_stage2") or []
+    pathway_data = pd.DataFrame(rows_x + rows_y)
+    if pathway_data.empty:
+        raise HTTPException(
+            status_code=400,
+            detail="Neither job has any prioritized pathways (summary_stage2 is empty)",
+        )
+
+    de_x_rows = job_x.result_json.get("de_genes")
+    de_y_rows = job_y.result_json.get("de_genes")
+    if de_x_rows is None or de_y_rows is None:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "One or both jobs were run before de_genes were persisted. "
+                "Re-run the analysis to enable cross-compare."
+            ),
+        )
+
+    de_data_std = {
+        group_x: pd.DataFrame(de_x_rows),
+        group_y: pd.DataFrame(de_y_rows),
+    }
+    return group_x, group_y, pathway_data, de_data_std
+
+
+def _df_to_records(df: pd.DataFrame) -> list[dict]:
+    """JSON-safe records: replace NaN/inf with None."""
+    return df.replace({np.nan: None, np.inf: None, -np.inf: None}).to_dict(orient="records")
+
+
+@router.post("/cross-compare", response_model=CrossCompareResponse)
+async def cross_compare(
+    req: CrossCompareRequest,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Pathway-level pairwise comparison: pivot, correlations, top differences."""
+    job_x = await _load_completed_job(req.job_x_id, user, db)
+    job_y = await _load_completed_job(req.job_y_id, user, db)
+    group_x, group_y, pathway_data, _ = _build_pair_inputs(job_x, job_y)
+
+    comparison = build_comparison_table(pathway_data, group_x, group_y, req.metric)
+    correlations = compute_correlations(comparison)
+    top_diff = compute_top_differences(comparison, n_top=req.n_top)
+
+    return CrossCompareResponse(
+        group_x=group_x,
+        group_y=group_y,
+        metric=req.metric,
+        comparison_table=_df_to_records(comparison),
+        correlations=_df_to_records(correlations),
+        top_differences=_df_to_records(top_diff),
+    )
+
+
+@router.post("/gene-concordance", response_model=GeneConcordanceResponse)
+async def gene_concordance(
+    req: GeneConcordanceRequest,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Gene-level GCS for two completed jobs, with pathway- and SP-level rollups."""
+    job_x = await _load_completed_job(req.job_x_id, user, db)
+    job_y = await _load_completed_job(req.job_y_id, user, db)
+    group_x, group_y, pathway_data, de_data_std = _build_pair_inputs(job_x, job_y)
+
+    gene_gcs = compute_gene_concordance(pathway_data, de_data_std, group_x, group_y)
+    pw_agg = aggregate_gene_concordance(gene_gcs)
+    sp_agg = aggregate_sp_concordance(gene_gcs)
+    n_shared = int(gene_gcs["pathway"].nunique()) if not gene_gcs.empty else 0
+
+    return GeneConcordanceResponse(
+        group_x=group_x,
+        group_y=group_y,
+        n_shared_pathways=n_shared,
+        gene_concordance=_df_to_records(gene_gcs),
+        pathway_aggregate=_df_to_records(pw_agg),
+        sp_aggregate=_df_to_records(sp_agg),
+    )
+
+
+def _csv_response(df: pd.DataFrame, filename: str) -> StreamingResponse:
+    buf = io.StringIO()
+    df.to_csv(buf, index=False)
+    buf.seek(0)
+    return StreamingResponse(
+        iter([buf.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/cross-compare/export.csv")
+async def cross_compare_export(
+    job_x_id: int = Query(...),
+    job_y_id: int = Query(...),
+    metric: str = Query("afc", pattern=r"^(afc|agr|pis|gene_ratio)$"),
+    metric_label: str = Query("AFC"),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """CSV: pathway comparison table with trailing correlation summary rows."""
+    job_x = await _load_completed_job(job_x_id, user, db)
+    job_y = await _load_completed_job(job_y_id, user, db)
+    group_x, group_y, pathway_data, _ = _build_pair_inputs(job_x, job_y)
+
+    comparison = build_comparison_table(pathway_data, group_x, group_y, metric)
+    correlations = compute_correlations(comparison)
+    export_df = format_comparison_export(comparison, correlations, group_x, group_y, metric_label)
+    safe_x = group_x.replace("/", "_")
+    safe_y = group_y.replace("/", "_")
+    return _csv_response(
+        export_df, f"cross_compare_{safe_x}_vs_{safe_y}_{metric}.csv"
+    )
+
+
+@router.get("/gene-concordance/export.csv")
+async def gene_concordance_export(
+    job_x_id: int = Query(...),
+    job_y_id: int = Query(...),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """CSV: gene-level concordance scores, sortable in Excel."""
+    job_x = await _load_completed_job(job_x_id, user, db)
+    job_y = await _load_completed_job(job_y_id, user, db)
+    group_x, group_y, pathway_data, de_data_std = _build_pair_inputs(job_x, job_y)
+
+    gene_gcs = compute_gene_concordance(pathway_data, de_data_std, group_x, group_y)
+    export_df = format_concordance_export(gene_gcs, group_x, group_y)
+    safe_x = group_x.replace("/", "_")
+    safe_y = group_y.replace("/", "_")
+    return _csv_response(
+        export_df, f"gene_concordance_{safe_x}_vs_{safe_y}.csv"
+    )

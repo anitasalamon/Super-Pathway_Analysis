@@ -22,6 +22,10 @@ from app.schemas.analysis import (
     AnalysisParams,
     AnalysisStatusOut,
     AnalysisResultsOut,
+    CrossCompareRequest,
+    CrossCompareResponse,
+    GeneConcordanceRequest,
+    GeneConcordanceResponse,
 )
 from app.schemas.audit import AuditLogOut
 from app.schemas.common import MessageResponse
@@ -45,5 +49,9 @@ __all__ = [
     "AnalysisParams",
     "AnalysisStatusOut",
     "AnalysisResultsOut",
+    "CrossCompareRequest",
+    "CrossCompareResponse",
+    "GeneConcordanceRequest",
+    "GeneConcordanceResponse",
     "MessageResponse",
 ]
