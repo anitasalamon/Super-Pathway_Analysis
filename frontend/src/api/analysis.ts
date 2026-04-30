@@ -1,5 +1,10 @@
 import client from './client'
-import type { AnalysisJob, AnalysisResults } from '@/types'
+import type {
+  AnalysisJob,
+  AnalysisResults,
+  CrossCompareResponse,
+  GeneConcordanceResponse,
+} from '@/types'
 
 export async function uploadFile(file: File): Promise<void> {
   const formData = new FormData()
@@ -33,4 +38,57 @@ export async function getJobStatus(jobId: number): Promise<AnalysisJob> {
 export async function getJobResults(jobId: number): Promise<AnalysisResults> {
   const { data } = await client.get<AnalysisResults>(`/analysis/${jobId}/results`)
   return data
+}
+
+// ---------------------------------------------------------------------------
+// Cross-compare (Phase 5)
+// ---------------------------------------------------------------------------
+
+export async function getCrossCompare(
+  jobXId: number,
+  jobYId: number,
+  metric: 'afc' | 'agr' | 'pis' | 'gene_ratio' = 'afc',
+  nTop: number = 15,
+): Promise<CrossCompareResponse> {
+  const { data } = await client.post<CrossCompareResponse>('/analysis/cross-compare', {
+    job_x_id: jobXId,
+    job_y_id: jobYId,
+    metric,
+    n_top: nTop,
+  })
+  return data
+}
+
+export async function getGeneConcordance(
+  jobXId: number,
+  jobYId: number,
+): Promise<GeneConcordanceResponse> {
+  const { data } = await client.post<GeneConcordanceResponse>('/analysis/gene-concordance', {
+    job_x_id: jobXId,
+    job_y_id: jobYId,
+  })
+  return data
+}
+
+export function crossCompareCsvUrl(
+  jobXId: number,
+  jobYId: number,
+  metric: string,
+  metricLabel: string,
+): string {
+  const q = new URLSearchParams({
+    job_x_id: String(jobXId),
+    job_y_id: String(jobYId),
+    metric,
+    metric_label: metricLabel,
+  })
+  return `/api/analysis/cross-compare/export.csv?${q.toString()}`
+}
+
+export function geneConcordanceCsvUrl(jobXId: number, jobYId: number): string {
+  const q = new URLSearchParams({
+    job_x_id: String(jobXId),
+    job_y_id: String(jobYId),
+  })
+  return `/api/analysis/gene-concordance/export.csv?${q.toString()}`
 }

@@ -85,6 +85,103 @@ export interface AnalysisData {
   summary_filtered: PathwaySummaryRow[]
   summary_stage2: PathwaySummaryRow[]
   hierarchy: HierarchyRow[]
+  de_genes?: { gene: string; log2FC: number; padj?: number }[]
+}
+
+// ---------------------------------------------------------------------------
+// Cross-compare API responses (Phase 5)
+// ---------------------------------------------------------------------------
+
+export interface ComparisonRow {
+  pathway: string
+  super_pathway: string
+  sub_pathway: string
+  x_val: number | null
+  y_val: number | null
+  presence: 'both' | 'x_only' | 'y_only' | null
+  difference: number | null
+}
+
+export interface CorrelationRow {
+  super_pathway: string
+  n_shared: number
+  r: number | null
+  ccc: number | null
+  p_value: number | null
+}
+
+export interface TopDifferenceRow {
+  pathway: string
+  super_pathway: string
+  x_val: number
+  y_val: number
+  difference: number
+  abs_difference: number
+}
+
+export interface CrossCompareResponse {
+  group_x: string
+  group_y: string
+  metric: string
+  comparison_table: ComparisonRow[]
+  correlations: CorrelationRow[]
+  top_differences: TopDifferenceRow[]
+}
+
+export type ConcordanceType = 'concordant' | 'discordant' | 'unique'
+
+export interface GeneConcordanceRow {
+  pathway: string
+  super_pathway: string
+  sub_pathway: string
+  gene: string
+  fc_g1: number
+  fc_g2: number
+  gcs: number
+  concordance_type: ConcordanceType
+  is_weak: boolean
+}
+
+export interface PathwayAggregateRow {
+  pathway: string
+  super_pathway: string
+  sub_pathway: string
+  pgcs_mean: number | null
+  pgcs_median: number | null
+  n_union: number
+  n_shared_genes: number
+  n_concordant: number
+  n_discordant: number
+  n_unique: number
+  n_weak: number
+  pct_concordant: number | null
+  gene_overlap: number
+}
+
+export interface SpAggregateRow {
+  super_pathway: string
+  sp_pgcs_mean: number | null
+  sp_pgcs_median: number | null
+  n_pathways: number
+  n_union: number
+  n_shared_genes: number
+  n_concordant: number
+  n_discordant: number
+  n_unique: number
+  n_weak: number
+  n_weak_concordant: number
+  n_weak_discordant: number
+  pct_concordant: number | null
+  gene_overlap: number
+}
+
+export interface GeneConcordanceResponse {
+  group_x: string
+  group_y: string
+  n_shared_pathways: number
+  gene_concordance: GeneConcordanceRow[]
+  pathway_aggregate: PathwayAggregateRow[]
+  sp_aggregate: SpAggregateRow[]
 }
 
 export interface AnalysisSummary {

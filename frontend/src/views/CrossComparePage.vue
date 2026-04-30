@@ -4,6 +4,7 @@ import Plotly from 'plotly.js-dist-min'
 import { useAnalysisStore } from '@/stores/analysis'
 import { useColorSystem } from '@/composables/useColorSystem'
 import PlotControls from '@/components/plots/PlotControls.vue'
+import GeneConcordancePanel from '@/components/plots/GeneConcordancePanel.vue'
 
 const store = useAnalysisStore()
 const colors = useColorSystem()
@@ -29,6 +30,19 @@ function swapGroups() {
   groupX.value = groupY.value
   groupY.value = tmp
 }
+
+// Resolve a group name to the job ID of its most-recent completed run.
+// The queue keeps one item per uploaded file; we match on groupName.
+function jobIdForGroup(groupName: string): number | null {
+  if (!groupName) return null
+  const item = store.queue.find(
+    (q) => q.groupName === groupName && q.status === 'complete' && q.jobId != null,
+  )
+  return item?.jobId ?? null
+}
+
+const jobXId = computed(() => jobIdForGroup(groupX.value))
+const jobYId = computed(() => jobIdForGroup(groupY.value))
 
 // Super-pathway color palette
 const SP_COLORS = [
@@ -338,6 +352,11 @@ function exportPng() {
         <p class="text-[11px] text-slate-400 leading-relaxed">
           Points above the diagonal are enriched in {{ groupY || 'Group Y' }}; points below are enriched in {{ groupX || 'Group X' }}. Bar chart shows signed delta ({{ groupX || 'X' }} − {{ groupY || 'Y' }}).
         </p>
+      </div>
+
+      <!-- Gene Concordance section (Phase 5) -->
+      <div class="mt-8 pt-6 border-t border-slate-200">
+        <GeneConcordancePanel :job-x-id="jobXId" :job-y-id="jobYId" />
       </div>
     </template>
 
