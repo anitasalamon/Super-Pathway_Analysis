@@ -260,19 +260,21 @@ function renderScatter() {
     paper_bgcolor: '#ffffff',
     font: { family: 'Inter', size: 12, color: '#334155' },
     // Reserve more bottom margin when the legend has many entries (Plotly
-    // wraps to multiple rows). Rough heuristic: ~4 entries fit per row.
-    margin: { t: 50, r: 30, b: 70 + Math.ceil(nLegendItems / 4) * 18, l: 70 },
+    // wraps to multiple rows). Includes headroom for the x-axis title.
+    margin: { t: 50, r: 30, b: 110 + Math.ceil(nLegendItems / 4) * 20, l: 70 },
     showlegend: true,
     legend: {
       orientation: 'h' as const,
       x: 0.5,
       xanchor: 'center' as const,
-      y: -0.15,
+      // Pushed below the plot so it clears the x-axis title.
+      y: -0.28,
       yanchor: 'top' as const,
       font: { size: 10 },
       bgcolor: 'rgba(255,255,255,0.9)',
       bordercolor: '#e2e8f0',
       borderwidth: 1,
+      itemsizing: 'constant' as const,
     },
   }
 

@@ -229,14 +229,18 @@ function render() {
       orientation: 'h' as const,
       x: 0.5,
       xanchor: 'center' as const,
-      y: -0.15,
+      // Push the legend further below the plot so it clears the x-axis title.
+      y: -0.28,
       yanchor: 'top' as const,
       font: { size: 10 },
       bgcolor: 'rgba(255,255,255,0.9)',
       bordercolor: '#e2e8f0',
       borderwidth: 1,
+      // Constant-size markers in the legend, regardless of the per-point
+      // size used in the prioritized layer (which scales with #DE genes).
+      itemsizing: 'constant' as const,
     },
-    margin: { t: 50, r: 30, b: 70 + Math.ceil(nLegendItems / 4) * 18, l: 70 },
+    margin: { t: 50, r: 30, b: 110 + Math.ceil(nLegendItems / 4) * 20, l: 70 },
     dragmode: 'select' as const,
     shapes,
   }
