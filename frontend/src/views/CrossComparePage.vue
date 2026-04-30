@@ -161,6 +161,22 @@ const availableSps = computed(() => {
   return Array.from(new Set(comparisonData.value.map(r => r.superPathway))).sort()
 })
 
+// Color for each SP — same palette+index logic as renderScatter so chips
+// match the dots in the plot exactly.
+function spColorFor(sp: string): string {
+  const i = availableSps.value.indexOf(sp)
+  return SP_COLORS[i >= 0 ? i % SP_COLORS.length : 0]
+}
+
+// Pathway count per SP — helps users see which SPs have meaningful data.
+const spCounts = computed<Record<string, number>>(() => {
+  const counts: Record<string, number> = {}
+  for (const r of comparisonData.value) {
+    counts[r.superPathway] = (counts[r.superPathway] || 0) + 1
+  }
+  return counts
+})
+
 // Apply the focusSp filter on top of comparisonData; this is what the scatter renders.
 const focusedComparisonData = computed(() => {
   if (!focusSp.value) return comparisonData.value
@@ -448,11 +464,48 @@ function exportPng() {
         <PlotControls @export-png="exportPng" />
       </div>
 
+      <!-- Super-pathway chips: click any chip to isolate that SP on the scatter.
+           Colors match the markers exactly. The same selection state is shared
+           with the toolbar's Focus dropdown — they're two views on focusSp. -->
+      <div v-if="availableSps.length" class="card p-3 mb-2">
+        <div class="flex items-center gap-2 mb-2">
+          <span class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
+            Super-pathways · click to isolate
+          </span>
+          <button
+            v-if="focusSp"
+            class="text-[11px] text-blue-600 hover:underline"
+            @click="focusSp = ''"
+          >
+            show all
+          </button>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          <button
+            v-for="sp in availableSps"
+            :key="sp"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-medium border transition"
+            :class="focusSp === sp
+              ? 'bg-slate-900 text-white border-slate-900'
+              : focusSp
+                ? 'bg-white text-slate-400 border-slate-200 hover:border-slate-300'
+                : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'"
+            :title="focusSp === sp ? 'Click again to show all super-pathways' : `Isolate ${sp}`"
+            @click="focusSp = focusSp === sp ? '' : sp"
+          >
+            <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" :style="{ backgroundColor: spColorFor(sp) }" />
+            <span class="truncate max-w-[180px]">{{ sp }}</span>
+            <span class="text-[10px] opacity-60">{{ spCounts[sp] }}</span>
+          </button>
+        </div>
+      </div>
+
       <div class="card p-4">
         <div ref="plotDiv" class="w-full h-[600px]" />
       </div>
       <p class="mt-1 text-[11px] text-slate-400 px-1">
-        Click a super-pathway in the legend to isolate it · click it again (or double-click anywhere in the legend) to reset · or use the Focus dropdown above.
+        Click a super-pathway chip above (or in the legend) to isolate it · click again to show all · or use the Focus dropdown.
       </p>
 
       <!-- Loading / error -->
