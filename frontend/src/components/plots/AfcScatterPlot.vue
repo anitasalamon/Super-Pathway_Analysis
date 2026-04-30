@@ -2,6 +2,9 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import Plotly from 'plotly.js-dist-min'
 import type { PathwaySummaryRow } from '@/types'
+import { useSpColors } from '@/composables/useSpColors'
+
+const { colorFor: spColor } = useSpColors()
 
 const props = withDefaults(defineProps<{
   qcData: PathwaySummaryRow[]
@@ -45,27 +48,15 @@ const plotHeight = computed(() => {
   return PLOT_AREA + TOP_MARGIN + bottomMarginFor(nSps)
 })
 
-// Categorical palette for super-pathways
-const SP_COLORS = [
-  '#6366f1', '#8b5cf6', '#a855f7', '#d946ef', '#ec4899',
-  '#f43f5e', '#ef4444', '#f97316', '#f59e0b', '#eab308',
-  '#84cc16', '#22c55e', '#10b981', '#14b8a6', '#06b6d4',
-  '#0ea5e9', '#3b82f6', '#2563eb', '#4f46e5', '#7c3aed',
-  '#9333ea', '#c026d3', '#db2777', '#e11d48', '#dc2626',
-  '#ea580c', '#d97706', '#ca8a04', '#65a30d',
-]
-
-function getSuperPathwayColor(sp: string, allSps: string[]): string {
+// Color resolution: ColorPanel override (if any) → shared canonical palette
+// from useSpColors so the same SP gets the same color on every page.
+function getSuperPathwayColor(sp: string): string {
   if (props.colorMap && props.colorMap[sp]) return props.colorMap[sp]
-  const idx = allSps.indexOf(sp)
-  return SP_COLORS[idx % SP_COLORS.length]
+  return spColor(sp)
 }
 
 function render() {
   if (!plotDiv.value) return
-
-  // Collect all super-pathways for consistent coloring
-  const allSps = Array.from(new Set(props.qcData.map(r => r.super_pathway))).sort()
 
   // Build sets for fast lookup
   const enrichedKeys = new Set(props.enrichedData.map(r => `${r.group}|${r.pathway}`))
@@ -115,7 +106,7 @@ function render() {
       name: 'Enriched',
       showlegend: false,
       marker: {
-        color: coloredRows.map(r => getSuperPathwayColor(r.super_pathway, allSps)),
+        color: coloredRows.map(r => getSuperPathwayColor(r.super_pathway)),
         size: 8,
         opacity: 0.5,
       },
@@ -140,7 +131,7 @@ function render() {
         type: 'scatter',
         name: sp,
         marker: {
-          color: getSuperPathwayColor(sp, allSps),
+          color: getSuperPathwayColor(sp),
           size: rows.map(r => Math.max(8, Math.min(22, r.n_de_genes_total))),
           opacity: 0.9,
           line: { color: '#ffffff', width: 0.5 },
@@ -168,7 +159,7 @@ function render() {
       centroidSps.push(sp)
       centroidX.push(g.agrSum / g.count)
       centroidY.push(g.afcSum / g.count)
-      centroidColors.push(getSuperPathwayColor(sp, allSps))
+      centroidColors.push(getSuperPathwayColor(sp))
     }
     traces.push({
       x: centroidX,

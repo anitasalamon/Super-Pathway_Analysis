@@ -6,7 +6,10 @@ import { useColorSystem } from '@/composables/useColorSystem'
 import PlotControls from '@/components/plots/PlotControls.vue'
 import GeneConcordancePanel from '@/components/plots/GeneConcordancePanel.vue'
 import { getCrossCompare, crossCompareCsvUrl } from '@/api/analysis'
+import { useSpColors } from '@/composables/useSpColors'
 import type { CrossCompareResponse, CorrelationRow, TopDifferenceRow } from '@/types'
+
+const { colorFor: spColor } = useSpColors()
 
 const store = useAnalysisStore()
 const colors = useColorSystem()
@@ -98,15 +101,8 @@ const backendTopDifferences = computed<TopDifferenceRow[]>(
   () => ccData.value?.top_differences ?? [],
 )
 
-// Super-pathway color palette
-const SP_COLORS = [
-  '#6366f1', '#8b5cf6', '#a855f7', '#d946ef', '#ec4899',
-  '#f43f5e', '#ef4444', '#f97316', '#f59e0b', '#eab308',
-  '#84cc16', '#22c55e', '#10b981', '#14b8a6', '#06b6d4',
-  '#0ea5e9', '#3b82f6', '#2563eb', '#4f46e5', '#7c3aed',
-  '#9333ea', '#c026d3', '#db2777', '#e11d48', '#dc2626',
-  '#ea580c', '#d97706', '#ca8a04', '#65a30d',
-]
+// Super-pathway colors come from useSpColors so the same SP gets the same
+// color on the Pathway Change page too.
 
 const metricLabel = computed(() => {
   return { afc: 'AFC', agr: 'AGR', pis: 'PIS' }[metric.value]
@@ -199,10 +195,6 @@ function renderScatter() {
     return
   }
 
-  // Color palette indexes against the FULL SP list so a given super-pathway
-  // keeps the same color whether it's viewed alone or alongside others.
-  const allSps = availableSps.value
-
   // Build one Plotly trace per logical group so the legend has meaningful
   // labels (instead of the default "trace 1") and so each entry is independently
   // toggle-able. The diagonal stays as a non-legend reference line.
@@ -221,11 +213,15 @@ function renderScatter() {
         type: 'scatter' as const,
         name: sp,
         marker: {
-          color: SP_COLORS[allSps.indexOf(sp) % SP_COLORS.length],
+          // Shared canonical palette so the same SP gets the same color on
+          // PathwayChange's scatter too.
+          color: spColor(sp),
           size: 8,
           opacity: 0.75,
         },
-        hovertemplate: `%{text}<br>SP: ${sp}<br>${groupX.value}: %{x:.3f}<br>${groupY.value}: %{y:.3f}<extra></extra>`,
+        // <extra>{sp}</extra> renders the super-pathway in Plotly's right-side
+        // hover box (matches the AfcScatterPlot UX the user liked).
+        hovertemplate: `%{text}<br>${groupX.value}: %{x:.3f}<br>${groupY.value}: %{y:.3f}<extra>${sp}</extra>`,
       })
     }
   } else {
