@@ -94,6 +94,36 @@ export interface AnalysisResults {
   completed_at: string | null
 }
 
+// ---------------------------------------------------------------------------
+// GEO import
+// ---------------------------------------------------------------------------
+
+export interface GeoSample {
+  gsm: string
+  title: string
+  source_name: string
+  characteristics: Record<string, string>
+}
+
+export interface GeoFetchResponse {
+  accession: string
+  species: string
+  counts_available: boolean
+  n_samples: number
+  characteristic_keys: string[]
+  samples: GeoSample[]
+}
+
+export interface CountPreviewResponse {
+  filename: string
+  gene_col: string
+  gene_col_candidates: string[]
+  sample_columns: string[]
+  annotation_columns: string[]
+  n_genes: number
+  id_type: 'symbol' | 'entrez' | 'ensembl'
+}
+
 export interface AnalysisData {
   summary: AnalysisSummary
   enrichment_raw: PathwayDirectionRow[]

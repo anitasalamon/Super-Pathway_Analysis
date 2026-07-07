@@ -27,6 +27,13 @@ from app.schemas.analysis import (
     CrossCompareResponse,
     GeneConcordanceRequest,
     GeneConcordanceResponse,
+    GeoFetchRequest,
+    GeoFetchResponse,
+    GeoRunRequest,
+    GeoSample,
+    CountPreviewRequest,
+    CountPreviewResponse,
+    CountRunRequest,
 )
 from app.schemas.audit import AuditLogOut
 from app.schemas.common import MessageResponse
@@ -55,5 +62,12 @@ __all__ = [
     "CrossCompareResponse",
     "GeneConcordanceRequest",
     "GeneConcordanceResponse",
+    "GeoFetchRequest",
+    "GeoFetchResponse",
+    "GeoRunRequest",
+    "GeoSample",
+    "CountPreviewRequest",
+    "CountPreviewResponse",
+    "CountRunRequest",
     "MessageResponse",
 ]

@@ -3,6 +3,8 @@ import { computed } from 'vue'
 import { useAnalysisStore } from '@/stores/analysis'
 import FileUploader from '@/components/upload/FileUploader.vue'
 import FileQueue from '@/components/upload/FileQueue.vue'
+import GeoImportPanel from '@/components/upload/GeoImportPanel.vue'
+import CountMatrixPanel from '@/components/upload/CountMatrixPanel.vue'
 import DefaultSettings from '@/components/upload/DefaultSettings.vue'
 import AdvancedSettings from '@/components/upload/AdvancedSettings.vue'
 import ExpectedFileFormat from '@/components/upload/ExpectedFileFormat.vue'
@@ -45,6 +47,26 @@ const hasFiles = computed(() => analysis.queue.length > 0)
           <DefaultSettings />
           <AdvancedSettings />
         </div>
+
+        <!-- Divider -->
+        <div class="flex items-center gap-3">
+          <div class="flex-1 h-px bg-slate-200" />
+          <span class="text-[11px] font-medium text-slate-400 uppercase tracking-wider">or import from GEO</span>
+          <div class="flex-1 h-px bg-slate-200" />
+        </div>
+
+        <!-- GEO import -->
+        <GeoImportPanel />
+
+        <!-- Divider -->
+        <div class="flex items-center gap-3">
+          <div class="flex-1 h-px bg-slate-200" />
+          <span class="text-[11px] font-medium text-slate-400 uppercase tracking-wider">or upload a count matrix</span>
+          <div class="flex-1 h-px bg-slate-200" />
+        </div>
+
+        <!-- Raw count-matrix upload (private / non-GEO data) -->
+        <CountMatrixPanel />
 
         <!-- Run All Pending button -->
         <button

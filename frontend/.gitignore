@@ -1,0 +1,7 @@
+# vue-tsc build-mode (`vue-tsc -b`) emits JS/declaration files next to the TS/Vue
+# sources during type-checking. Vite does the real bundling into dist/, so these
+# are throwaway artifacts — never commit them.
+*.tsbuildinfo
+*.vue.js
+src/**/*.js
+vite.config.d.ts

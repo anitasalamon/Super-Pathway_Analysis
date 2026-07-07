@@ -213,6 +213,23 @@ export const useAnalysisStore = defineStore('analysis', () => {
     selectedGroup.value = null
   }
 
+  /**
+   * Register a completed analysis that did not come through the file queue
+   * (e.g. a GEO import). Mirrors pollJob's success path: makes the result
+   * available to every analysis page, logs it, and refreshes the My Analyses
+   * catalog so the new job shows up there too.
+   */
+  function registerResult(groupName: string, results: AnalysisData, label: string) {
+    combinedResults.value.set(groupName, results)
+    const s = results.summary
+    addLogEntry(
+      'success',
+      `Complete: ${label} — ${s.n_input_genes_total} DE genes (${s.n_input_genes_up} up, ${s.n_input_genes_down} down), ${s.n_pathways_stage2} significant pathways`,
+    )
+    // Fire-and-forget: keep the My Analyses catalog in sync.
+    void hydrateFromBackend()
+  }
+
   // ---------------------------------------------------------------------------
   // Server-side hydration (state survives browser refresh)
   // ---------------------------------------------------------------------------
@@ -337,6 +354,7 @@ export const useAnalysisStore = defineStore('analysis', () => {
     runFile,
     runAll,
     clearResults,
+    registerResult,
     getEnrichedData,
     getPrioritizedData,
     getPercentileCutoffs,

@@ -344,7 +344,101 @@ In priority order.
 
 - **Add `api-dev` compose target** with uvicorn `--reload` for backend hot reload (mirrors `frontend-dev`). Each backend change currently requires `docker compose up -d --build --force-recreate api`.
 - **Standardize CSV gene-list separator.** Shiny: `,` within columns + `;` between UP/DOWN. v2: `;` everywhere. Pick one and apply consistently in `backend/app/pipeline/summary.py` (or wherever the gene-list strings are built).
-- **CI for backend tests.** Set up a GitHub Actions workflow that runs `pytest` on push to `migrate/anita` so regressions are caught automatically.
+- ~~**CI for backend tests.**~~ DONE — `.github/workflows/backend-tests.yml` runs `pytest -m "not geo_live"` on push/PR to `main` and `migrate/anita`.
 - **`backend/app/pipeline/runner.py`** — surface the dedup count in the analysis result so the UI can show "Removed N duplicate gene rows" on the upload tab.
 - **Cosmetic v2 issue:** super_pathway and sub_pathway are uppercased in v2 outputs but Shiny preserves Reactome's natural casing. Affects visual presentation only, not numerics. Worth fixing in `backend/app/pipeline/reactome_loader.py` or wherever the casing is set.
 - **Production deploy planning (Phase 7)** — open question, defer until v2 has feature parity.
+
+## GEO import feature (in progress — backend slice landed)
+
+Goal: let users pull a public GEO RNA-seq series and run it straight into Super-Pathway,
+instead of requiring a pre-computed DE table.
+
+**Design (decided):** ingest NCBI-recomputed uniform count matrices (not messy submitter
+supplementary files), compute DE with **pydeseq2** (DESeq2-equivalent, matches lab standard),
+then reuse the existing `run_pipeline` path unchanged. The whole feature is "accession → the
+`gene/log2FC/padj` table the pipeline already eats."
+
+**Landed (backend, tested):**
+- `backend/app/pipeline/geo_loader.py` — fetch counts (`type=rnaseq_counts` endpoint),
+  genome-global annotation (Entrez→Symbol, cached under `settings.geo_cache_dir`), and sample
+  metadata parsed from the series matrix into per-characteristic columns for group assignment.
+- `backend/app/pipeline/geo_de.py` — `run_deseq2(counts, case, control, annotation)` →
+  standardized DE table; positive log2FC = up in case; symbol-collapsed on min padj.
+- `backend/app/routers/geo.py` — `POST /geo/fetch` (availability + sample table),
+  `POST /geo/run` (DESeq2 → temp CSV → `run_pipeline`, reuses AnalysisJob machinery so GEO runs
+  appear in My Analyses and support cross-compare).
+- `pydeseq2==0.5.4` added to `requirements.txt`; `geo_cache_dir` added to config.
+- Tests in `backend/app/tests/test_geo.py` (20 tests, all green; live NCBI test behind `-m geo_live`).
+- Verified live end-to-end on GSE164471 (M-vs-F): XIST↓ in males, UTY/KDM5D/DDX3Y/RPS4Y1↑ — correct.
+
+**Landed (frontend, typechecks + builds):**
+- `frontend/src/api/geo.ts` — `fetchGeoSeries` + `runGeoAnalysis` clients.
+- `frontend/src/components/upload/GeoImportPanel.vue` — accession lookup → sample table with a
+  per-characteristic column view + quick-assign-by-characteristic (Case/Ctrl, Swap, Clear) →
+  Run → polls `/analysis/{id}/status` (reuses the upload poll endpoints) → registers the result
+  into the analysis store via new `registerResult()` action → links out to Pathway Change /
+  Super-Pathways. Placed on the Upload page under an "or import from GEO" divider.
+- Store: `registerResult(groupName, results, label)` mirrors the file-queue success path
+  (populates `combinedResults`, logs, refreshes My Analyses catalog).
+
+**Verification done:** backend live end-to-end on GSE164471 (correct sex-gene biology);
+`vue-tsc -b` clean; `npm run build` clean; request/response contracts checked field-by-field.
+NOT yet clicked through in a running Docker stack (needs an `api` image rebuild to pull pydeseq2).
+
+**Count-matrix upload path (landed) — for private / non-GEO data.**
+NCBI only recomputes counts for *public* series, so private/embargoed accessions (e.g. GSE316464,
+which has no series matrix on the public FTP and no recomputed counts) can't go through `/geo/*`.
+Added a bring-your-own-matrix path instead:
+- `pipeline/count_matrix.py` — parse an uploaded genes×samples matrix (first col = gene id), detect
+  id type (symbol / Entrez / Ensembl, versions stripped), collapse duplicate ids.
+- `pipeline/geo_de.py` — refactored: `_deseq2_core` + generalized `_standardize(symbol_map=None)`;
+  new `run_deseq2_matrix()` (index may be symbols directly, or mapped via `symbol_map`).
+- `pipeline/geo_loader.load_symbol_map(species, id_type)` — Entrez/Ensembl → Symbol from the cached
+  annotation.
+- `routers/counts.py` — `POST /counts/preview` (sample columns + id type), `POST /counts/run`
+  (DESeq2 → run_pipeline; reuses `POST /analysis/upload` for the file + AnalysisJob machinery).
+- Frontend `api/counts.ts` + `components/upload/CountMatrixPanel.vue` (upload → assign case/control
+  with filter + bulk-assign → run → poll → store), wired under an "or upload a count matrix" divider.
+- Tests: `tests/test_counts.py` (13). Full backend suite 87 green; `vue-tsc` + build clean.
+
+**Covariate-aware DE + flexible count parsing (landed).**
+- DE engine (`geo_de.py`): `_deseq2_core` now takes an optional `covariates` DataFrame; design
+  becomes `~ cov1 + cov2 + condition`. `_attach_covariates` drops constant covariates and rejects
+  ones confounded with the case/control split; a rank-deficient fit surfaces a covariate-named
+  error. Validated live on GSE164471 (`~gender + condition`, young-vs-old).
+- GEO path: `GeoRunRequest.covariates` (characteristic keys); router pulls their per-sample values
+  from the series matrix. Frontend: covariate multi-select chips on the GEO panel, showing the
+  live `~... + condition` design.
+- Count-matrix parsing (`count_matrix.py`): split into `preview_count_matrix` (classifies every
+  column: gene-id candidate / numeric sample / text annotation, guesses the gene column) and
+  `load_count_matrix(gene_col, sample_cols)` (reads only the chosen columns, so annotation columns
+  like `length`/`biotype` are ignored). `CountRunRequest.gene_col` added. Frontend: gene-id column
+  dropdown (re-previews on change) + "ignoring non-count columns: …" note.
+- Note: count-matrix covariates are not wired (no per-sample annotation input for uploads yet); the
+  engine supports them, so a sample-info upload is the natural follow-up.
+- Tests: 91 backend green (added covariate + flexible-parse cases); `vue-tsc` + build clean.
+
+**Consolidation / de-risk pass (landed).**
+- **Backend CI:** `.github/workflows/backend-tests.yml` runs the suite on push/PR (Python 3.12,
+  `pytest -m "not geo_live"`). No Postgres/network needed — pipeline tests use synthetic fixtures,
+  GEO/counts tests monkeypatch HTTP, prebuilt Reactome CSVs are committed. Verified green under
+  CI-like conditions (no DB, no REACTOME env): 90 passed, 1 deselected.
+- **Downstream flow verified:** drove two `run_pipeline` analyses through the exact cross-compare +
+  gene-concordance functions the frontend uses (`build_comparison_table`, `compute_correlations`,
+  `compute_gene_concordance`, both aggregations) → 531 comparison rows, 13 SP correlations, 4177
+  gene-concordance rows. A GEO/counts job's `result_json` is identical in shape, so those flow the
+  same way. Added a CI-safe test locking the DE-engine→`parse_de_file` join.
+- **Real progress feedback:** GEO + counts background jobs now write milestone `progress_pct`
+  (fetch/parse → DESeq2 → enrichment → done) via `app/job_progress.py`; both panels show a live
+  bar + stage label instead of the old 0→100 jump.
+- **Hygiene:** `.gitignore` now excludes `*.vue.js` / `*.tsbuildinfo` (vue-tsc build-mode emit junk).
+
+**Next steps:**
+- Optional: end-to-end *click-through* of a GEO-derived analysis through the tabs in the browser
+  (logic is verified; the visual pass is the last confidence check before Phase 6).
+- Phase 6 — promote v2 to `main`, archive v1.
+- Coverage note: NCBI recomputed counts cover a large subset of **human** series; **mouse**
+  (GRCm39) counts were "expected 2025" per NCBI docs — verify the mouse counts URL resolves before
+  relying on it. Series without recomputed counts return `counts_available: false` (no fallback yet).
+- Consider surfacing coarse progress during the ~30–90s DESeq2 fit (currently 0→100 like uploads).

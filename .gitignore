@@ -50,3 +50,7 @@ duplicate_genes_in_DE_input.csv
 # npm lockfile — author's existing convention is to not commit it
 frontend/package-lock.json
 
+
+# Python virtualenvs
+.venv/
+backend/.venv/

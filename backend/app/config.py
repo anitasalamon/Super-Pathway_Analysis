@@ -14,6 +14,10 @@ class Settings(BaseSettings):
 
     reactome_data_path: str = "/data/reactome"
     upload_dir: str = "/tmp/uploads"
+    # Cache for NCBI-recomputed GEO RNA-seq counts + gene annotation tables.
+    # The annotation file is large and genome-global, so caching avoids
+    # re-downloading it on every GEO import.
+    geo_cache_dir: str = "/tmp/geo_cache"
 
     @property
     def database_url(self) -> str:

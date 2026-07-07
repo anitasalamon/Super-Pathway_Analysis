@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.database import async_session, engine, Base
-from app.routers import auth, users, scans, analysis, audit
+from app.routers import auth, users, scans, analysis, audit, geo, counts
 from app.seed import seed_admin
 
 logging.basicConfig(
@@ -45,6 +45,8 @@ app.include_router(users.router)
 app.include_router(scans.router)
 app.include_router(analysis.router)
 app.include_router(audit.router)
+app.include_router(geo.router)
+app.include_router(counts.router)
 
 
 @app.get("/health")
