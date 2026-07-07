@@ -15,9 +15,9 @@ export async function listMyAnalyses(): Promise<AnalysisListItem[]> {
 export async function uploadFile(file: File): Promise<void> {
   const formData = new FormData()
   formData.append('file', file)
-  await client.post('/analysis/upload', formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  })
+  // axios auto-sets Content-Type to multipart/form-data with a boundary when
+  // given FormData — do NOT set the header manually or the boundary is lost.
+  await client.post('/analysis/upload', formData)
 }
 
 export async function runAnalysis(
@@ -76,25 +76,68 @@ export async function getGeneConcordance(
   return data
 }
 
-export function crossCompareCsvUrl(
+// Auth-aware blob download: routes through the Axios client so the Bearer token
+// from localStorage is attached. A plain <a href> would skip the interceptor and
+// the request would 401 with `{detail: "missing authorization header"}`.
+async function downloadCsvBlob(path: string, params: Record<string, string>, filename: string) {
+  const { data } = await client.get<Blob>(path, { params, responseType: 'blob' })
+  const url = URL.createObjectURL(data)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
+
+// Sanitize a group name so it is safe in a filename: alnum/dash/underscore only.
+function slugifyGroup(name: string | undefined | null, fallback: string): string {
+  const s = (name ?? '').trim().replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '')
+  return s || fallback
+}
+
+function todayStamp(): string {
+  const d = new Date()
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+export async function downloadCrossCompareCsv(
   jobXId: number,
   jobYId: number,
   metric: string,
   metricLabel: string,
-): string {
-  const q = new URLSearchParams({
-    job_x_id: String(jobXId),
-    job_y_id: String(jobYId),
-    metric,
-    metric_label: metricLabel,
-  })
-  return `/api/analysis/cross-compare/export.csv?${q.toString()}`
+  groupX?: string,
+  groupY?: string,
+): Promise<void> {
+  const x = slugifyGroup(groupX, String(jobXId))
+  const y = slugifyGroup(groupY, String(jobYId))
+  await downloadCsvBlob(
+    '/analysis/cross-compare/export.csv',
+    {
+      job_x_id: String(jobXId),
+      job_y_id: String(jobYId),
+      metric,
+      metric_label: metricLabel,
+    },
+    `cross_compare_${x}_vs_${y}_${metric}_${todayStamp()}.csv`,
+  )
 }
 
-export function geneConcordanceCsvUrl(jobXId: number, jobYId: number): string {
-  const q = new URLSearchParams({
-    job_x_id: String(jobXId),
-    job_y_id: String(jobYId),
-  })
-  return `/api/analysis/gene-concordance/export.csv?${q.toString()}`
+export async function downloadGeneConcordanceCsv(
+  jobXId: number,
+  jobYId: number,
+  groupX?: string,
+  groupY?: string,
+): Promise<void> {
+  const x = slugifyGroup(groupX, String(jobXId))
+  const y = slugifyGroup(groupY, String(jobYId))
+  await downloadCsvBlob(
+    '/analysis/gene-concordance/export.csv',
+    { job_x_id: String(jobXId), job_y_id: String(jobYId) },
+    `gene_concordance_${x}_vs_${y}_${todayStamp()}.csv`,
+  )
 }

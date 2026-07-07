@@ -3,9 +3,6 @@ import type { AxiosInstance } from 'axios'
 
 const client: AxiosInstance = axios.create({
   baseURL: '/api',
-  headers: {
-    'Content-Type': 'application/json',
-  },
 })
 
 // Inject Bearer token from localStorage

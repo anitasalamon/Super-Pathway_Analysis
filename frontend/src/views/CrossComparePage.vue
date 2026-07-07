@@ -5,7 +5,7 @@ import { useAnalysisStore } from '@/stores/analysis'
 import { useColorSystem } from '@/composables/useColorSystem'
 import PlotControls from '@/components/plots/PlotControls.vue'
 import GeneConcordancePanel from '@/components/plots/GeneConcordancePanel.vue'
-import { getCrossCompare, crossCompareCsvUrl } from '@/api/analysis'
+import { getCrossCompare, downloadCrossCompareCsv } from '@/api/analysis'
 import { useSpColors } from '@/composables/useSpColors'
 import { useQueryParam } from '@/composables/useUrlState'
 import type { CrossCompareResponse, CorrelationRow, TopDifferenceRow } from '@/types'
@@ -117,10 +117,24 @@ watch(
   { immediate: true },
 )
 
-const ccCsvHref = computed(() => {
-  if (jobXId.value == null || jobYId.value == null) return ''
-  return crossCompareCsvUrl(jobXId.value, jobYId.value, metric.value, metricLabel.value)
-})
+const canDownloadCc = computed(() => jobXId.value != null && jobYId.value != null)
+const downloadingCc = ref(false)
+async function onDownloadCc() {
+  if (!canDownloadCc.value || downloadingCc.value) return
+  downloadingCc.value = true
+  try {
+    await downloadCrossCompareCsv(
+      jobXId.value!,
+      jobYId.value!,
+      metric.value,
+      metricLabel.value,
+      groupX.value,
+      groupY.value,
+    )
+  } finally {
+    downloadingCc.value = false
+  }
+}
 
 // Backend correlations split into "All Pathways" + per-SP rows
 const overallCorrelation = computed<CorrelationRow | null>(() => {
@@ -485,17 +499,19 @@ function exportPng() {
       </div>
 
       <div class="flex items-center justify-end gap-2 mb-2">
-        <a
-          v-if="ccCsvHref && ccData"
-          :href="ccCsvHref"
-          class="btn btn-sm btn-ghost flex items-center gap-1.5 text-xs"
+        <button
+          v-if="canDownloadCc && ccData"
+          type="button"
+          :disabled="downloadingCc"
+          @click="onDownloadCc"
+          class="btn btn-sm btn-ghost flex items-center gap-1.5 text-xs disabled:opacity-50"
           title="Download pathway comparison + correlations as CSV"
         >
           <svg class="w-4 h-4 text-blue-600" viewBox="0 0 20 20" fill="currentColor">
             <path d="M13.75 7h-3v5.296l1.943-2.048a.75.75 0 011.114 1.004l-3.25 3.5a.75.75 0 01-1.114 0l-3.25-3.5a.75.75 0 111.114-1.004l1.943 2.048V7h-3A2.25 2.25 0 004 9.25v7.5A2.25 2.25 0 006.25 19h7.5A2.25 2.25 0 0016 16.75v-7.5A2.25 2.25 0 0013.75 7z" />
           </svg>
-          Download CSV
-        </a>
+          {{ downloadingCc ? 'Downloading…' : 'Download CSV' }}
+        </button>
         <PlotControls @export-png="exportPng" />
       </div>
 
@@ -624,7 +640,12 @@ function exportPng() {
 
       <!-- Gene Concordance section (Phase 5) -->
       <div class="mt-8 pt-6 border-t border-slate-200">
-        <GeneConcordancePanel :job-x-id="jobXId" :job-y-id="jobYId" />
+        <GeneConcordancePanel
+          :job-x-id="jobXId"
+          :job-y-id="jobYId"
+          :group-x="groupX"
+          :group-y="groupY"
+        />
       </div>
     </template>
 

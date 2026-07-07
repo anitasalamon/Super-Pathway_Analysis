@@ -38,6 +38,8 @@ services:
       - ./database/demo:/data/demo:ro
     expose:
       - "8000"
+    ports:
+      - "8001:8000"
 
   frontend:
     build:

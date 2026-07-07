@@ -12,7 +12,7 @@
  */
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import Plotly from 'plotly.js-dist-min'
-import { getGeneConcordance, geneConcordanceCsvUrl } from '@/api/analysis'
+import { getGeneConcordance, downloadGeneConcordanceCsv } from '@/api/analysis'
 import type {
   GeneConcordanceResponse,
   PathwayAggregateRow,
@@ -22,6 +22,8 @@ import type {
 const props = defineProps<{
   jobXId: number | null
   jobYId: number | null
+  groupX?: string
+  groupY?: string
 }>()
 
 const data = ref<GeneConcordanceResponse | null>(null)
@@ -89,10 +91,17 @@ const selectedGenes = computed<GeneConcordanceRow[]>(() => {
     .sort((a, b) => b.gcs - a.gcs)
 })
 
-const downloadUrl = computed(() => {
-  if (props.jobXId == null || props.jobYId == null) return ''
-  return geneConcordanceCsvUrl(props.jobXId, props.jobYId)
-})
+const canDownload = computed(() => props.jobXId != null && props.jobYId != null)
+const downloading = ref(false)
+async function onDownload() {
+  if (!canDownload.value || downloading.value) return
+  downloading.value = true
+  try {
+    await downloadGeneConcordanceCsv(props.jobXId!, props.jobYId!, props.groupX, props.groupY)
+  } finally {
+    downloading.value = false
+  }
+}
 
 // Render the lollipop chart with Plotly. Re-runs when topPathways or container change.
 function renderLollipop() {
@@ -186,17 +195,19 @@ onUnmounted(() => {
           Concordant = same direction; discordant = opposite; unique = DE in only one group.
         </p>
       </div>
-      <a
-        v-if="downloadUrl && data"
-        :href="downloadUrl"
-        class="btn btn-sm btn-ghost flex items-center gap-1.5 text-xs"
+      <button
+        v-if="canDownload && data"
+        type="button"
+        :disabled="downloading"
+        @click="onDownload"
+        class="btn btn-sm btn-ghost flex items-center gap-1.5 text-xs disabled:opacity-50"
         title="Download gene-level GCS as CSV"
       >
         <svg class="w-4 h-4 text-blue-600" viewBox="0 0 20 20" fill="currentColor">
           <path d="M13.75 7h-3v5.296l1.943-2.048a.75.75 0 011.114 1.004l-3.25 3.5a.75.75 0 01-1.114 0l-3.25-3.5a.75.75 0 111.114-1.004l1.943 2.048V7h-3A2.25 2.25 0 004 9.25v7.5A2.25 2.25 0 006.25 19h7.5A2.25 2.25 0 0016 16.75v-7.5A2.25 2.25 0 0013.75 7z" />
         </svg>
-        Download CSV
-      </a>
+        {{ downloading ? 'Downloading…' : 'Download CSV' }}
+      </button>
     </div>
 
     <!-- Loading / error / empty -->
