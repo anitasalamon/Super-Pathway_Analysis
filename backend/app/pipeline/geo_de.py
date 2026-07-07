@@ -219,6 +219,28 @@ def _attach_covariates(
     return used
 
 
+def deseq2_normalized_counts(counts: pd.DataFrame) -> pd.DataFrame:
+    """DESeq2 median-of-ratios normalized counts (genes x samples).
+
+    Size factors are estimated from genes expressed in *every* sample (the
+    geometric-mean reference), then each sample's counts are divided by its size
+    factor — correcting for sequencing depth so a gene is comparable across
+    conditions. Falls back to library-size normalization if no gene is
+    universally expressed.
+    """
+    counts = counts.astype("float64")
+    positive_all = (counts > 0).all(axis=1)
+    if positive_all.any():
+        logc = np.log(counts[positive_all])
+        log_gmean = logc.mean(axis=1)
+        size_factors = np.exp(logc.sub(log_gmean, axis=0).median(axis=0))
+    else:  # sparse matrix: no gene positive in all samples
+        lib = counts.sum(axis=0)
+        size_factors = lib / lib[lib > 0].mean()
+    size_factors = size_factors.replace([0, np.inf, -np.inf], np.nan).fillna(1.0)
+    return counts.div(size_factors, axis=1)
+
+
 def _clean_group(samples: list[str]) -> list[str]:
     """Strip/dedupe while preserving order."""
     seen: set[str] = set()

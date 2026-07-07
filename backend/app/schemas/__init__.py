@@ -34,6 +34,16 @@ from app.schemas.analysis import (
     CountPreviewRequest,
     CountPreviewResponse,
     CountRunRequest,
+    DemoDataset,
+    DemoListResponse,
+    DemoStageRequest,
+    DemoStageResponse,
+    GeneExpressionPoint,
+    GeneExpressionRequest,
+    GeneExpressionResponse,
+    GeneExpressionSeries,
+    SampleInfoPreviewRequest,
+    SampleInfoPreviewResponse,
 )
 from app.schemas.audit import AuditLogOut
 from app.schemas.common import MessageResponse
@@ -69,5 +79,15 @@ __all__ = [
     "CountPreviewRequest",
     "CountPreviewResponse",
     "CountRunRequest",
+    "DemoDataset",
+    "DemoListResponse",
+    "DemoStageRequest",
+    "DemoStageResponse",
+    "GeneExpressionPoint",
+    "GeneExpressionRequest",
+    "GeneExpressionResponse",
+    "GeneExpressionSeries",
+    "SampleInfoPreviewRequest",
+    "SampleInfoPreviewResponse",
     "MessageResponse",
 ]

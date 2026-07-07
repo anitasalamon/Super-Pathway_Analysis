@@ -34,6 +34,8 @@ services:
       SECRET_KEY: ${SECRET_KEY:-change-this-in-production}
     volumes:
       - ./database/reactome:/data/reactome:ro
+      # Private/instance-only demo datasets (gitignored). Absent → "Load demo" hidden.
+      - ./database/demo:/data/demo:ro
     expose:
       - "8000"
 

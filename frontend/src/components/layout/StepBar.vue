@@ -35,6 +35,14 @@ function nav(path: string) {
     <div class="max-w-[1600px] mx-auto px-4 flex items-center justify-center">
       <nav class="flex items-center gap-1 overflow-x-auto">
         <NavItem label="Upload & Analyze" step="Step 1" path="/upload" :active="route.path === '/upload'" :completed="isCompleted('/upload')" @click="nav('/upload')" />
+        <NavItem
+          label="Gene Expression"
+          step="Explore"
+          path="/gene-expression"
+          :active="route.path === '/gene-expression'"
+          :completed="isCompleted('/gene-expression')"
+          @click="nav('/gene-expression')"
+        />
         <NavItem label="Pathway Change" step="Step 2" path="/pathway-change" :active="route.path === '/pathway-change'" :completed="isCompleted('/pathway-change')" @click="nav('/pathway-change')" />
         <NavItem
           v-if="showCompare"

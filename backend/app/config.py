@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     # The annotation file is large and genome-global, so caching avoids
     # re-downloading it on every GEO import.
     geo_cache_dir: str = "/tmp/geo_cache"
+    # Bundled demo datasets (count matrix + sample info + manifest.json). Kept
+    # OUT of the repo (gitignored / mounted volume) so private/embargoed data is
+    # never committed; the "Load demo" button is simply hidden when absent.
+    demo_data_dir: str = "/data/demo"
 
     @property
     def database_url(self) -> str:

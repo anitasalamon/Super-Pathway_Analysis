@@ -166,3 +166,56 @@ def load_count_matrix(
         path.name, counts.shape[0], counts.shape[1], gene_col, id_type,
     )
     return counts, id_type
+
+
+# ---------------------------------------------------------------------------
+# Sample-info table (for multi-condition datasets)
+# ---------------------------------------------------------------------------
+#
+# A sample-info table maps each sample (first column = sample id, matching the
+# count-matrix sample columns) to experimental variables (treatment, time, Gln,
+# IL1B, ...). It lets a user define the two DE groups by filtering on those
+# variables instead of hand-assigning columns, and supplies covariate values.
+
+def load_sample_info(file_path: str | Path, id_col: str | None = None) -> pd.DataFrame:
+    """Parse a sample-info table indexed by sample id; all values as strings.
+
+    ``id_col`` names the column that holds sample ids matching the count-matrix
+    sample columns (default: the first column). Remaining columns are
+    experimental variables treated as categorical.
+    """
+    path = Path(file_path)
+    df = _read_table(path)
+    if df.shape[1] < 2:
+        raise CountMatrixError(
+            "Sample-info table needs a sample-id column plus at least one variable column."
+        )
+    if id_col is not None and id_col not in df.columns:
+        raise CountMatrixError(f"Sample-id column '{id_col}' not found in the sample-info table.")
+    chosen = id_col or df.columns[0]
+    df[chosen] = df[chosen].astype(str).str.strip()
+    df = df.set_index(chosen)
+    df.index.name = "sample_id"
+    # Everything else is categorical metadata — stringify and trim.
+    df = df.apply(lambda s: s.astype(str).str.strip())
+    if not df.index.is_unique:
+        dupes = df.index[df.index.duplicated()].unique().tolist()
+        raise CountMatrixError(f"Duplicate sample ids in sample-info table: {dupes[:5]}")
+    return df
+
+
+def preview_sample_info(file_path: str | Path, id_col: str | None = None) -> dict:
+    """Return the sample-info id column, variable columns, and rows for group filters."""
+    all_columns = list(_read_table(Path(file_path)).columns)
+    chosen_id = id_col or all_columns[0]
+    si = load_sample_info(file_path, id_col=chosen_id)
+    columns = list(si.columns)
+    rows = [{"sample_id": idx, **row} for idx, row in si.to_dict(orient="index").items()]
+    return {
+        "id_col": chosen_id,
+        "id_col_candidates": all_columns,
+        "columns": columns,
+        # Distinct values per variable column, for filter dropdowns.
+        "values": {c: sorted(si[c].dropna().unique().tolist()) for c in columns},
+        "rows": rows,
+    }

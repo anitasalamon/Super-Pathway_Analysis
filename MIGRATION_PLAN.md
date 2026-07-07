@@ -4,7 +4,7 @@
 
 **Estimated total effort:** 6–10 weeks of focused part-time work. Don't be alarmed by the length — most of it is small concrete checkpoints.
 
-> **You are here:** **Phase 5 (Gene Concordance port) — complete + post-Phase-5 polish.** All four PRs landed plus a round of UX tightening across Pathway Change, Super-Pathways, Sub-Pathways, and Cross-Compare (shared SP color palette, per-SP legend & filter affordances, hover side box, case-insensitive pathway lookups, group-switch refresh, plot-height math fixes). Next is end-to-end verification with fresh analyses, then **Phase 6 (promote v2 to `main`)**. See "Next steps" at the bottom.
+> **You are here (2026-07-07):** **GEO / count-matrix import feature — landed + committed** (`1566f7e` on `migrate/anita`). Users can now pull a public GEO series or upload a private count matrix, assign groups (with optional covariate adjustment on GEO), run DESeq2 (pydeseq2), and flow straight into the existing pipeline; backend has CI. This built on **Phase 5 (Gene Concordance port) — complete + post-Phase-5 polish** (four PRs + UX tightening across Pathway Change, Super-Pathways, Sub-Pathways, Cross-Compare). Paused here by choice. Next: a browser click-through of a GEO-derived analysis across the tabs, then **Phase 6 (promote v2 to `main`)**. See the "GEO / count-matrix import feature" section and "Next steps" near the bottom.
 
 ---
 
@@ -349,10 +349,16 @@ In priority order.
 - **Cosmetic v2 issue:** super_pathway and sub_pathway are uppercased in v2 outputs but Shiny preserves Reactome's natural casing. Affects visual presentation only, not numerics. Worth fixing in `backend/app/pipeline/reactome_loader.py` or wherever the casing is set.
 - **Production deploy planning (Phase 7)** — open question, defer until v2 has feature parity.
 
-## GEO import feature (in progress — backend slice landed)
+## GEO / count-matrix import feature (LANDED + committed — 1566f7e on migrate/anita)
 
-Goal: let users pull a public GEO RNA-seq series and run it straight into Super-Pathway,
-instead of requiring a pre-computed DE table.
+Status (2026-07-07): full feature + consolidation committed as `1566f7e` (25 files, +2658).
+Paused here by choice. Remaining before Phase 6: a browser click-through of a GEO-derived
+analysis across the tabs (logic verified, visual pass pending). Pre-existing WIP on the branch
+(`docker-compose.yml`, `frontend/src/api/analysis.ts`, `client.ts`, `GeneConcordancePanel.vue`,
+`CrossComparePage.vue`) was intentionally left uncommitted — not part of this feature.
+
+Goal: let users pull a public GEO RNA-seq series (or upload a private count matrix) and run it
+straight into Super-Pathway, instead of requiring a pre-computed DE table.
 
 **Design (decided):** ingest NCBI-recomputed uniform count matrices (not messy submitter
 supplementary files), compute DE with **pydeseq2** (DESeq2-equivalent, matches lab standard),
@@ -434,9 +440,48 @@ Added a bring-your-own-matrix path instead:
   bar + stage label instead of the old 0→100 jump.
 - **Hygiene:** `.gitignore` now excludes `*.vue.js` / `*.tsbuildinfo` (vue-tsc build-mode emit junk).
 
+**Multi-condition datasets + demo loader (landed, uncommitted).**
+For datasets with many conditions (Anita's SMC PDGF/TGFB × time × Gln × IL1B, 17–50 conditions),
+hand-assigning columns is untenable. Added a sample-info-driven flow + a private demo loader.
+- Backend: `count_matrix.load_sample_info` / `preview_sample_info`; `POST /counts/sample-info/preview`;
+  `CountRunRequest` gained `sample_info_filename` + `covariates` (covariate values sourced from the
+  sample-info table, fed to the existing `run_deseq2_matrix(covariates=...)`). New `routers/demo.py`
+  (`GET /demo`, `POST /demo/stage`) reads `settings.demo_data_dir` (default `/data/demo`, mounted
+  from gitignored `./database/demo`, so embargoed data is never committed); manifest.json lists
+  datasets. `POST /demo/stage` copies the counts + sample-info into the user's upload area, then the
+  normal counts flow runs.
+- Frontend: `ConditionGroupBuilder.vue` (restrict pool → split by a contrast variable into Case/Ctrl
+  → pick covariates), wired into `CountMatrixPanel` (optional sample-info attach switches to
+  multi-condition mode); `api/demo.ts` + "Load demo" buttons (shown only when demos installed).
+- `database/demo/` gitignored; docker-compose mounts it read-only into the api container.
+- A synthetic SMC demo (mouse, PDGF_TGF×Gln, 6224 genes × 12 samples) is staged there as a
+  placeholder — REPLACE with the real M437 counts + sample info. Verified end-to-end: demo → filter
+  → covariate DESeq2 (~gln+condition) → pipeline recovered the injected fibrotic signal.
+- 95 backend tests green; `vue-tsc` + build clean.
+
+**Real demo data installed (2026-07-07):** `database/demo/VS-E081.{counts,sampleinfo}.csv` (M607 SMC,
+17 conditions × 4 reps = 68 samples, mouse symbols). Gotcha handled: the sample-info join key is the
+`sample v2` column, not column 1 — so added a **sample-id column selector** (`load_sample_info(id_col=)`,
+`SampleInfoPreviewResponse.id_col`/`id_col_candidates`, `CountRunRequest.sample_id_col`) with
+frontend **auto-detection** (picks the column best-overlapping the count headers; 68/68 for E081) +
+override dropdown + a low-overlap warning. Manifest gene_col is `"Unnamed: 0"` (unheadered first col).
+Verified live: PDGF_50+TGF_50 vs vehicle → Fn1 +2.37, Col1a1 +0.64 → 960 pathways.
+
+**Gene-expression plot → dedicated tab, multi-gene (landed).** Plot genes' DESeq2-normalized counts
+across all conditions, no contrast needed. Backend: `geo_de.deseq2_normalized_counts` (median-of-ratios),
+`POST /counts/gene-expression` takes `genes: list[str]` (≤24) → returns `series[]` + `not_found[]`
+(lru-cached normalized matrix keyed by file mtime; case-insensitive lookup). Frontend: a **Gene
+Expression tab** (`/gene-expression`, `GeneExpressionPage.vue`, NavItem always shown) with a dataset
+picker (bundled demos or the dataset loaded in Upload via `store.countDataset`), a multi-gene input,
+a group-by dropdown, and a responsive grid of small-multiple box plots (`GeneExpressionPlot.vue`,
+now presentational). `store.countDataset`/`setCountDataset` publishes the loaded count dataset so the
+tab can plot without re-uploading. Counts + sample-info files are KEPT after a run (was: deleted).
+Verified live over HTTP on E081: Fn1/Col1a1/Acta2 across 17 conditions, bad genes reported. 97 tests green.
+
 **Next steps:**
-- Optional: end-to-end *click-through* of a GEO-derived analysis through the tabs in the browser
-  (logic is verified; the visual pass is the last confidence check before Phase 6).
+- Optional: split the combined `condition` label into separate columns (base treatment / additive /
+  dose) in the sample-info to unlock richer multi-variable filtering (currently each combo is one value).
+- Optional: browser click-through (backend logic verified end-to-end).
 - Phase 6 — promote v2 to `main`, archive v1.
 - Coverage note: NCBI recomputed counts cover a large subset of **human** series; **mouse**
   (GRCm39) counts were "expected 2025" per NCBI docs — verify the mouse counts URL resolves before

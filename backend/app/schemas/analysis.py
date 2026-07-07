@@ -78,8 +78,91 @@ class CountPreviewResponse(BaseModel):
     id_type: str
 
 
+class GeneExpressionRequest(BaseModel):
+    """Plot one or more genes' DESeq2-normalized counts across a sample-info grouping."""
+
+    counts_filename: str
+    gene_col: str
+    sample_info_filename: str
+    sample_id_col: str | None = None
+    group_col: str = Field(description="sample-info column defining the conditions/groups")
+    genes: list[str] = Field(min_length=1, max_length=24, description="gene symbols to plot")
+
+
+class GeneExpressionPoint(BaseModel):
+    sample_id: str
+    group: str
+    value: float
+
+
+class GeneExpressionSeries(BaseModel):
+    gene: str
+    points: list[GeneExpressionPoint]
+
+
+class GeneExpressionResponse(BaseModel):
+    group_col: str
+    groups: list[str]  # ordered group labels (e.g. condition values)
+    series: list[GeneExpressionSeries]  # one per found gene
+    not_found: list[str]  # requested genes absent from the matrix
+
+
+class DemoDataset(BaseModel):
+    """Metadata for a bundled demo dataset (files live in demo_data_dir)."""
+
+    id: str
+    name: str
+    description: str = ""
+    species: str = "human"
+    reactome_ver: str = "V95"
+    gene_col: str | None = None
+
+
+class DemoListResponse(BaseModel):
+    available: bool
+    datasets: list[DemoDataset]
+
+
+class DemoStageRequest(BaseModel):
+    dataset_id: str
+
+
+class DemoStageResponse(BaseModel):
+    """Filenames staged into the user's upload area, ready for the counts flow."""
+
+    dataset: DemoDataset
+    counts_filename: str
+    sample_info_filename: str
+
+
+class SampleInfoPreviewRequest(BaseModel):
+    """Preview an uploaded sample-info table (variables per sample)."""
+
+    filename: str
+    # Optionally override which column holds the sample ids.
+    sample_id_col: str | None = None
+
+
+class SampleInfoPreviewResponse(BaseModel):
+    filename: str
+    # column chosen as the sample id (must match count-matrix columns)
+    id_col: str
+    id_col_candidates: list[str]
+    # variable columns (everything except the id column)
+    columns: list[str]
+    # column -> its distinct values, for the group-filter dropdowns
+    values: dict[str, list[str]]
+    # one dict per sample: {"sample_id": ..., <column>: <value>, ...}
+    rows: list[dict[str, str]]
+
+
 class CountRunRequest(BaseModel):
-    """Run DESeq2 on an uploaded count matrix between two sample-column groups."""
+    """Run DESeq2 on an uploaded count matrix between two sample-column groups.
+
+    For multi-condition datasets, the frontend resolves the two groups by
+    filtering a sample-info table and sends the concrete sample lists here;
+    ``sample_info_filename`` + ``covariates`` supply the DESeq2 covariate design.
+    """
 
     filename: str
     gene_col: str
@@ -89,6 +172,15 @@ class CountRunRequest(BaseModel):
     group_name: str | None = None
     case_samples: list[str] = Field(min_length=2, description="sample columns for the case group")
     control_samples: list[str] = Field(min_length=2, description="sample columns for the control group")
+    sample_info_filename: str | None = Field(
+        default=None, description="uploaded sample-info table, required if covariates are used"
+    )
+    sample_id_col: str | None = Field(
+        default=None, description="which sample-info column holds ids matching count columns"
+    )
+    covariates: list[str] = Field(
+        default_factory=list, description="sample-info columns to adjust for (~cov + condition)"
+    )
 
 
 class AnalysisStatusOut(BaseModel):

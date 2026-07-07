@@ -6,7 +6,18 @@ import type {
   AnalysisListItem,
   PathwaySummaryRow,
   LogEntry,
+  SampleInfoPreviewResponse,
 } from '@/types'
+
+/** A count-matrix dataset (with sample info) currently loaded for gene exploration. */
+export interface CountDataset {
+  label: string
+  countsFilename: string
+  geneCol: string
+  sampleInfoFilename: string
+  sampleIdCol: string
+  sampleInfo: SampleInfoPreviewResponse
+}
 import * as analysisApi from '@/api/analysis'
 import { parseFilePreview } from '@/utils/filePreview'
 
@@ -36,6 +47,13 @@ export const useAnalysisStore = defineStore('analysis', () => {
   const loadedJobIds = ref<Set<number>>(new Set())
   const hydrating = ref(false)
   const hydrateError = ref<string | null>(null)
+
+  // Last count-matrix dataset loaded (with sample info) — backs the Gene
+  // Expression tab so it can plot without re-uploading.
+  const countDataset = ref<CountDataset | null>(null)
+  function setCountDataset(d: CountDataset | null) {
+    countDataset.value = d
+  }
 
   // Defaults for new uploads
   const defaultSpecies = ref('human')
@@ -355,6 +373,8 @@ export const useAnalysisStore = defineStore('analysis', () => {
     runAll,
     clearResults,
     registerResult,
+    countDataset,
+    setCountDataset,
     getEnrichedData,
     getPrioritizedData,
     getPercentileCutoffs,

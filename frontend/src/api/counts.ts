@@ -1,5 +1,23 @@
 import client from './client'
-import type { AnalysisJob, CountPreviewResponse } from '@/types'
+import type {
+  AnalysisJob,
+  CountPreviewResponse,
+  GeneExpressionResponse,
+  SampleInfoPreviewResponse,
+} from '@/types'
+
+/** Genes' DESeq2-normalized counts across a sample-info grouping, for plotting. */
+export async function getGeneExpression(params: {
+  counts_filename: string
+  gene_col: string
+  sample_info_filename: string
+  sample_id_col?: string
+  group_col: string
+  genes: string[]
+}): Promise<GeneExpressionResponse> {
+  const { data } = await client.post<GeneExpressionResponse>('/counts/gene-expression', params)
+  return data
+}
 
 /** Classify an already-uploaded count matrix's columns. Pass gene_col to re-classify. */
 export async function previewCounts(
@@ -9,6 +27,18 @@ export async function previewCounts(
   const { data } = await client.post<CountPreviewResponse>('/counts/preview', {
     filename,
     gene_col: geneCol,
+  })
+  return data
+}
+
+/** Parse an uploaded sample-info table. Pass sampleIdCol to override the id column. */
+export async function previewSampleInfo(
+  filename: string,
+  sampleIdCol?: string,
+): Promise<SampleInfoPreviewResponse> {
+  const { data } = await client.post<SampleInfoPreviewResponse>('/counts/sample-info/preview', {
+    filename,
+    sample_id_col: sampleIdCol,
   })
   return data
 }
@@ -23,6 +53,9 @@ export async function runCounts(params: {
   group_name?: string
   case_samples: string[]
   control_samples: string[]
+  sample_info_filename?: string
+  sample_id_col?: string
+  covariates?: string[]
 }): Promise<AnalysisJob> {
   const { data } = await client.post<AnalysisJob>('/counts/run', params)
   return data

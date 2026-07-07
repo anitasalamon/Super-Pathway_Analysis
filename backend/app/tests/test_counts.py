@@ -8,9 +8,11 @@ from app.pipeline.count_matrix import (
     CountMatrixError,
     detect_id_type,
     load_count_matrix,
+    load_sample_info,
     preview_count_matrix,
+    preview_sample_info,
 )
-from app.pipeline.geo_de import run_deseq2_matrix
+from app.pipeline.geo_de import deseq2_normalized_counts, run_deseq2_matrix
 
 
 # ---------------------------------------------------------------------------
@@ -188,4 +190,91 @@ def test_run_deseq2_skips_constant_covariate():
     # constant covariate is uninformative -> dropped, fit still succeeds.
     cov = pd.DataFrame({"batch": pd.Series({s: "X" for s in case + ctrl})})
     de = run_deseq2_matrix(counts, case, ctrl, symbol_map=None, covariates=cov, n_cpus=1)
+    assert not de.empty
+
+
+# ---------------------------------------------------------------------------
+# Sample-info table (multi-condition datasets)
+# ---------------------------------------------------------------------------
+
+def test_load_sample_info(tmp_path):
+    p = _write_csv(
+        tmp_path,
+        ["sample", "treatment", "time", "gln"],
+        [["S1", "PDGF_TGF", "24h", "plus"],
+         ["S2", "PDGF_TGF", "24h", "minus"],
+         ["S3", "control", "24h", "plus"]],
+        name="si.csv",
+    )
+    si = load_sample_info(p)
+    assert si.index.tolist() == ["S1", "S2", "S3"]
+    assert list(si.columns) == ["treatment", "time", "gln"]
+    assert si.loc["S2", "gln"] == "minus"
+
+
+def test_load_sample_info_rejects_dupes(tmp_path):
+    p = _write_csv(tmp_path, ["sample", "time"], [["S1", "24h"], ["S1", "48h"]], name="si.csv")
+    with pytest.raises(CountMatrixError):
+        load_sample_info(p)
+
+
+def test_preview_sample_info(tmp_path):
+    p = _write_csv(
+        tmp_path,
+        ["sample", "treatment", "time"],
+        [["S1", "PDGF", "24h"], ["S2", "PDGF", "48h"], ["S3", "control", "24h"]],
+        name="si.csv",
+    )
+    info = preview_sample_info(p)
+    assert info["id_col"] == "sample"
+    assert info["id_col_candidates"] == ["sample", "treatment", "time"]
+    assert info["columns"] == ["treatment", "time"]
+    assert info["values"]["treatment"] == ["PDGF", "control"]
+    assert info["values"]["time"] == ["24h", "48h"]
+    assert len(info["rows"]) == 3
+    assert info["rows"][0] == {"sample_id": "S1", "treatment": "PDGF", "time": "24h"}
+
+
+def test_sample_info_id_col_override(tmp_path):
+    # The join key isn't the first column (a common real-world case: E081 data).
+    p = _write_csv(
+        tmp_path,
+        ["label", "alias", "condition"],
+        [["A1.E081", "A1", "vehicle"], ["B1.E081", "B1", "PDGF_TGF"]],
+        name="si.csv",
+    )
+    # Default id column is 'label'; override to the 'alias' column.
+    si = load_sample_info(p, id_col="alias")
+    assert si.index.tolist() == ["A1", "B1"]
+    assert "label" in si.columns  # the original first column becomes a variable
+    info = preview_sample_info(p, id_col="alias")
+    assert info["id_col"] == "alias"
+    assert info["rows"][0]["sample_id"] == "A1"
+
+
+def test_deseq2_normalized_counts_corrects_depth():
+    genes = [f"g{i}" for i in range(50)]
+    base = np.arange(10, 60)
+    # S2 sequenced 2x deeper, S3 3x — normalization should equalize the columns.
+    raw = pd.DataFrame({"S1": base, "S2": base * 2, "S3": base * 3},
+                       index=pd.Index(genes, name="gene_id"))
+    normed = deseq2_normalized_counts(raw)
+    col_means = normed.mean(axis=0)
+    assert col_means.max() / col_means.min() < 1.05
+    # Per-gene relative pattern is preserved (values monotonic in the base signal).
+    assert normed["S1"].corr(pd.Series(base, index=genes)) > 0.99
+
+
+def test_covariates_from_sample_info_run():
+    """End-to-end: covariate values sourced from a sample-info table drive DESeq2."""
+    pytest.importorskip("pydeseq2")
+    counts, case, ctrl = _synthetic()
+    # sample-info with a balanced batch covariate across the two groups
+    rows = {}
+    for i, s in enumerate(case + ctrl):
+        rows[s] = {"batch": "A" if i % 2 == 0 else "B"}
+    sample_info = pd.DataFrame.from_dict(rows, orient="index")
+    de = run_deseq2_matrix(
+        counts, case, ctrl, symbol_map=None, covariates=sample_info[["batch"]], n_cpus=1
+    )
     assert not de.empty

@@ -54,3 +54,6 @@ frontend/package-lock.json
 # Python virtualenvs
 .venv/
 backend/.venv/
+
+# Private/instance-only demo datasets (never commit — may be embargoed)
+database/demo/

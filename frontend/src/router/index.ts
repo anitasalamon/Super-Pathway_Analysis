@@ -22,6 +22,12 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/gene-expression',
+      name: 'gene-expression',
+      component: () => import('@/views/GeneExpressionPage.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/pathway-change',
       name: 'pathway-change',
       component: () => import('@/views/PathwayChangePage.vue'),

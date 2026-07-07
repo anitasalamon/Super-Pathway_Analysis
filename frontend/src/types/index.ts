@@ -124,6 +124,53 @@ export interface CountPreviewResponse {
   id_type: 'symbol' | 'entrez' | 'ensembl'
 }
 
+export interface SampleInfoPreviewResponse {
+  filename: string
+  id_col: string
+  id_col_candidates: string[]
+  columns: string[]
+  values: Record<string, string[]>
+  rows: Record<string, string>[] // each has sample_id + one entry per variable column
+}
+
+export interface GeneExpressionPoint {
+  sample_id: string
+  group: string
+  value: number
+}
+
+export interface GeneExpressionSeries {
+  gene: string
+  points: GeneExpressionPoint[]
+}
+
+export interface GeneExpressionResponse {
+  group_col: string
+  groups: string[]
+  series: GeneExpressionSeries[]
+  not_found: string[]
+}
+
+export interface DemoDataset {
+  id: string
+  name: string
+  description: string
+  species: string
+  reactome_ver: string
+  gene_col: string | null
+}
+
+export interface DemoListResponse {
+  available: boolean
+  datasets: DemoDataset[]
+}
+
+export interface DemoStageResponse {
+  dataset: DemoDataset
+  counts_filename: string
+  sample_info_filename: string
+}
+
 export interface AnalysisData {
   summary: AnalysisSummary
   enrichment_raw: PathwayDirectionRow[]
