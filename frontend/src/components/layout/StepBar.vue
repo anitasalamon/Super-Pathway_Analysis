@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAnalysisStore } from '@/stores/analysis'
 import NavItem from './NavItem.vue'
@@ -7,8 +7,6 @@ import NavItem from './NavItem.vue'
 const analysis = useAnalysisStore()
 const router = useRouter()
 const route = useRoute()
-
-const showCompare = computed(() => analysis.groups.length > 1)
 
 // Track which step paths the user has visited this session
 const visitedPaths = ref(new Set<string>())
@@ -45,7 +43,6 @@ function nav(path: string) {
         />
         <NavItem label="Pathway Change" step="Step 2" path="/pathway-change" :active="route.path === '/pathway-change'" :completed="isCompleted('/pathway-change')" @click="nav('/pathway-change')" />
         <NavItem
-          v-if="showCompare"
           label="Compare"
           step="2B"
           path="/cross-compare"

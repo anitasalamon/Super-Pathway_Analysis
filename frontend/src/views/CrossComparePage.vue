@@ -68,6 +68,31 @@ watch(groups, (g) => {
   }
 }, { immediate: true })
 
+// Add analyses to compare straight from the saved catalog, so you don't have to
+// pre-load them via My Analyses. Pull the catalog on mount.
+onMounted(() => { void store.hydrateFromBackend() })
+
+const addableJobs = computed(() =>
+  store.availableJobs.filter(j => j.status === 'complete' && !store.groups.includes(j.group_name)),
+)
+const addingId = ref<number | null>(null)
+function jobDisplayName(j: { label: string | null; group_name: string }) {
+  return j.label || j.group_name
+}
+async function addAnalysis(jobId: number) {
+  if (!jobId) return
+  addingId.value = jobId
+  try {
+    const name = await store.loadJobIntoStore(jobId)
+    if (name) {
+      if (!groupX.value) groupX.value = name
+      else if (!groupY.value || groupY.value === groupX.value) groupY.value = name
+    }
+  } finally {
+    addingId.value = null
+  }
+}
+
 // Reset the SP focus filter when the user actively changes the group pair.
 // Skip the initial transition from "" → loaded values so a URL like
 // ?x=A&y=B&focus=Signal+Transduction doesn't have the focus stripped on mount.
@@ -439,14 +464,17 @@ function exportPng() {
 <template>
   <div class="max-w-7xl mx-auto px-6 py-8">
     <h1 class="text-2xl font-bold text-slate-900 mb-1">Cross-Compare</h1>
-    <p class="text-sm text-slate-500 mb-6">Compare pathway metrics between two experimental groups.</p>
+    <p class="text-sm text-slate-500 mb-6">
+      Compare two analyses (each a DE comparison, e.g. <em>vehicle vs PDGF+TGF</em>) to see which
+      pathways behave the same or differently between them.
+    </p>
 
     <template v-if="groups.length >= 2">
-      <!-- Group selectors and controls -->
+      <!-- Comparison selectors and controls -->
       <div class="flex flex-wrap items-center gap-4 mb-4">
         <div class="flex items-center gap-2">
-          <label class="text-xs font-medium text-slate-600">Group X:</label>
-          <select v-model="groupX" class="input w-auto text-xs">
+          <label class="text-xs font-medium text-slate-600">Comparison A:</label>
+          <select v-model="groupX" class="input w-auto text-xs max-w-[220px]">
             <option v-for="g in groups" :key="g" :value="g" :disabled="g === groupY">{{ g }}</option>
           </select>
         </div>
@@ -454,7 +482,7 @@ function exportPng() {
         <button
           class="btn btn-sm btn-ghost flex items-center gap-1"
           @click="swapGroups"
-          title="Swap groups"
+          title="Swap A and B"
         >
           <svg class="w-4 h-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
             <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
@@ -463,9 +491,20 @@ function exportPng() {
         </button>
 
         <div class="flex items-center gap-2">
-          <label class="text-xs font-medium text-slate-600">Group Y:</label>
-          <select v-model="groupY" class="input w-auto text-xs">
+          <label class="text-xs font-medium text-slate-600">Comparison B:</label>
+          <select v-model="groupY" class="input w-auto text-xs max-w-[220px]">
             <option v-for="g in groups" :key="g" :value="g" :disabled="g === groupX">{{ g }}</option>
+          </select>
+        </div>
+
+        <div v-if="addableJobs.length" class="flex items-center gap-2">
+          <select
+            class="input w-auto text-xs text-slate-500"
+            :disabled="addingId != null"
+            @change="(e:any)=>{ const id=Number(e.target.value); if(id){addAnalysis(id); e.target.value=''} }"
+          >
+            <option value="">+ Add analysis…</option>
+            <option v-for="j in addableJobs" :key="j.id" :value="j.id">{{ jobDisplayName(j) }}</option>
           </select>
         </div>
 
@@ -522,6 +561,11 @@ function exportPng() {
       </div>
 
       <div class="card p-4">
+        <p class="text-[11px] text-slate-400 mb-2 px-1">
+          Each dot is a pathway. Its position is the metric in <span class="font-medium text-slate-600">Comparison A</span>
+          (x) vs <span class="font-medium text-slate-600">Comparison B</span> (y) — dots near the diagonal
+          behave similarly in both; dots far off it differ between the two comparisons.
+        </p>
         <div
           ref="plotDiv"
           class="w-full overflow-hidden"
@@ -640,7 +684,7 @@ function exportPng() {
       <!-- Footnote -->
       <div class="mt-2 px-1">
         <p class="text-[11px] text-slate-400 leading-relaxed">
-          Points above the diagonal are enriched in {{ groupY || 'Group Y' }}; points below are enriched in {{ groupX || 'Group X' }}. Bar chart shows signed delta ({{ groupX || 'X' }} − {{ groupY || 'Y' }}).
+          Points above the diagonal are stronger in <span class="font-medium text-slate-500">Comparison B</span> ({{ groupY }}); points below are stronger in <span class="font-medium text-slate-500">Comparison A</span> ({{ groupX }}). Bar chart shows the signed delta (A − B).
         </p>
       </div>
 
@@ -655,29 +699,46 @@ function exportPng() {
       </div>
     </template>
 
-    <!-- Empty state — distinguishes 0 vs 1 completed group -->
-    <div v-else class="card p-12 text-center">
-      <svg class="w-12 h-12 mx-auto mb-4 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
-      </svg>
-      <template v-if="groups.length === 1">
-        <p class="text-slate-700 font-medium mb-1">One more group needed</p>
-        <p class="text-sm text-slate-500 mb-1">
-          You have <span class="font-medium text-slate-700">{{ groups[0] }}</span> ready.
+    <!-- Empty state — pick analyses to compare (0 or 1 loaded) -->
+    <div v-else class="card p-8">
+      <div class="text-center mb-6">
+        <svg class="w-12 h-12 mx-auto mb-4 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
+        </svg>
+        <p class="text-slate-700 font-medium mb-1">Pick two analyses to compare</p>
+        <p class="text-sm text-slate-500">
+          <template v-if="groups.length === 1">
+            <span class="font-medium text-slate-700">{{ groups[0] }}</span> is loaded — add one more below.
+          </template>
+          <template v-else>Each analysis is a DE comparison (e.g. <em>vehicle vs PDGF+TGF</em>). Add two to compare.</template>
         </p>
-        <p class="text-sm text-slate-500 mb-4">
-          Upload and analyze at least one more file to enable cross-comparison.
-        </p>
-      </template>
-      <template v-else>
-        <p class="text-slate-700 font-medium mb-1">Upload Multiple Groups</p>
-        <p class="text-sm text-slate-500 mb-4">
-          Upload and analyze at least 2 files to enable cross-comparison of pathway metrics between experimental groups.
-        </p>
-      </template>
-      <router-link to="/upload" class="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-500 transition-colors">
-        Upload & Analyze
-      </router-link>
+      </div>
+
+      <!-- Add from saved analyses -->
+      <div v-if="addableJobs.length" class="max-w-lg mx-auto">
+        <p class="text-[11px] font-medium text-slate-400 uppercase tracking-wider mb-2">From your saved analyses</p>
+        <div class="border border-slate-200 rounded-lg divide-y divide-slate-100 max-h-72 overflow-y-auto">
+          <button
+            v-for="j in addableJobs"
+            :key="j.id"
+            class="w-full flex items-center justify-between gap-3 px-3 py-2 text-left hover:bg-slate-50"
+            :disabled="addingId != null"
+            @click="addAnalysis(j.id)"
+          >
+            <span class="text-sm text-slate-700 truncate">{{ jobDisplayName(j) }}</span>
+            <span class="text-xs text-indigo-600 flex-shrink-0">{{ addingId === j.id ? 'Adding…' : '+ Add' }}</span>
+          </button>
+        </div>
+      </div>
+      <p v-else class="text-center text-sm text-slate-500">
+        No completed analyses yet.
+      </p>
+
+      <div class="text-center mt-6">
+        <router-link to="/upload" class="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-500 transition-colors">
+          + New Analysis
+        </router-link>
+      </div>
     </div>
   </div>
 </template>
