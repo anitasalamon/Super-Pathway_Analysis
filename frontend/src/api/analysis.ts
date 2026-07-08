@@ -36,6 +36,15 @@ export async function runAnalysis(
   return data
 }
 
+export async function renameAnalysis(jobId: number, label: string | null): Promise<AnalysisListItem> {
+  const { data } = await client.patch<AnalysisListItem>(`/analysis/${jobId}`, { label })
+  return data
+}
+
+export async function deleteAnalysis(jobId: number): Promise<void> {
+  await client.delete(`/analysis/${jobId}`)
+}
+
 export async function getJobStatus(jobId: number): Promise<AnalysisJob> {
   const { data } = await client.get<AnalysisJob>(`/analysis/${jobId}/status`)
   return data
@@ -53,7 +62,7 @@ export async function getJobResults(jobId: number): Promise<AnalysisResults> {
 export async function getCrossCompare(
   jobXId: number,
   jobYId: number,
-  metric: 'afc' | 'agr' | 'pis' | 'gene_ratio' = 'afc',
+  metric: 'afc' | 'agr' | 'gene_ratio' = 'afc',
   nTop: number = 15,
 ): Promise<CrossCompareResponse> {
   const { data } = await client.post<CrossCompareResponse>('/analysis/cross-compare', {

@@ -46,8 +46,8 @@ watch([groupX, groupY], ([x, y]) => {
 
 // Narrow the URL-backed string refs into the typed enums the rest of the
 // component uses. Defaults guard against a hand-edited URL with bad values.
-const metric = computed<'afc' | 'agr' | 'pis'>({
-  get: () => (['afc', 'agr', 'pis'].includes(metricStr.value) ? metricStr.value : 'afc') as any,
+const metric = computed<'afc' | 'agr'>({
+  get: () => (['afc', 'agr'].includes(metricStr.value) ? metricStr.value : 'afc') as any,
   set: v => { metricStr.value = v },
 })
 const colorBy = computed<'super-pathway' | 'quadrant'>({
@@ -85,13 +85,20 @@ function swapGroups() {
 }
 
 // Resolve a group name to the job ID of its most-recent completed run.
-// The queue keeps one item per uploaded file; we match on groupName.
+// Resolve a group's backing job id. File uploads live in the in-session queue;
+// count-matrix / GEO / demo runs and analyses opened from My Analyses only appear
+// in the server-backed catalog (availableJobs) — so fall back to that. Without
+// this, cross-compare couldn't use any non-file-upload analysis.
 function jobIdForGroup(groupName: string): number | null {
   if (!groupName) return null
   const item = store.queue.find(
     (q) => q.groupName === groupName && q.status === 'complete' && q.jobId != null,
   )
-  return item?.jobId ?? null
+  if (item?.jobId != null) return item.jobId
+  const job = store.availableJobs.find(
+    (j) => j.group_name === groupName && j.status === 'complete',
+  )
+  return job?.id ?? null
 }
 
 const jobXId = computed(() => jobIdForGroup(groupX.value))
@@ -154,7 +161,7 @@ const backendTopDifferences = computed<TopDifferenceRow[]>(
 // color on the Pathway Change page too.
 
 const metricLabel = computed(() => {
-  return { afc: 'AFC', agr: 'AGR', pis: 'PIS' }[metric.value]
+  return { afc: 'AFC', agr: 'AGR' }[metric.value]
 })
 
 // Comparison data
@@ -469,7 +476,6 @@ function exportPng() {
           <select v-model="metric" class="input w-auto text-xs">
             <option value="afc">AFC</option>
             <option value="agr">AGR</option>
-            <option value="pis">PIS</option>
           </select>
         </div>
 

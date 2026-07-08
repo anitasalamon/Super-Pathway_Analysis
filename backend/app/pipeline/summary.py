@@ -18,7 +18,7 @@ def create_pathway_summary(enrichment_df: pd.DataFrame) -> pd.DataFrame:
     Output columns: group, pathway, super_pathway, sub_pathway,
                     n_de_genes_up, n_de_genes_down, n_de_genes_total,
                     n_pathway_genes, gene_ratio, gene_ratio_up, gene_ratio_down,
-                    afc, afc_up, afc_down, agr, pis,
+                    afc, afc_up, afc_down, agr,
                     up_DE_genes, down_DE_genes, all_DE_genes
     """
     if enrichment_df.empty:
@@ -54,9 +54,6 @@ def create_pathway_summary(enrichment_df: pd.DataFrame) -> pd.DataFrame:
         # Absolute Gene Ratio (AGR)
         agr = gr_up + abs(gr_down)
 
-        # Pathway Impact Score (PIS)
-        pis = agr * afc if not np.isnan(afc) and afc > 0 else np.nan
-
         # Consolidate gene lists
         up_genes = _parse_gene_list(up_rows)
         down_genes = _parse_gene_list(down_rows)
@@ -81,7 +78,6 @@ def create_pathway_summary(enrichment_df: pd.DataFrame) -> pd.DataFrame:
             "afc_up": afc_up,
             "afc_down": afc_down,
             "agr": agr,
-            "pis": pis,
             "up_DE_genes": ";".join(up_genes) if up_genes else None,
             "down_DE_genes": ";".join(down_genes) if down_genes else None,
             "all_DE_genes": ";".join(all_genes) if all_genes else None,

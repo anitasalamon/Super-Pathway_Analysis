@@ -36,6 +36,8 @@ from app.schemas import (
     CountRunRequest,
     GeneExpressionRequest,
     GeneExpressionResponse,
+    GenesRequest,
+    GenesResponse,
     SampleInfoPreviewRequest,
     SampleInfoPreviewResponse,
 )
@@ -145,6 +147,19 @@ def _gene_expression_sync(counts_path: str, si_path: str, req: GeneExpressionReq
         "series": series,
         "not_found": not_found,
     }
+
+
+@router.post("/genes", response_model=GenesResponse)
+async def list_genes(
+    req: GenesRequest,
+    user: User = Depends(get_current_user),
+):
+    """All gene identifiers in a count matrix, for the gene-expression autocomplete."""
+    counts_path = str(_uploaded_path(user, req.counts_filename))
+    normed = await asyncio.to_thread(
+        _normalized_counts, counts_path, req.gene_col, os.path.getmtime(counts_path)
+    )
+    return GenesResponse(genes=sorted(normed.index.astype(str).tolist()))
 
 
 @router.post("/gene-expression", response_model=GeneExpressionResponse)

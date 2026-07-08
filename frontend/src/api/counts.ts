@@ -31,6 +31,15 @@ export async function previewCounts(
   return data
 }
 
+/** All gene identifiers in a count matrix, for autocomplete. */
+export async function getGenes(filename: string, geneCol: string): Promise<string[]> {
+  const { data } = await client.post<{ genes: string[] }>('/counts/genes', {
+    counts_filename: filename,
+    gene_col: geneCol,
+  })
+  return data.genes
+}
+
 /** Parse an uploaded sample-info table. Pass sampleIdCol to override the id column. */
 export async function previewSampleInfo(
   filename: string,

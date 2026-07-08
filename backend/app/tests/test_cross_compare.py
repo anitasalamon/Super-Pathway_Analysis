@@ -31,10 +31,10 @@ from app.pipeline.cross_compare import (
 def two_group_data():
     """Three pathways: P1 in both, P2 in X only, P3 in Y only."""
     return pd.DataFrame([
-        {"pathway": "P1", "super_pathway": "Metabolism", "sub_pathway": "Lipid", "group": "X", "afc": 1.0, "agr": 0.5, "pis": 0.5},
-        {"pathway": "P1", "super_pathway": "Metabolism", "sub_pathway": "Lipid", "group": "Y", "afc": 1.5, "agr": 0.6, "pis": 0.9},
-        {"pathway": "P2", "super_pathway": "Metabolism", "sub_pathway": "Lipid", "group": "X", "afc": 2.0, "agr": 0.4, "pis": 0.8},
-        {"pathway": "P3", "super_pathway": "Signaling", "sub_pathway": "GPCR",  "group": "Y", "afc": 0.5, "agr": 0.3, "pis": 0.15},
+        {"pathway": "P1", "super_pathway": "Metabolism", "sub_pathway": "Lipid", "group": "X", "afc": 1.0, "agr": 0.5},
+        {"pathway": "P1", "super_pathway": "Metabolism", "sub_pathway": "Lipid", "group": "Y", "afc": 1.5, "agr": 0.6},
+        {"pathway": "P2", "super_pathway": "Metabolism", "sub_pathway": "Lipid", "group": "X", "afc": 2.0, "agr": 0.4},
+        {"pathway": "P3", "super_pathway": "Signaling", "sub_pathway": "GPCR",  "group": "Y", "afc": 0.5, "agr": 0.3},
     ])
 
 
@@ -104,10 +104,10 @@ class TestBuildComparisonTable:
         assert p1["difference"] == -0.5
 
     def test_works_with_other_metrics(self, two_group_data):
-        result = build_comparison_table(two_group_data, "X", "Y", "pis")
+        result = build_comparison_table(two_group_data, "X", "Y", "agr")
         p1 = result[result["pathway"] == "P1"].iloc[0]
         assert p1["x_val"] == 0.5
-        assert p1["y_val"] == 0.9
+        assert p1["y_val"] == 0.6
 
 
 # ---------------------------------------------------------------------------

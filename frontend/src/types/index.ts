@@ -69,6 +69,7 @@ export interface AnalysisJob {
 export interface AnalysisListItem {
   id: number
   filename: string
+  label: string | null
   group_name: string
   species: string
   reactome_ver: string
@@ -320,7 +321,6 @@ export interface PathwaySummaryRow {
   afc_up: number | null
   afc_down: number | null
   agr: number
-  pis: number | null
   up_DE_genes: string | null
   down_DE_genes: string | null
   all_DE_genes: string | null

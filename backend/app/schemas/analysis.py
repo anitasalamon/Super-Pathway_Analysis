@@ -89,6 +89,17 @@ class GeneExpressionRequest(BaseModel):
     genes: list[str] = Field(min_length=1, max_length=24, description="gene symbols to plot")
 
 
+class GenesRequest(BaseModel):
+    """List all gene identifiers in a count matrix (for autocomplete)."""
+
+    counts_filename: str
+    gene_col: str
+
+
+class GenesResponse(BaseModel):
+    genes: list[str]
+
+
 class GeneExpressionPoint(BaseModel):
     sample_id: str
     group: str
@@ -206,11 +217,16 @@ class AnalysisResultsOut(BaseModel):
     completed_at: datetime | None
 
 
+class AnalysisRenameRequest(BaseModel):
+    label: str | None = Field(default=None, max_length=500)
+
+
 class AnalysisListItem(BaseModel):
     """Slim metadata for the My Analyses listing — no result_json blob."""
 
     id: int
     filename: str
+    label: str | None
     group_name: str
     species: str
     reactome_ver: str
@@ -233,7 +249,7 @@ class CrossCompareRequest(BaseModel):
 
     job_x_id: int
     job_y_id: int
-    metric: Literal["afc", "agr", "pis", "gene_ratio"] = "afc"
+    metric: Literal["afc", "agr", "gene_ratio"] = "afc"
     n_top: int = Field(default=15, ge=1, le=100)
 
 

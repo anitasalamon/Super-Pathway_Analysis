@@ -17,6 +17,8 @@ class AnalysisJob(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id"), nullable=False)
     filename: Mapped[str] = mapped_column(String(500), nullable=False)
+    # Optional user-editable display name (falls back to the group name in the UI).
+    label: Mapped[str | None] = mapped_column(String(500), nullable=True)
     species: Mapped[str] = mapped_column(String(50), nullable=False)
     reactome_ver: Mapped[str] = mapped_column(String(10), nullable=False)
     padj_thresh: Mapped[float] = mapped_column(Float, nullable=False, default=0.05)

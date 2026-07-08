@@ -7,7 +7,7 @@ import { useColorSystem } from '@/composables/useColorSystem'
 const props = withDefaults(defineProps<{
   data: PathwaySummaryRow[]
   level: 'super' | 'sub'
-  metric?: 'gene_ratio' | 'agr' | 'afc' | 'pis'
+  metric?: 'gene_ratio' | 'agr' | 'afc'
   height?: number
   width?: number
   showValues?: boolean

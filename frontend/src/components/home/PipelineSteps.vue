@@ -9,10 +9,19 @@
         <div class="w-12 h-12 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center mb-4">
           <span class="text-xl font-bold text-blue-600">1</span>
         </div>
-        <h3 class="text-xl font-bold text-slate-900 mb-3">Upload Your Data</h3>
-        <p class="text-slate-600 leading-relaxed">
-          DESeq2, limma, edgeR, or Seurat. Any DE results file. Columns are auto-detected. CSV, Excel, or TSV.
+        <h3 class="text-xl font-bold text-slate-900 mb-3">Bring Your Data — or a public dataset</h3>
+        <p class="text-slate-600 leading-relaxed mb-4">
+          Already have differential-expression results (DESeq2, limma, edgeR, Seurat)? Upload the table —
+          columns are auto-detected (CSV, Excel, TSV). No DE table? Pull a public
+          <span class="font-semibold text-slate-700">GEO series</span> by accession, or upload a raw
+          <span class="font-semibold text-slate-700">count matrix + sample info</span> — and we run
+          <span class="font-semibold text-slate-700">DESeq2</span> for you, covariates and all.
         </p>
+        <div class="flex flex-wrap gap-2">
+          <span class="text-xs px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700">Upload DE table</span>
+          <span class="text-xs px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700">Import from GEO</span>
+          <span class="text-xs px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700">Count matrix → DESeq2</span>
+        </div>
       </div>
       <div class="flex-1 max-w-md">
         <div class="bg-slate-900 rounded-xl p-5 font-mono text-xs leading-relaxed shadow-xl">
@@ -22,12 +31,16 @@
             <span class="w-2.5 h-2.5 rounded-full bg-green-500" />
           </div>
           <div class="text-slate-400">
-            <span class="text-slate-600"># Your DE results file</span><br />
+            <span class="text-slate-600"># Option A — your DE results file</span><br />
             <span class="text-slate-600">gene</span>,<span class="text-slate-600">log2FC</span>,<span class="text-slate-600">padj</span><br />
             <span class="text-emerald-400">Acta2</span>,<span class="text-rose-400">2.34</span>,<span class="text-blue-400">0.001</span><br />
-            <span class="text-emerald-400">Myh11</span>,<span class="text-indigo-400">-1.87</span>,<span class="text-blue-400">0.003</span><br />
             <span class="text-emerald-400">Fn1</span>,<span class="text-rose-400">3.12</span>,<span class="text-blue-400">0.0001</span><br />
-            <span class="text-slate-600">... ~3,500 significant genes</span>
+            <br />
+            <span class="text-slate-600"># Option B — a public GEO series</span><br />
+            <span class="text-slate-500">accession</span> <span class="text-emerald-400">GSE164471</span> <span class="text-slate-600">→ DESeq2</span><br />
+            <br />
+            <span class="text-slate-600"># Option C — raw counts + sample info</span><br />
+            <span class="text-slate-500">counts.csv</span> + <span class="text-slate-500">samples.csv</span> <span class="text-slate-600">→ DESeq2</span>
           </div>
         </div>
       </div>

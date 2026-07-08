@@ -67,7 +67,6 @@ The app auto-detects common column names from popular DE tools (DESeq2, Seurat/M
 |--------|-----------|
 | **AGR** (Absolute Gene Ratio) | DE genes / total pathway genes — breadth of change |
 | **AFC** (Average Fold Change) | Mean \|log2FC\| of DE genes — magnitude of change |
-| **PIS** (Pathway Impact Score) | AGR × AFC — composite ranking metric |
 
 ## Project structure
 
@@ -93,14 +92,14 @@ docker-compose up --build    # Shiny app at http://localhost:7000
 
 ### Numerical differences vs the original Shiny app
 
-If you compare the same DE input in the v2 platform and in the archived R Shiny app, you will see small differences in `n_de_genes_total`, `AGR`, `AFC`, and `PIS` for some pathways. **v2's values are correct; the Shiny version had a hidden double-counting bug.**
+If you compare the same DE input in the v2 platform and in the archived R Shiny app, you will see small differences in `n_de_genes_total`, `AGR`, and `AFC` for some pathways. **v2's values are correct; the Shiny version had a hidden double-counting bug.**
 
 DE input files commonly contain a few dozen rows where the same gene symbol appears multiple times with byte-identical statistics (`log2FoldChange`, `padj`, `baseMean`) but different annotation IDs (`ensembl_gene_id`, `entrezgene_id`, `mgi_symbol`). These are produced by upstream left-joins in DE pipelines that map one gene to multiple identifiers — they are **not** independent multi-transcript evidence.
 
 - The original Shiny app counted each duplicate row separately when computing pathway-level enrichment, inflating `n_de_genes_total` and `AFC` for any pathway containing such genes.
 - v2 deduplicates rows where the `(gene, log2FC, padj)` triplet is identical, so each gene contributes exactly once. Genuine multi-transcript signal (which differs in at least one of those columns) is preserved.
 
-For a typical input with ~75 duplicated annotations, v2's per-pathway DE counts are 1–4 lower than Shiny's, with corresponding small downward corrections to `AGR`, `AFC`, and `PIS`. Pathway membership and the underlying Reactome data are identical between versions.
+For a typical input with ~75 duplicated annotations, v2's per-pathway DE counts are 1–4 lower than Shiny's, with corresponding small downward corrections to `AGR` and `AFC`. Pathway membership and the underlying Reactome data are identical between versions.
 
 This was verified on 2026-04-29 by re-running the same DE file through both apps and tracing the divergence to its annotation-table root. See `MIGRATION_PLAN.md` for the full investigation. Regression coverage lives in `backend/app/tests/test_pipeline.py::TestParseDeFileDeduplication`.
 

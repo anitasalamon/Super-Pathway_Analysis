@@ -74,7 +74,7 @@ const navigateTarget = ref<{ pathway: PathwaySummaryRow; ts: number } | null>(nu
 // Table pagination
 const tablePage = ref(0)
 const tablePageSize = 15
-const tableSortKey = ref<'pis' | 'agr' | 'afc' | 'n_de_genes_total'>('pis')
+const tableSortKey = ref<'agr' | 'afc' | 'n_de_genes_total'>('agr')
 const tableSortDesc = ref(true)
 
 const sortedPrioritized = computed(() => {
@@ -132,9 +132,9 @@ function downloadCsv() {
 
   const cols = [
     'pathway', 'super_pathway', 'sub_pathway', 'agr', 'afc',
-    'afc_up', 'afc_down', 'n_de_genes_total', 'pis'
+    'afc_up', 'afc_down', 'n_de_genes_total'
   ]
-  const headers = ['Pathway', 'Super-pathway', 'Sub-pathway', 'AGR', 'AFC', 'AFC-UP', 'AFC-DOWN', '#DE Genes', 'PIS']
+  const headers = ['Pathway', 'Super-pathway', 'Sub-pathway', 'AGR', 'AFC', 'AFC-UP', 'AFC-DOWN', '#DE Genes']
   const csvContent = [
     headers.join(','),
     ...data.map(row =>
@@ -321,10 +321,6 @@ function downloadCsv() {
                     class="px-3 py-2 text-right font-medium text-slate-500 cursor-pointer hover:text-slate-700 select-none"
                     @click="toggleSort('n_de_genes_total')"
                   >#DE Genes{{ sortIndicator('n_de_genes_total') }}</th>
-                  <th
-                    class="px-3 py-2 text-right font-medium text-slate-500 cursor-pointer hover:text-slate-700 select-none"
-                    @click="toggleSort('pis')"
-                  >PIS{{ sortIndicator('pis') }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -342,7 +338,6 @@ function downloadCsv() {
                   <td class="px-3 py-2 text-right font-mono text-rose-600">{{ row.afc_up != null ? row.afc_up.toFixed(3) : '—' }}</td>
                   <td class="px-3 py-2 text-right font-mono text-indigo-500">{{ row.afc_down != null ? row.afc_down.toFixed(3) : '—' }}</td>
                   <td class="px-3 py-2 text-right font-mono text-slate-700">{{ row.n_de_genes_total }}</td>
-                  <td class="px-3 py-2 text-right font-mono font-medium text-slate-900">{{ row.pis != null ? row.pis.toFixed(3) : '—' }}</td>
                 </tr>
               </tbody>
             </table>

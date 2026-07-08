@@ -6,7 +6,7 @@ import { useColorSystem } from '@/composables/useColorSystem'
 
 const props = withDefaults(defineProps<{
   data: PathwaySummaryRow[]
-  metric?: 'agr' | 'afc' | 'pis' | 'gene_ratio'
+  metric?: 'agr' | 'afc' | 'gene_ratio'
   topN?: number
   groupBy?: 'super_pathway' | 'sub_pathway'
   markerMetric?: 'gene_ratio' | 'afc' | 'agr'

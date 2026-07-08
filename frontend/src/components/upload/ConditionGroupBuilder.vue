@@ -15,7 +15,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  (e: 'change', payload: { caseSamples: string[]; controlSamples: string[]; covariates: string[] }): void
+  (e: 'change', payload: { caseSamples: string[]; controlSamples: string[]; covariates: string[]; label: string }): void
 }>()
 
 // Pool filters: column -> set of allowed values (empty = no restriction).
@@ -74,17 +74,27 @@ const controlSamples = computed(() =>
 // Covariates can't include the contrast column (that's the condition itself).
 const covariateOptions = computed(() => props.columns.filter(c => c !== contrastCol.value))
 
+// A human-readable contrast label, e.g. "PDGF_50+TGF_50 vs vehicle" — used as the
+// default analysis name so two contrasts from one dataset don't collide.
+const contrastLabel = computed(() => {
+  const caseVals = contrastValues.value.filter(v => valueAssign.value[v] === 'case')
+  const ctrlVals = contrastValues.value.filter(v => valueAssign.value[v] === 'control')
+  if (!caseVals.length || !ctrlVals.length) return ''
+  return `${caseVals.join('+')} vs ${ctrlVals.join('+')}`
+})
+
 // Reset value assignments when the contrast column changes.
 watch(contrastCol, () => {
   valueAssign.value = {}
   covariates.value = covariates.value.filter(c => c !== contrastCol.value)
 })
 
-watch([caseSamples, controlSamples, covariates], () => {
+watch([caseSamples, controlSamples, covariates, contrastLabel], () => {
   emit('change', {
     caseSamples: caseSamples.value,
     controlSamples: controlSamples.value,
     covariates: [...covariates.value],
+    label: contrastLabel.value,
   })
 }, { deep: true, immediate: true })
 </script>

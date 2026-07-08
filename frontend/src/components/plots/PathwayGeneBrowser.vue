@@ -244,7 +244,6 @@ function synthesizePathwayStub(call: TreeCAll, p1Name: string, c1Name: string): 
     afc_up: null,
     afc_down: null,
     agr: 0,
-    pis: null,
     up_DE_genes: null,
     down_DE_genes: null,
     all_DE_genes: null,
@@ -407,7 +406,6 @@ watch(
         afc_up: null,
         afc_down: null,
         agr: 0,
-        pis: null,
         up_DE_genes: null,
         down_DE_genes: null,
         all_DE_genes: null,
@@ -631,10 +629,6 @@ defineExpose({ expandToPathway })
                 <div class="text-slate-500 text-[10px]">AFC-DOWN</div>
                 <div class="font-mono font-medium text-indigo-600">{{ detailPathway.afc_down != null ? detailPathway.afc_down.toFixed(3) : '—' }}</div>
               </div>
-            </div>
-            <div v-if="detailPathway.pis != null" class="bg-slate-50 rounded px-2.5 py-2 text-xs">
-              <div class="text-slate-500 text-[10px]">PIS (Impact Score)</div>
-              <div class="font-mono font-medium text-slate-900">{{ detailPathway.pis.toFixed(4) }}</div>
             </div>
           </div>
 

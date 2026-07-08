@@ -65,7 +65,7 @@ def stage2_filter(
 def stage3_filter(
     summary_df: pd.DataFrame,
     percentile: float = 75.0,
-    metric: str = "pis",
+    metric: str = "agr",
 ) -> pd.DataFrame:
     """Stage 3: Percentile-based filtering.
 

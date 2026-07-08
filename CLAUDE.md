@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Super-Pathway Analysis is a hierarchical pathway enrichment analysis tool for RNA-seq data. It organizes differentially expressed genes into a 3-tier Reactome hierarchy (Super-pathway → Sub-pathway → pathway) using a 3-stage filtering pipeline with metrics AGR (gene ratio), AFC (average fold change), and PIS (impact score).
+Super-Pathway Analysis is a hierarchical pathway enrichment analysis tool for RNA-seq data. It organizes differentially expressed genes into a 3-tier Reactome hierarchy (Super-pathway → Sub-pathway → pathway) using a 3-stage filtering pipeline with metrics AGR (gene ratio) and AFC (average fold change).
 
 The primary codebase is a Vue 3 + TypeScript frontend with a Python FastAPI backend. The original R Shiny implementation is archived in `original-build/`.
 

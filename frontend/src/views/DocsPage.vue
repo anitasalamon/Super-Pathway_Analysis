@@ -51,7 +51,7 @@ function scrollTo(id: string) {
         </p>
         <p class="text-slate-600 leading-relaxed">
           A 3-stage filtering pipeline progressively refines results from ~2,600 pathways down to the
-          most biologically significant ones using three quantitative metrics: AGR, AFC, and PIS.
+          most biologically significant ones using two quantitative metrics: AGR and AFC.
         </p>
       </section>
 
@@ -150,11 +150,6 @@ function scrollTo(id: string) {
                 <td class="py-3 pr-4 font-mono text-indigo-600 font-semibold">AFC</td>
                 <td class="py-3 pr-4">Average Fold Change</td>
                 <td class="py-3">Mean absolute fold change across all DE genes in the pathway.</td>
-              </tr>
-              <tr class="border-b border-slate-100">
-                <td class="py-3 pr-4 font-mono text-indigo-600 font-semibold">PIS</td>
-                <td class="py-3 pr-4">Pathway Impact Score</td>
-                <td class="py-3">Combined metric: <code class="text-xs bg-slate-100 px-1 rounded">AGR &times; AFC</code></td>
               </tr>
               <tr>
                 <td class="py-3 pr-4 font-mono text-indigo-600 font-semibold">GR</td>

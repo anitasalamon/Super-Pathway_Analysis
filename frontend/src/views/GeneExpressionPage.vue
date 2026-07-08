@@ -3,9 +3,10 @@ import { ref, computed, onMounted } from 'vue'
 import { useAnalysisStore } from '@/stores/analysis'
 import type { CountDataset } from '@/stores/analysis'
 import { listDemos, stageDemo } from '@/api/demo'
-import { previewCounts, previewSampleInfo, getGeneExpression } from '@/api/counts'
+import { previewCounts, previewSampleInfo, getGeneExpression, getGenes } from '@/api/counts'
 import type { DemoDataset, GeneExpressionResponse } from '@/types'
 import GeneExpressionPlot from '@/components/upload/GeneExpressionPlot.vue'
+import GeneMultiSelect from '@/components/upload/GeneMultiSelect.vue'
 
 const store = useAnalysisStore()
 
@@ -13,8 +14,11 @@ const demos = ref<DemoDataset[]>([])
 const active = ref<CountDataset | null>(store.countDataset)
 const loadingDataset = ref(false)
 
-const genesInput = ref('')
+const selectedGenes = ref<string[]>([])
+const allGenes = ref<string[]>([])
 const groupCol = ref('')
+const plotColor = ref('#6366f1')
+const logScale = ref(false)
 const loading = ref(false)
 const error = ref<string | null>(null)
 const response = ref<GeneExpressionResponse | null>(null)
@@ -34,14 +38,21 @@ function defaultGroupCol(d: CountDataset): string {
   return best
 }
 
-function setActive(d: CountDataset | null) {
+async function setActive(d: CountDataset | null) {
   active.value = d
   response.value = null
-  if (d) groupCol.value = defaultGroupCol(d)
+  allGenes.value = []
+  if (d) {
+    groupCol.value = defaultGroupCol(d)
+    // Load the gene list for autocomplete (cached server-side; ~1s first time).
+    try {
+      allGenes.value = await getGenes(d.countsFilename, d.geneCol)
+    } catch { /* autocomplete degrades to free typing */ }
+  }
 }
 
 onMounted(async () => {
-  if (active.value) groupCol.value = defaultGroupCol(active.value)
+  if (active.value) await setActive(active.value)
   try {
     const res = await listDemos()
     demos.value = res.datasets
@@ -88,12 +99,8 @@ async function onPickDemo(d: DemoDataset) {
   }
 }
 
-const parsedGenes = computed(() =>
-  Array.from(new Set(genesInput.value.split(/[\s,;]+/).map(g => g.trim()).filter(Boolean))).slice(0, 24),
-)
-
 async function plot() {
-  if (!active.value || !parsedGenes.value.length) return
+  if (!active.value || !selectedGenes.value.length) return
   loading.value = true
   error.value = null
   try {
@@ -103,7 +110,7 @@ async function plot() {
       sample_info_filename: active.value.sampleInfoFilename,
       sample_id_col: active.value.sampleIdCol,
       group_col: groupCol.value,
-      genes: parsedGenes.value,
+      genes: selectedGenes.value,
     })
   } catch (e: any) {
     error.value = e?.response?.data?.detail || e?.message || 'Failed to load gene expression'
@@ -111,6 +118,24 @@ async function plot() {
   } finally {
     loading.value = false
   }
+}
+
+// Export the plotted normalized counts (long format) as CSV.
+function downloadCsv() {
+  const r = response.value
+  if (!r) return
+  const rows = [['gene', 'sample_id', r.group_col, 'normalized_count']]
+  for (const s of r.series) {
+    for (const p of s.points) rows.push([s.gene, p.sample_id, p.group, String(p.value)])
+  }
+  const csv = rows.map(row => row.map(c => /[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c).join(',')).join('\n')
+  const blob = new Blob([csv], { type: 'text/csv' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `gene_expression_${active.value?.label ?? 'dataset'}.csv`.replace(/[^A-Za-z0-9_.-]+/g, '_')
+  a.click()
+  URL.revokeObjectURL(url)
 }
 </script>
 
@@ -161,15 +186,9 @@ async function plot() {
       </div>
 
       <div class="flex flex-wrap items-end gap-3">
-        <div class="flex-1 min-w-[260px]">
-          <label class="block text-xs text-slate-600 mb-1">Genes <span class="text-slate-400">(comma/space separated, up to 24)</span></label>
-          <input
-            v-model="genesInput"
-            type="text"
-            placeholder="e.g. Fn1, Col1a1, Acta2, Tagln"
-            class="input w-full"
-            @keyup.enter="plot"
-          />
+        <div class="flex-1 min-w-[280px]">
+          <label class="block text-xs text-slate-600 mb-1">Genes <span class="text-slate-400">(type to search, up to 24)</span></label>
+          <GeneMultiSelect v-model="selectedGenes" :options="allGenes" :max="24" />
         </div>
         <div>
           <label class="block text-xs text-slate-600 mb-1">Group by</label>
@@ -177,8 +196,23 @@ async function plot() {
             <option v-for="c in groupOptions" :key="c" :value="c">{{ c }}</option>
           </select>
         </div>
-        <button class="btn btn-primary px-5 py-2 text-sm font-semibold" :disabled="!parsedGenes.length || loading" @click="plot">
+        <div>
+          <label class="block text-xs text-slate-600 mb-1">Color</label>
+          <input v-model="plotColor" type="color" class="h-9 w-12 border border-slate-200 rounded cursor-pointer p-0.5" title="Plot color" />
+        </div>
+        <button class="btn btn-primary px-5 py-2 text-sm font-semibold" :disabled="!selectedGenes.length || loading" @click="plot">
           {{ loading ? 'Loading…' : 'Plot' }}
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-4 text-xs">
+        <label class="inline-flex items-center gap-1.5 text-slate-600 cursor-pointer">
+          <input v-model="logScale" type="checkbox" class="rounded border-slate-300" />
+          Log scale (y-axis)
+        </label>
+        <div class="flex-1" />
+        <button v-if="response?.series.length" class="btn btn-sm btn-ghost text-xs" @click="downloadCsv">
+          Download values (CSV)
         </button>
       </div>
 
@@ -198,6 +232,8 @@ async function plot() {
         :gene="s.gene"
         :points="s.points"
         :groups="response.groups"
+        :color="plotColor"
+        :log-scale="logScale"
       />
     </div>
   </div>

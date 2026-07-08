@@ -29,7 +29,7 @@ def build_comparison_table(
 
     Args:
         data: prioritized rows; must contain pathway, super_pathway, sub_pathway,
-            group, and the column named by `metric` (e.g. 'afc', 'agr', 'pis').
+            group, and the column named by `metric` (e.g. 'afc', 'agr').
         group_x: group plotted on the x-axis.
         group_y: group plotted on the y-axis.
         metric: column to compare.

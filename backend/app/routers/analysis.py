@@ -33,6 +33,7 @@ from app.pipeline.runner import ProgressCallback, run_pipeline
 from app.schemas import (
     AnalysisListItem,
     AnalysisParams,
+    AnalysisRenameRequest,
     AnalysisResultsOut,
     AnalysisStatusOut,
     CrossCompareRequest,
@@ -71,6 +72,7 @@ async def list_my_analyses(
         items.append(AnalysisListItem(
             id=job.id,
             filename=job.filename,
+            label=job.label,
             group_name=_extract_group_name(job),
             species=job.species,
             reactome_ver=job.reactome_ver,
@@ -199,6 +201,69 @@ async def get_results(
     )
 
 
+@router.patch("/{job_id}", response_model=AnalysisListItem)
+async def rename_analysis(
+    job_id: int,
+    req: AnalysisRenameRequest,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Set (or clear, with null/empty) a job's user-facing label."""
+    result = await db.execute(
+        select(AnalysisJob).where(
+            AnalysisJob.id == job_id, AnalysisJob.user_id == user.id
+        )
+    )
+    job = result.scalar_one_or_none()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+
+    label = (req.label or "").strip()
+    job.label = label or None
+    await db.commit()
+    await db.refresh(job)
+
+    rj = job.result_json or {}
+    summary = rj.get("summary") or {}
+    return AnalysisListItem(
+        id=job.id,
+        filename=job.filename,
+        label=job.label,
+        group_name=_extract_group_name(job),
+        species=job.species,
+        reactome_ver=job.reactome_ver,
+        padj_thresh=job.padj_thresh,
+        status=job.status,
+        n_pathways_quality_gate=summary.get("n_pathways_quality_gate"),
+        n_pathways_stage2=summary.get("n_pathways_stage2"),
+        n_input_genes_total=summary.get("n_input_genes_total"),
+        has_de_genes=bool(rj.get("de_genes")),
+        created_at=job.created_at,
+        completed_at=job.completed_at,
+    )
+
+
+@router.delete("/{job_id}", response_model=MessageResponse)
+async def delete_analysis(
+    job_id: int,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Permanently delete one of the user's analysis jobs."""
+    result = await db.execute(
+        select(AnalysisJob).where(
+            AnalysisJob.id == job_id, AnalysisJob.user_id == user.id
+        )
+    )
+    job = result.scalar_one_or_none()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+
+    await db.delete(job)
+    await db.commit()
+    return MessageResponse(message=f"Deleted analysis {job_id}")
+
+
 async def _run_job(job_id: int, file_path: str, params: AnalysisParams):
     """Background task: run the pipeline and update job record."""
     progress = ProgressCallback()
@@ -276,8 +341,11 @@ async def _load_completed_job(
 
 
 def _extract_group_name(job: AnalysisJob) -> str:
-    """Job's group name as it appears in summary rows; falls back to filename stem."""
-    rows = job.result_json.get("summary_filtered") or []
+    """Job's group name as it appears in summary rows; falls back to filename stem.
+
+    result_json is None for running/errored jobs, so guard before indexing.
+    """
+    rows = (job.result_json or {}).get("summary_filtered") or []
     if rows and "group" in rows[0]:
         return rows[0]["group"]
     return Path(job.filename).stem
@@ -398,7 +466,7 @@ def _csv_response(df: pd.DataFrame, filename: str) -> StreamingResponse:
 async def cross_compare_export(
     job_x_id: int = Query(...),
     job_y_id: int = Query(...),
-    metric: str = Query("afc", pattern=r"^(afc|agr|pis|gene_ratio)$"),
+    metric: str = Query("afc", pattern=r"^(afc|agr|gene_ratio)$"),
     metric_label: str = Query("AFC"),
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),

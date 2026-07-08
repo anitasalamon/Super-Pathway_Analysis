@@ -478,6 +478,21 @@ now presentational). `store.countDataset`/`setCountDataset` publishes the loaded
 tab can plot without re-uploading. Counts + sample-info files are KEPT after a run (was: deleted).
 Verified live over HTTP on E081: Fn1/Col1a1/Acta2 across 17 conditions, bad genes reported. 97 tests green.
 
+**UI polish round (landed 2026-07-07).**
+- **PIS removed** entirely (unused): backend `summary.py`/`filters.py`/schemas/cross-compare + all
+  frontend UI (PathwayChange table default sort now `agr`, PathwayGeneBrowser, Cross-Compare/Heatmap/
+  Lollipop metric menus, Docs table, Home Eq. 8) + README/CLAUDE.md. Historical migration docs left as-is.
+- **Gene Expression tab**: per-plot PNG export + page color picker; **gene autocomplete** (chip
+  typeahead `GeneMultiSelect.vue`, backed by `POST /counts/genes`); **log-scale** y-axis toggle;
+  **Download values (CSV)** of plotted normalized counts.
+- **Home**: Step 1 → "Bring Your Data — or a public dataset" (upload DE table / GEO import / count
+  matrix → DESeq2); hero tagline updated.
+- **My Analyses**: inline rename (new `AnalysisJob.label` column) + delete, via `PATCH /analysis/{id}`
+  + `DELETE /analysis/{id}`. NOTE: `label` added via a startup `ALTER TABLE ... ADD COLUMN IF NOT
+  EXISTS` in `main.py` lifespan (create_all does NOT alter existing tables). "Re-run" deferred — run
+  inputs (case/control/covariates) aren't persisted on the job.
+- 96 backend tests green; frontend typecheck + build clean.
+
 **Next steps:**
 - Optional: split the combined `condition` label into separate columns (base treatment / additive /
   dose) in the sample-info to unlock richer multi-variable filtering (currently each combo is one value).

@@ -284,6 +284,20 @@ export const useAnalysisStore = defineStore('analysis', () => {
     return meta.group_name
   }
 
+  /** Remove a deleted job from the catalog (and any hydrated results/loaded flag). */
+  function removeAvailableJob(jobId: number): void {
+    const meta = availableJobs.value.find(j => j.id === jobId)
+    availableJobs.value = availableJobs.value.filter(j => j.id !== jobId)
+    loadedJobIds.value.delete(jobId)
+    if (meta) combinedResults.value.delete(meta.group_name)
+  }
+
+  /** Update a job's label in the catalog after a rename. */
+  function applyJobLabel(jobId: number, label: string | null): void {
+    const job = availableJobs.value.find(j => j.id === jobId)
+    if (job) job.label = label
+  }
+
   /** Bulk-hydrate every completed job. Used by "Load all" on My Analyses. */
   async function loadAllCompletedIntoStore(): Promise<void> {
     const completed = availableJobs.value.filter(j => j.status === 'complete')
@@ -382,5 +396,7 @@ export const useAnalysisStore = defineStore('analysis', () => {
     hydrateFromBackend,
     loadJobIntoStore,
     loadAllCompletedIntoStore,
+    removeAvailableJob,
+    applyJobLabel,
   }
 })

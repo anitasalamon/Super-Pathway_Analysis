@@ -100,17 +100,6 @@ class TestSummary:
             expected_agr = row["gene_ratio_up"] + abs(row["gene_ratio_down"])
             assert abs(row["agr"] - expected_agr) < 1e-10
 
-    def test_pis_calculation(self, sample_de_genes, sample_gmt, sample_hierarchy):
-        enrichment = calculate_pathway_enrichment(
-            sample_de_genes, sample_gmt, sample_hierarchy
-        )
-        summary = create_pathway_summary(enrichment)
-        for _, row in summary.iterrows():
-            if not np.isnan(row["pis"]) and row["afc"] > 0:
-                expected_pis = row["agr"] * row["afc"]
-                assert abs(row["pis"] - expected_pis) < 1e-10
-
-
 class TestFilters:
     def test_quality_gate(self):
         df = pd.DataFrame({
@@ -134,9 +123,9 @@ class TestFilters:
 
     def test_stage3_percentile(self):
         df = pd.DataFrame({
-            "pis": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0],
+            "agr": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0],
         })
-        result = stage3_filter(df, percentile=50.0, metric="pis")
+        result = stage3_filter(df, percentile=50.0, metric="agr")
         # 50th percentile of 1-10 is 5.5, so keep values >= 5.5
         assert len(result) == 5
 

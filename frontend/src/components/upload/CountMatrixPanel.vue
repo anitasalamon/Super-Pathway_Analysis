@@ -12,12 +12,14 @@ const store = useAnalysisStore()
 
 type Phase = 'idle' | 'uploading' | 'ready' | 'running' | 'done' | 'error'
 type Assign = 'case' | 'control' | 'none'
-type Groups = { caseSamples: string[]; controlSamples: string[]; covariates: string[] }
+type Groups = { caseSamples: string[]; controlSamples: string[]; covariates: string[]; label: string }
 
 const species = ref(store.defaultSpecies)
 const reactomeVer = ref(store.defaultReactomeVer)
 const padjThresh = ref(store.defaultPadjThresh)
 const groupName = ref('')
+// Whether the user has manually edited the analysis name (stops auto-naming).
+const groupNameEdited = ref(false)
 
 const phase = ref<Phase>('idle')
 const error = ref<string | null>(null)
@@ -43,7 +45,7 @@ const demos = ref<DemoDataset[]>([])
 const sampleInfoFilename = ref<string | null>(null)
 const sampleInfo = ref<SampleInfoPreviewResponse | null>(null)
 const sampleIdCol = ref('')
-const multiGroups = ref<Groups>({ caseSamples: [], controlSamples: [], covariates: [] })
+const multiGroups = ref<Groups>({ caseSamples: [], controlSamples: [], covariates: [], label: '' })
 const multiMode = computed(() => sampleInfo.value !== null)
 
 // How many sample-info ids match the count-matrix columns (0 = wrong id column).
@@ -78,6 +80,9 @@ const canRun = computed(() => caseSamples.value.length >= 2 && controlSamples.va
 
 function onGroupsChange(g: Groups) {
   multiGroups.value = g
+  // Auto-name the analysis from the contrast (so two contrasts from one dataset
+  // don't collide) — unless the user has typed their own group name.
+  if (g.label && !groupNameEdited.value) groupName.value = g.label
 }
 
 const visibleSamples = computed(() => {
@@ -95,6 +100,7 @@ async function onFileSelected(e: Event) {
   // A new count matrix invalidates any previously loaded sample-info mapping.
   sampleInfo.value = null
   sampleInfoFilename.value = null
+  groupNameEdited.value = false
   for (const k of Object.keys(assignment)) delete assignment[k]
 
   try {
@@ -172,6 +178,7 @@ async function onLoadDemo(dataset: DemoDataset) {
   error.value = null
   sampleInfo.value = null
   sampleInfoFilename.value = null
+  groupNameEdited.value = false
   for (const k of Object.keys(assignment)) delete assignment[k]
   try {
     const staged = await stageDemo(dataset.id)
@@ -292,6 +299,16 @@ function reset() {
   sampleInfo.value = null
   sampleInfoFilename.value = null
 }
+
+// Run another contrast on the SAME loaded dataset (files are kept server-side),
+// so users can build several comparisons to cross-compare without re-uploading.
+function runAnother() {
+  phase.value = 'ready'
+  progress.value = 0
+  error.value = null
+  groupNameEdited.value = false
+  multiGroups.value = { caseSamples: [], controlSamples: [], covariates: [], label: '' }
+}
 </script>
 
 <template>
@@ -364,7 +381,7 @@ function reset() {
       <div class="grid grid-cols-4 gap-3">
         <div class="col-span-2">
           <label class="block text-xs text-slate-600 mb-1">Group name</label>
-          <input v-model="groupName" type="text" class="input w-full" :disabled="phase === 'running'" />
+          <input v-model="groupName" type="text" class="input w-full" :disabled="phase === 'running'" @input="groupNameEdited = true" />
         </div>
         <div>
           <label class="block text-xs text-slate-600 mb-1">Species</label>
@@ -503,11 +520,17 @@ function reset() {
     <!-- Done -->
     <div v-if="phase === 'done'" class="rounded-md bg-emerald-50 border border-emerald-200 px-3 py-3 text-xs text-emerald-800 space-y-2">
       <p class="font-medium">Analysis complete — loaded as group “{{ groupName || filename }}”.</p>
-      <div class="flex flex-wrap gap-2">
+      <div class="flex flex-wrap items-center gap-2">
         <RouterLink :to="{ name: 'pathway-change' }" class="btn btn-primary px-3 py-1.5 text-xs">Pathway Change</RouterLink>
         <RouterLink :to="{ name: 'super-pathways' }" class="btn btn-ghost px-3 py-1.5 text-xs">Super-Pathways</RouterLink>
+        <button v-if="multiMode" class="btn btn-ghost px-3 py-1.5 text-xs border border-emerald-300" @click="runAnother">
+          + Run another contrast on this dataset
+        </button>
         <button class="text-emerald-700 underline px-2" @click="reset">Upload another matrix</button>
       </div>
+      <p v-if="multiMode" class="text-[11px] text-emerald-700/80">
+        Run a second contrast, then the <span class="font-medium">Compare</span> tab lets you cross-compare them.
+      </p>
     </div>
   </div>
 </template>
