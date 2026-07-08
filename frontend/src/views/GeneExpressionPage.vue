@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useAnalysisStore } from '@/stores/analysis'
 import type { CountDataset } from '@/stores/analysis'
 import { listDemos, stageDemo } from '@/api/demo'
@@ -25,6 +25,49 @@ const response = ref<GeneExpressionResponse | null>(null)
 
 const groupOptions = computed(() => active.value?.sampleInfo.columns ?? [])
 
+// Which condition values to show in the plots. Empty = show all.
+const visibleGroups = ref<string[]>([])
+const groupValues = computed<string[]>(() => active.value?.sampleInfo.values[groupCol.value] ?? [])
+
+// Conditions referenced by the analyses you've loaded, parsed from their contrast
+// names (e.g. "PDGF_50+TGF_50 vs vehicle"). Used to auto-scope the plot to the
+// conditions you're actually working with. Empty if none match this column.
+function conditionsFromAnalyses(values: string[]): string[] {
+  const set = new Set(values)
+  const picked: string[] = []
+  for (const name of store.groups) {
+    for (const tok of name.split(' vs ')) {
+      const t = tok.trim()
+      if (set.has(t) && !picked.includes(t)) picked.push(t)
+    }
+  }
+  return picked
+}
+function resetVisibleGroups() {
+  visibleGroups.value = conditionsFromAnalyses(groupValues.value)
+}
+function toggleGroup(g: string) {
+  const i = visibleGroups.value.indexOf(g)
+  if (i === -1) visibleGroups.value.push(g)
+  else visibleGroups.value.splice(i, 1)
+}
+
+// Re-derive the condition selection when the grouping column changes.
+watch(groupCol, resetVisibleGroups)
+
+// Plot-ready, filtered to the visible conditions (empty selection = all).
+const displayGroups = computed(() => {
+  const all = response.value?.groups ?? []
+  return visibleGroups.value.length ? all.filter(g => visibleGroups.value.includes(g)) : all
+})
+const displaySeries = computed(() => {
+  const r = response.value
+  if (!r) return []
+  if (!visibleGroups.value.length) return r.series
+  const keep = new Set(visibleGroups.value)
+  return r.series.map(s => ({ gene: s.gene, points: s.points.filter(p => keep.has(p.group)) }))
+})
+
 // Best default grouping: variable column with the most distinct values that
 // still groups samples (fewer distinct values than samples).
 function defaultGroupCol(d: CountDataset): string {
@@ -44,6 +87,7 @@ async function setActive(d: CountDataset | null) {
   allGenes.value = []
   if (d) {
     groupCol.value = defaultGroupCol(d)
+    resetVisibleGroups()
     // Load the gene list for autocomplete (cached server-side; ~1s first time).
     try {
       allGenes.value = await getGenes(d.countsFilename, d.geneCol)
@@ -120,12 +164,12 @@ async function plot() {
   }
 }
 
-// Export the plotted normalized counts (long format) as CSV.
+// Export the plotted (visible-condition) normalized counts (long format) as CSV.
 function downloadCsv() {
   const r = response.value
   if (!r) return
   const rows = [['gene', 'sample_id', r.group_col, 'normalized_count']]
-  for (const s of r.series) {
+  for (const s of displaySeries.value) {
     for (const p of s.points) rows.push([s.gene, p.sample_id, p.group, String(p.value)])
   }
   const csv = rows.map(row => row.map(c => /[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c).join(',')).join('\n')
@@ -205,6 +249,28 @@ function downloadCsv() {
         </button>
       </div>
 
+      <!-- Condition filter — auto-scoped to the analyses you've loaded -->
+      <div v-if="groupValues.length > 1" class="rounded-md bg-slate-50 border border-slate-200 px-3 py-2.5 space-y-1.5">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-medium text-slate-600">Conditions shown</span>
+          <span class="text-[11px] text-slate-400">— {{ visibleGroups.length ? `${visibleGroups.length} selected` : 'all' }}</span>
+          <div class="flex-1" />
+          <button v-if="visibleGroups.length" class="text-[11px] text-slate-500 hover:text-slate-700 underline" @click="visibleGroups = []">Show all</button>
+          <button class="text-[11px] text-slate-500 hover:text-slate-700 underline" @click="resetVisibleGroups">From my analyses</button>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          <button
+            v-for="v in groupValues"
+            :key="v"
+            class="px-2 py-0.5 text-[11px] rounded border transition-colors"
+            :class="(!visibleGroups.length || visibleGroups.includes(v))
+              ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+              : 'bg-white text-slate-400 border-slate-200 hover:border-slate-400'"
+            @click="toggleGroup(v)"
+          >{{ v }}</button>
+        </div>
+      </div>
+
       <div class="flex flex-wrap items-center gap-4 text-xs">
         <label class="inline-flex items-center gap-1.5 text-slate-600 cursor-pointer">
           <input v-model="logScale" type="checkbox" class="rounded border-slate-300" />
@@ -225,13 +291,13 @@ function downloadCsv() {
     </div>
 
     <!-- Plots -->
-    <div v-if="response?.series.length" class="grid grid-cols-1 xl:grid-cols-2 gap-4 mt-6">
+    <div v-if="displaySeries.length" class="grid grid-cols-1 xl:grid-cols-2 gap-4 mt-6">
       <GeneExpressionPlot
-        v-for="s in response.series"
+        v-for="s in displaySeries"
         :key="s.gene"
         :gene="s.gene"
         :points="s.points"
-        :groups="response.groups"
+        :groups="displayGroups"
         :color="plotColor"
         :log-scale="logScale"
       />
