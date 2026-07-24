@@ -4,6 +4,8 @@ A hierarchical pathway enrichment analysis tool for single-cell and bulk RNA-seq
 
 Super-Pathway Analysis organizes differentially expressed genes into a 3-tier biological hierarchy (Super-pathway → Sub-pathway → pathway) using the Reactome database, then applies a transparent 3-stage filtering pipeline to surface the most biologically meaningful pathway changes.
 
+> **New to this and just want to run it?** See the **[Lab Getting-Started Guide](LAB_GUIDE.md)** for a plain-language, no-coding walkthrough (install Docker, clone, run).
+
 ![App Screenshot](original-build/docs/screenshot.png)
 
 ## How does it work?
