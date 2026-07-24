@@ -10,16 +10,18 @@ Super-Pathway Analysis organizes differentially expressed genes into a 3-tier bi
 
 ## How does it work?
 
-- **Hierarchical enrichment** — Collapses Reactome's pathway tree into 3 interpretable levels
+- **Hierarchical enrichment:** collapses Reactome's pathway tree into 3 interpretable levels (Super-pathway, Sub-pathway, pathway)
 - **3-stage filtering pipeline:**
-  1. **Quality Filter** - Minimum pathway size (≥10 genes) and DE gene count (≥2)
-  2. **Enrichment Filter** — Filters by Absolute Gene Ratio (AGR ≥ 0.2) and Average Fold Change (AFC ≥ 0.5)
-  3. **Prioritization** — Keeps pathways above the Nth percentile (default 75th) for both AGR and AFC
-- **Bidirectional analysis** — Tracks upregulated and downregulated genes separately
-- **Multi-group comparison** — Analyze multiple conditions/experimental groups simultaneously
-- **Interactive visualizations** — Heatmaps, scatter plots, lollipop plots, and a pathway tree browser
-- **Publication-ready exports** — PDF plots and CSV tables
-- **Pre-built databases** — Reactome V91–V95 for human and mouse, ready to use
+  1. **Quality gate:** minimum pathway size (≥10 genes) and DE gene count (≥2)
+  2. **Enrichment cutoff:** Absolute Gene Ratio (AGR ≥ 0.2) and Average Fold Change (AFC ≥ 0.5)
+  3. **Prioritization:** keeps pathways above the Nth percentile (default 75th) for both AGR and AFC
+- **Bidirectional:** tracks upregulated and downregulated genes separately throughout
+- **Three ways to bring data in:** a DE results table, a raw count matrix (DESeq2 run for you), or a public GEO series accession
+- **Multi-group and cross-dataset comparison:** analyze several conditions at once, and compare two datasets gene-by-gene with a Gene Concordance Score (GCS)
+- **Interactive visualizations:** an Overview "story" page, an AGR-vs-AFC scatter, faceted strip plots, heatmaps, lollipop plots, and a pathway/gene tree browser
+- **Exports:** PNG plots and CSV tables
+- **Pre-built databases:** Reactome V91 to V95 for human and mouse, ready to use
+- **Accounts:** analyses are saved to your login and reload on demand
 
 ## Quick start
 
@@ -46,10 +48,13 @@ npm run dev
 
 ### Run an analysis
 
-1. Upload a CSV file(s) with differential expression results (gene names, log2 fold change, adjusted p-values)
-2. Select species (human or mouse) and Reactome version
-3. Click **Run Analysis**
-4. Explore results across the tabs and download plots/tables
+1. Create an account on the login page (your data and history are saved to it)
+2. On **Upload & Analyze**, choose how to bring in data:
+   - **DE results table:** a CSV/TSV/Excel file with gene symbols, log2 fold changes, and adjusted p-values
+   - **Count matrix:** raw counts plus an optional sample sheet; DESeq2 is run for you
+   - **Import from GEO:** paste a public GEO series accession and it pulls the data and runs DESeq2
+3. Select species (human or mouse), Reactome version, and the adjusted p-value threshold, then run
+4. Explore the results (Overview, Pathway Change, Super/Sub-Pathways, Cross-Compare) and download CSVs and plots
 
 ## Input format
 
@@ -67,8 +72,9 @@ The app auto-detects common column names from popular DE tools (DESeq2, Seurat/M
 
 | Metric | Definition |
 |--------|-----------|
-| **AGR** (Absolute Gene Ratio) | DE genes / total pathway genes — breadth of change |
-| **AFC** (Average Fold Change) | Mean \|log2FC\| of DE genes — magnitude of change |
+| **AGR** (Absolute Gene Ratio) | DE genes / total pathway genes: breadth of change |
+| **AFC** (Average Fold Change) | Mean \|log2FC\| of DE genes: magnitude of change |
+| **GCS** (Gene Concordance Score) | Per-gene agreement between two datasets: (FC_A · FC_B) / (1 + \|FC_A - FC_B\|) |
 
 ## Project structure
 
@@ -96,12 +102,12 @@ docker-compose up --build    # Shiny app at http://localhost:7000
 
 If you compare the same DE input in the v2 platform and in the archived R Shiny app, you will see small differences in `n_de_genes_total`, `AGR`, and `AFC` for some pathways. **v2's values are correct; the Shiny version had a hidden double-counting bug.**
 
-DE input files commonly contain a few dozen rows where the same gene symbol appears multiple times with byte-identical statistics (`log2FoldChange`, `padj`, `baseMean`) but different annotation IDs (`ensembl_gene_id`, `entrezgene_id`, `mgi_symbol`). These are produced by upstream left-joins in DE pipelines that map one gene to multiple identifiers — they are **not** independent multi-transcript evidence.
+DE input files commonly contain a few dozen rows where the same gene symbol appears multiple times with byte-identical statistics (`log2FoldChange`, `padj`, `baseMean`) but different annotation IDs (`ensembl_gene_id`, `entrezgene_id`, `mgi_symbol`). These are produced by upstream left-joins in DE pipelines that map one gene to multiple identifiers; they are **not** independent multi-transcript evidence.
 
 - The original Shiny app counted each duplicate row separately when computing pathway-level enrichment, inflating `n_de_genes_total` and `AFC` for any pathway containing such genes.
 - v2 deduplicates rows where the `(gene, log2FC, padj)` triplet is identical, so each gene contributes exactly once. Genuine multi-transcript signal (which differs in at least one of those columns) is preserved.
 
-For a typical input with ~75 duplicated annotations, v2's per-pathway DE counts are 1–4 lower than Shiny's, with corresponding small downward corrections to `AGR` and `AFC`. Pathway membership and the underlying Reactome data are identical between versions.
+For a typical input with ~75 duplicated annotations, v2's per-pathway DE counts are 1 to 4 lower than Shiny's, with corresponding small downward corrections to `AGR` and `AFC`. Pathway membership and the underlying Reactome data are identical between versions.
 
 This was verified on 2026-04-29 by re-running the same DE file through both apps and tracing the divergence to its annotation-table root. See `MIGRATION_PLAN.md` for the full investigation. Regression coverage lives in `backend/app/tests/test_pipeline.py::TestParseDeFileDeduplication`.
 
