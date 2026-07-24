@@ -109,7 +109,7 @@ DE input files commonly contain a few dozen rows where the same gene symbol appe
 
 For a typical input with ~75 duplicated annotations, v2's per-pathway DE counts are 1 to 4 lower than Shiny's, with corresponding small downward corrections to `AGR` and `AFC`. Pathway membership and the underlying Reactome data are identical between versions.
 
-This was verified on 2026-04-29 by re-running the same DE file through both apps and tracing the divergence to its annotation-table root. See `MIGRATION_PLAN.md` for the full investigation. Regression coverage lives in `backend/app/tests/test_pipeline.py::TestParseDeFileDeduplication`.
+This was verified on 2026-04-29 by re-running the same DE file through both apps and tracing the divergence to its annotation-table root. Regression coverage lives in `backend/app/tests/test_pipeline.py::TestParseDeFileDeduplication`.
 
 ## Requirements
 
