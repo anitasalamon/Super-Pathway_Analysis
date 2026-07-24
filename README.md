@@ -118,8 +118,8 @@ This was verified on 2026-04-29 by re-running the same DE file through both apps
 
 ## Authors
 
-**Anita Salamon, PhD** — Computational Biologist
+**Anita Salamon, PhD**, Computational Biologist
 University of Virginia, Robert M. Berne Cardiovascular Research Center
 
-**Vlad Serbulea, PhD** — Research Assistant Professor of Pharmacology
+**Vlad Serbulea, PhD**, Research Assistant Professor of Pharmacology
 University of Virginia, Department of Pharmacology & Robert M. Berne Cardiovascular Research Center
