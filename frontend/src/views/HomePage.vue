@@ -23,7 +23,7 @@ useScrollReveal(container)
     <!-- Footer -->
     <footer class="bg-white border-t border-slate-200 py-8">
       <div class="max-w-6xl mx-auto px-6 text-center text-sm text-slate-500">
-        <p>Super-Pathway Analysis &mdash; Gary K. Owens Laboratory, University of Virginia</p>
+        <p>Super-Pathway Analysis, Gary K. Owens Laboratory, University of Virginia</p>
       </div>
     </footer>
   </div>

@@ -65,6 +65,39 @@ def load_gmt(species: str, version: str) -> dict[str, list[str]]:
     return gmt
 
 
+@lru_cache(maxsize=8)
+def super_pathway_membership(species: str, version: str) -> dict[str, frozenset]:
+    """Map each super-pathway -> the set of member genes (UPPER-cased).
+
+    Built from the GMT (pathway -> genes) joined to the hierarchy (terminal
+    pathway -> super-pathway). This membership depends only on Reactome, not on
+    either analysis, so two comparisons from different datasets map onto the same
+    super-pathway gene sets: the basis for cross-dataset concordance.
+    """
+    gmt = load_gmt(species, version)
+    hierarchy = load_hierarchy(species, version)
+
+    pw_to_super: dict[str, str] = {}
+    for _, row in hierarchy.iterrows():
+        call = (row.get("CAll.Name") or row.get("CAll_Name") or "").upper()
+        p1 = row.get("P1.Name") or row.get("P1_Name") or ""
+        if call and p1:
+            pw_to_super[call] = p1
+
+    membership: dict[str, set] = {}
+    for pathway, genes in gmt.items():
+        sp = pw_to_super.get(pathway.upper())
+        if not sp:
+            continue
+        bucket = membership.setdefault(sp, set())
+        for g in genes:
+            bucket.add(g.upper())
+
+    logger.info("Built super-pathway membership: %d super-pathways for %s %s",
+                len(membership), species, version)
+    return {sp: frozenset(genes) for sp, genes in membership.items()}
+
+
 def get_available_versions() -> list[str]:
     """List available Reactome versions."""
     base = Path(settings.reactome_data_path)

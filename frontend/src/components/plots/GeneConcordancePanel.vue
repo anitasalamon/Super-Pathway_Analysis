@@ -1,13 +1,13 @@
 <script setup lang="ts">
 /**
- * Gene Concordance panel — calls the backend GCS endpoint and renders:
+ * Gene Concordance panel. Calls the backend GCS endpoint and renders:
  *   1. SP-level summary cards (concordant / discordant / unique counts)
  *   2. Top pathways lollipop (by |PGCS|)
  *   3. Per-pathway gene-level table (selected by clicking a lollipop)
  *
  * GCS = (FC_x * FC_y) / (1 + |FC_x - FC_y|), computed server-side.
  *
- * Props: jobXId / jobYId — when both set, the component fetches /analysis/gene-concordance.
+ * Props: jobXId / jobYId; when both set, the component fetches /analysis/gene-concordance.
  * The parent (CrossComparePage) is responsible for resolving group names -> job IDs.
  */
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
@@ -246,7 +246,7 @@ onUnmounted(() => {
             {{ sp.super_pathway }}
           </div>
           <div class="mt-1 text-lg font-bold" :class="sp.sp_pgcs_mean! >= 0 ? 'text-emerald-600' : 'text-rose-600'">
-            {{ sp.sp_pgcs_mean?.toFixed(3) ?? '—' }}
+            {{ sp.sp_pgcs_mean?.toFixed(3) ?? '-' }}
           </div>
           <div class="mt-1 flex gap-2 text-[10px]">
             <span class="text-emerald-600">{{ sp.n_concordant }}↑</span>
@@ -266,7 +266,7 @@ onUnmounted(() => {
           <div class="flex items-center justify-between mb-2 gap-2">
             <div class="text-sm font-semibold text-slate-800">
               Top pathways by |PGCS|
-              <span v-if="selectedSp" class="text-blue-600">— {{ selectedSp }}</span>
+              <span v-if="selectedSp" class="text-blue-600">({{ selectedSp }})</span>
               <span class="text-slate-400 font-normal text-xs ml-1">(click a bar to view genes)</span>
             </div>
             <button

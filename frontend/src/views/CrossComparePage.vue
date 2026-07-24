@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
+import { computed, ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import Plotly from 'plotly.js-dist-min'
 import { useAnalysisStore } from '@/stores/analysis'
 import { useColorSystem } from '@/composables/useColorSystem'
 import PlotControls from '@/components/plots/PlotControls.vue'
-import GeneConcordancePanel from '@/components/plots/GeneConcordancePanel.vue'
+import ConcordanceView from '@/components/plots/ConcordanceView.vue'
 import { getCrossCompare, downloadCrossCompareCsv } from '@/api/analysis'
 import { useSpColors } from '@/composables/useSpColors'
 import { useQueryParam } from '@/composables/useUrlState'
@@ -20,12 +20,13 @@ const barDiv = ref<HTMLDivElement>()
 const groups = computed(() => store.groups)
 const groupX = ref('')
 const groupY = ref('')
+const compareView = ref<'pathway' | 'genes'>('genes')
 const metricStr = ref<string>('afc')
 const colorByStr = ref<string>('super-pathway')
 // "" means "All super-pathways"; any other value filters scatter + bar to one SP.
 const focusSp = ref<string>('')
 
-// URL state — pasteable links to a specific comparison view.
+// URL state: pasteable links to a specific comparison view.
 useQueryParam('x', groupX)
 useQueryParam('y', groupY)
 useQueryParam('metric', metricStr)
@@ -112,7 +113,7 @@ function swapGroups() {
 // Resolve a group name to the job ID of its most-recent completed run.
 // Resolve a group's backing job id. File uploads live in the in-session queue;
 // count-matrix / GEO / demo runs and analyses opened from My Analyses only appear
-// in the server-backed catalog (availableJobs) — so fall back to that. Without
+// in the server-backed catalog (availableJobs); so fall back to that. Without
 // this, cross-compare couldn't use any non-file-upload analysis.
 function jobIdForGroup(groupName: string): number | null {
   if (!groupName) return null
@@ -125,6 +126,10 @@ function jobIdForGroup(groupName: string): number | null {
   )
   return job?.id ?? null
 }
+
+const metaForGroup = (g: string) => store.availableJobs.find(j => j.group_name === g && j.status === 'complete') ?? null
+const metaX = computed(() => metaForGroup(groupX.value))
+const metaY = computed(() => metaForGroup(groupY.value))
 
 const jobXId = computed(() => jobIdForGroup(groupX.value))
 const jobYId = computed(() => jobIdForGroup(groupY.value))
@@ -174,7 +179,10 @@ const overallCorrelation = computed<CorrelationRow | null>(() => {
 })
 const perSpCorrelations = computed<CorrelationRow[]>(() => {
   if (!ccData.value) return []
-  return ccData.value.correlations.filter(c => c.super_pathway !== 'All Pathways')
+  return ccData.value.correlations
+    .filter(c => c.super_pathway !== 'All Pathways')
+    .slice()
+    .sort((a, b) => (b.ccc ?? -Infinity) - (a.ccc ?? -Infinity))  // most-agreeing first
 })
 
 // Backend top differences (preferred); falls back to client compute if backend not ready
@@ -222,7 +230,7 @@ const comparisonData = computed(() => {
   return result
 })
 
-// Pathway counts (presence buckets) — derived from local store so the panel still
+// Pathway counts (presence buckets), derived from local store so the panel still
 // shows totals even before the backend response arrives.
 const summaryCounts = computed(() => {
   const d = comparisonData.value
@@ -338,7 +346,7 @@ function renderScatter() {
     hoverinfo: 'skip' as const,
   }
 
-  // Always show the legend — it doubles as an interactive SP filter:
+  // Always show the legend; it doubles as an interactive SP filter:
   //   • single-click an entry hides that super-pathway
   //   • double-click an entry isolates it (everything else hidden)
   //   • double-click again or click any entry to bring them all back
@@ -356,7 +364,7 @@ function renderScatter() {
     // Bottom margin matches the wrapper-height calculation so the legend
     // never renders outside the wrapper bounds.
     margin: { t: SCATTER_TOP_MARGIN, r: 30, b: scatterBottomMargin(nLegendItems), l: 70 },
-    // Pin the chart height — see same rationale in AfcScatterPlot.
+    // Pin the chart height; see same rationale in AfcScatterPlot.
     height: scatterHeight.value,
     showlegend: true,
     legend: {
@@ -446,6 +454,9 @@ watch(
 )
 onMounted(render)
 
+// The pathway plot div only mounts when its view is active, so re-render on switch.
+watch(compareView, (v) => { if (v === 'pathway') void nextTick(render) })
+
 // Re-render bar chart whenever backend top-differences arrive (or the focus filter changes)
 watch(focusedTopDifferences, renderBarChart, { deep: true })
 
@@ -508,41 +519,68 @@ function exportPng() {
           </select>
         </div>
 
-        <div class="w-px h-6 bg-slate-200" />
+        <template v-if="compareView === 'pathway'">
+          <div class="w-px h-6 bg-slate-200" />
 
-        <div class="flex items-center gap-2">
-          <label class="text-xs font-medium text-slate-600">Metric:</label>
-          <select v-model="metric" class="input w-auto text-xs">
-            <option value="afc">AFC</option>
-            <option value="agr">AGR</option>
-          </select>
-        </div>
+          <div class="flex items-center gap-2">
+            <label class="text-xs font-medium text-slate-600">Metric:</label>
+            <select v-model="metric" class="input w-auto text-xs">
+              <option value="afc">AFC</option>
+              <option value="agr">AGR</option>
+            </select>
+          </div>
 
-        <div class="flex items-center gap-2">
-          <label class="text-xs font-medium text-slate-600">Color by:</label>
-          <select v-model="colorBy" class="input w-auto text-xs">
-            <option value="super-pathway">Super-Pathway</option>
-            <option value="quadrant">Quadrant</option>
-          </select>
-        </div>
+          <div class="flex items-center gap-2">
+            <label class="text-xs font-medium text-slate-600">Color by:</label>
+            <select v-model="colorBy" class="input w-auto text-xs">
+              <option value="super-pathway">Super-Pathway</option>
+              <option value="quadrant">Quadrant</option>
+            </select>
+          </div>
 
-        <div class="flex items-center gap-2">
-          <label class="text-xs font-medium text-slate-600">Focus:</label>
-          <select v-model="focusSp" class="input w-auto text-xs" :disabled="!availableSps.length">
-            <option value="">All super-pathways</option>
-            <option v-for="sp in availableSps" :key="sp" :value="sp">{{ sp }}</option>
-          </select>
-          <button
-            v-if="focusSp"
-            class="text-[11px] text-blue-600 hover:underline"
-            @click="focusSp = ''"
-            title="Clear super-pathway filter"
-          >
-            clear
-          </button>
-        </div>
+          <div class="flex items-center gap-2">
+            <label class="text-xs font-medium text-slate-600">Focus:</label>
+            <select v-model="focusSp" class="input w-auto text-xs" :disabled="!availableSps.length">
+              <option value="">All super-pathways</option>
+              <option v-for="sp in availableSps" :key="sp" :value="sp">{{ sp }}</option>
+            </select>
+            <button
+              v-if="focusSp"
+              class="text-[11px] text-blue-600 hover:underline"
+              @click="focusSp = ''"
+              title="Clear super-pathway filter"
+            >
+              clear
+            </button>
+          </div>
+        </template>
       </div>
 
+      <!-- View toggle: gene-level concordance vs pathway-level metric -->
+      <div class="inline-flex gap-1 p-1 bg-slate-100 rounded-lg mb-4">
+        <button
+          class="px-3 py-1.5 rounded-md text-xs font-medium transition-colors"
+          :class="compareView === 'genes' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'"
+          @click="compareView = 'genes'"
+        >Gene concordance</button>
+        <button
+          class="px-3 py-1.5 rounded-md text-xs font-medium transition-colors"
+          :class="compareView === 'pathway' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'"
+          @click="compareView = 'pathway'"
+        >Pathway activity</button>
+      </div>
+
+      <!-- Gene-level concordance view (single membership-based GCS source of truth) -->
+      <template v-if="compareView === 'genes'">
+        <ConcordanceView
+          :job-x-id="jobXId" :job-y-id="jobYId"
+          :group-x="groupX" :group-y="groupY"
+          :meta-x="metaX" :meta-y="metaY"
+        />
+      </template>
+
+      <!-- Pathway-metric view (AFC/AGR scatter) -->
+      <template v-else>
       <div class="flex items-center justify-end gap-2 mb-2">
         <button
           v-if="canDownloadCc && ccData"
@@ -560,11 +598,21 @@ function exportPng() {
         <PlotControls @export-png="exportPng" />
       </div>
 
+      <!-- Agreement headline: CCC leads (agreement w/ y=x); Spearman for cross-scale; Pearson for association -->
+      <div v-if="overallCorrelation" class="flex flex-wrap items-center gap-4 rounded-lg bg-slate-50 border border-slate-200 px-4 py-2 mb-3">
+        <div><span class="text-lg font-bold text-slate-900">{{ overallCorrelation.ccc != null ? overallCorrelation.ccc.toFixed(2) : '-' }}</span><span class="text-[11px] text-slate-500 ml-1" title="Lin's concordance: agreement with the y=x line">Lin's CCC</span></div>
+        <div class="w-px h-6 bg-slate-200" />
+        <div><span class="text-sm font-semibold text-slate-800">{{ overallCorrelation.spearman != null ? overallCorrelation.spearman.toFixed(2) : '-' }}</span><span class="text-[11px] text-slate-500 ml-1" title="Rank correlation: robust when the two axes aren't on the same scale (e.g. in vitro vs in vivo)">Spearman ρ</span></div>
+        <div><span class="text-sm font-semibold text-slate-800">{{ overallCorrelation.r != null ? overallCorrelation.r.toFixed(2) : '-' }}</span><span class="text-[11px] text-slate-500 ml-1" title="Pearson: linear association (not agreement)">Pearson r</span></div>
+        <div><span class="text-sm font-semibold text-slate-800">{{ summaryCounts?.shared ?? '-' }}</span><span class="text-[11px] text-slate-500 ml-1">shared pathways</span></div>
+        <span class="text-[11px] text-slate-400">CCC = agreement · use Spearman across datasets on different scales</span>
+      </div>
+
       <div class="card p-4">
         <p class="text-[11px] text-slate-400 mb-2 px-1">
-          Each dot is a pathway. Its position is the metric in <span class="font-medium text-slate-600">Comparison A</span>
-          (x) vs <span class="font-medium text-slate-600">Comparison B</span> (y) — dots near the diagonal
-          behave similarly in both; dots far off it differ between the two comparisons.
+          Each dot is a pathway: {{ metricLabel }} in <span class="font-medium text-slate-600">Comparison A</span>
+          (x) vs <span class="font-medium text-slate-600">Comparison B</span> (y). Dots near the diagonal
+          behave similarly in both; dots far off it differ.
         </p>
         <div
           ref="plotDiv"
@@ -609,26 +657,6 @@ function exportPng() {
               <span>{{ groupY }} only</span>
               <span class="font-mono font-medium text-slate-900">{{ summaryCounts.yOnly }}</span>
             </div>
-            <div v-if="overallCorrelation" class="border-t border-slate-100 pt-2 space-y-1">
-              <div class="flex justify-between">
-                <span title="Pearson correlation across shared pathways">Pearson r</span>
-                <span class="font-mono font-medium text-slate-900">
-                  {{ overallCorrelation.r != null ? overallCorrelation.r.toFixed(3) : '—' }}
-                </span>
-              </div>
-              <div class="flex justify-between">
-                <span title="Lin's concordance correlation coefficient">Lin's CCC</span>
-                <span class="font-mono font-medium text-slate-900">
-                  {{ overallCorrelation.ccc != null ? overallCorrelation.ccc.toFixed(3) : '—' }}
-                </span>
-              </div>
-              <div class="flex justify-between text-[11px] text-slate-400">
-                <span>p-value</span>
-                <span class="font-mono">
-                  {{ overallCorrelation.p_value != null ? overallCorrelation.p_value.toExponential(2) : '—' }}
-                </span>
-              </div>
-            </div>
           </div>
         </div>
 
@@ -644,18 +672,18 @@ function exportPng() {
         </div>
       </div>
 
-      <!-- Per super-pathway correlations (only super-pathways with n_shared >= 3) -->
+      <!-- Per super-pathway agreement (only super-pathways with n_shared >= 3), sorted by CCC -->
       <div v-if="perSpCorrelations.length" class="card p-5 mt-4">
-        <h3 class="text-sm font-bold text-slate-900 mb-3">Correlations by super-pathway</h3>
+        <h3 class="text-sm font-bold text-slate-900 mb-3">Agreement by super-pathway</h3>
         <div class="overflow-x-auto" style="max-height: 320px;">
           <table class="w-full text-xs">
             <thead class="bg-slate-50 sticky top-0">
               <tr class="text-left text-slate-500">
                 <th class="px-2 py-1.5 font-medium">Super-pathway</th>
                 <th class="px-2 py-1.5 font-medium text-right">n shared</th>
-                <th class="px-2 py-1.5 font-medium text-right">Pearson r</th>
                 <th class="px-2 py-1.5 font-medium text-right">Lin's CCC</th>
-                <th class="px-2 py-1.5 font-medium text-right">p-value</th>
+                <th class="px-2 py-1.5 font-medium text-right">Spearman ρ</th>
+                <th class="px-2 py-1.5 font-medium text-right">Pearson r</th>
               </tr>
             </thead>
             <tbody>
@@ -666,14 +694,14 @@ function exportPng() {
               >
                 <td class="px-2 py-1 text-slate-700">{{ row.super_pathway }}</td>
                 <td class="px-2 py-1 font-mono text-right text-slate-600">{{ row.n_shared }}</td>
-                <td class="px-2 py-1 font-mono text-right" :class="(row.r ?? 0) >= 0 ? 'text-emerald-600' : 'text-rose-600'">
-                  {{ row.r != null ? row.r.toFixed(3) : '—' }}
+                <td class="px-2 py-1 font-mono text-right font-medium" :class="(row.ccc ?? 0) >= 0 ? 'text-emerald-600' : 'text-rose-600'">
+                  {{ row.ccc != null ? row.ccc.toFixed(3) : '-' }}
                 </td>
-                <td class="px-2 py-1 font-mono text-right" :class="(row.ccc ?? 0) >= 0 ? 'text-emerald-600' : 'text-rose-600'">
-                  {{ row.ccc != null ? row.ccc.toFixed(3) : '—' }}
+                <td class="px-2 py-1 font-mono text-right" :class="(row.spearman ?? 0) >= 0 ? 'text-emerald-600' : 'text-rose-600'">
+                  {{ row.spearman != null ? row.spearman.toFixed(3) : '-' }}
                 </td>
                 <td class="px-2 py-1 font-mono text-right text-slate-500">
-                  {{ row.p_value != null ? row.p_value.toExponential(2) : '—' }}
+                  {{ row.r != null ? row.r.toFixed(3) : '-' }}
                 </td>
               </tr>
             </tbody>
@@ -687,19 +715,10 @@ function exportPng() {
           Points above the diagonal are stronger in <span class="font-medium text-slate-500">Comparison B</span> ({{ groupY }}); points below are stronger in <span class="font-medium text-slate-500">Comparison A</span> ({{ groupX }}). Bar chart shows the signed delta (A − B).
         </p>
       </div>
-
-      <!-- Gene Concordance section (Phase 5) -->
-      <div class="mt-8 pt-6 border-t border-slate-200">
-        <GeneConcordancePanel
-          :job-x-id="jobXId"
-          :job-y-id="jobYId"
-          :group-x="groupX"
-          :group-y="groupY"
-        />
-      </div>
+      </template>
     </template>
 
-    <!-- Empty state — pick analyses to compare (0 or 1 loaded) -->
+    <!-- Empty state: pick analyses to compare (0 or 1 loaded) -->
     <div v-else class="card p-8">
       <div class="text-center mb-6">
         <svg class="w-12 h-12 mx-auto mb-4 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1">
@@ -708,7 +727,7 @@ function exportPng() {
         <p class="text-slate-700 font-medium mb-1">Pick two analyses to compare</p>
         <p class="text-sm text-slate-500">
           <template v-if="groups.length === 1">
-            <span class="font-medium text-slate-700">{{ groups[0] }}</span> is loaded — add one more below.
+            <span class="font-medium text-slate-700">{{ groups[0] }}</span> is loaded. Add one more below.
           </template>
           <template v-else>Each analysis is a DE comparison (e.g. <em>vehicle vs PDGF+TGF</em>). Add two to compare.</template>
         </p>

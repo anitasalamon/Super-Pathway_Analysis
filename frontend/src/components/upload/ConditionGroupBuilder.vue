@@ -74,7 +74,7 @@ const controlSamples = computed(() =>
 // Covariates can't include the contrast column (that's the condition itself).
 const covariateOptions = computed(() => props.columns.filter(c => c !== contrastCol.value))
 
-// A human-readable contrast label, e.g. "PDGF_50+TGF_50 vs vehicle" — used as the
+// A human-readable contrast label, e.g. "PDGF_50+TGF_50 vs vehicle"; used as the
 // default analysis name so two contrasts from one dataset don't collide.
 const contrastLabel = computed(() => {
   const caseVals = contrastValues.value.filter(v => valueAssign.value[v] === 'case')
@@ -103,7 +103,7 @@ watch([caseSamples, controlSamples, covariates, contrastLabel], () => {
   <div class="space-y-3">
     <!-- 1. Restrict pool -->
     <div class="rounded-md bg-slate-50 border border-slate-200 px-3 py-2.5 space-y-2">
-      <p class="text-xs font-medium text-slate-600">1. Restrict samples <span class="font-normal text-slate-400">(optional — click values to keep; none selected = keep all)</span></p>
+      <p class="text-xs font-medium text-slate-600">1. Restrict samples <span class="font-normal text-slate-400">(optional: click values to keep; none selected = keep all)</span></p>
       <div v-for="col in columns" :key="col" class="flex flex-wrap items-center gap-1.5">
         <span class="text-[11px] text-slate-500 w-20 shrink-0">{{ col }}</span>
         <button
@@ -126,7 +126,7 @@ watch([caseSamples, controlSamples, covariates, contrastLabel], () => {
         <select v-model="contrastCol" class="input py-1 text-xs" :disabled="disabled">
           <option v-for="c in columns" :key="c" :value="c">{{ c }}</option>
         </select>
-        <span class="text-[11px] text-slate-400">— click a value to cycle Case → Ctrl → off</span>
+        <span class="text-[11px] text-slate-400">(click a value to cycle Case → Ctrl → off)</span>
       </div>
       <div class="flex flex-wrap gap-1.5">
         <button
@@ -150,7 +150,7 @@ watch([caseSamples, controlSamples, covariates, contrastLabel], () => {
     <div v-if="covariateOptions.length" class="rounded-md bg-slate-50 border border-slate-200 px-3 py-2.5 space-y-1.5">
       <div class="flex items-center gap-1.5">
         <span class="text-xs font-medium text-slate-600">3. Adjust for (covariates)</span>
-        <span class="text-[11px] text-slate-400">— design: ~{{ [...covariates, 'condition'].join(' + ') }}</span>
+        <span class="text-[11px] text-slate-400">(design: ~{{ [...covariates, 'condition'].join(' + ') }})</span>
       </div>
       <div class="flex flex-wrap gap-1.5">
         <button

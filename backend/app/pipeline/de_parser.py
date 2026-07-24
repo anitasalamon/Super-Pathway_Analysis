@@ -103,7 +103,7 @@ def parse_de_file(
     result["gene"] = df[gene_col].astype(str).str.strip()
     result["log2FC"] = pd.to_numeric(df[fc_col], errors="coerce")
 
-    # Auto-detect if values are raw FC (not log2) — all positive and some > 2
+    # Auto-detect if values are raw FC (not log2): all positive and some > 2
     fc_values = result["log2FC"].dropna()
     if len(fc_values) > 0 and (fc_values > 0).all() and (fc_values > 2).any():
         logger.info("Detected raw fold change values; converting to log2 scale")

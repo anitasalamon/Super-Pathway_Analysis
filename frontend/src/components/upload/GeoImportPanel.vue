@@ -226,7 +226,7 @@ function reset() {
       class="rounded-md bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-800"
     >
       NCBI has no uniformly-recomputed count matrix for <strong>{{ accession }}</strong> ({{ species }}).
-      This series can't be imported automatically yet — you can still run it by uploading a DE table on the left.
+      This series can't be imported automatically yet. You can still run it by uploading a DE table on the left.
     </div>
 
     <!-- Group assignment -->
@@ -281,7 +281,7 @@ function reset() {
       <div v-if="characteristicKeys.length" class="rounded-md bg-slate-50 border border-slate-200 px-3 py-2.5 space-y-1.5">
         <div class="flex items-center gap-1.5">
           <span class="text-xs font-medium text-slate-600">Adjust for (covariates)</span>
-          <span class="text-[11px] text-slate-400">— design: ~{{ [...covariates, 'condition'].join(' + ') }}</span>
+          <span class="text-[11px] text-slate-400">(design: ~{{ [...covariates, 'condition'].join(' + ') }})</span>
         </div>
         <div class="flex flex-wrap gap-1.5">
           <button
@@ -334,7 +334,7 @@ function reset() {
                   <div class="font-mono text-slate-500">{{ s.gsm }}</div>
                   <div class="text-slate-700 truncate max-w-[220px]" :title="s.title">{{ s.title }}</div>
                 </td>
-                <td v-for="k in characteristicKeys" :key="k" class="px-2 py-1 text-slate-600">{{ s.characteristics[k] || '—' }}</td>
+                <td v-for="k in characteristicKeys" :key="k" class="px-2 py-1 text-slate-600">{{ s.characteristics[k] || '-' }}</td>
               </tr>
             </tbody>
           </table>
@@ -358,7 +358,7 @@ function reset() {
           <span class="text-rose-600 font-medium">{{ caseSamples.length }} case</span>
           ·
           <span class="text-indigo-600 font-medium">{{ controlSamples.length }} control</span>
-          <span v-if="!canRun" class="text-slate-400"> — need ≥2 per group</span>
+          <span v-if="!canRun" class="text-slate-400"> (need ≥2 per group)</span>
         </div>
         <button
           class="btn btn-success px-5 py-2 text-sm font-semibold"
@@ -374,10 +374,10 @@ function reset() {
     <!-- Done -->
     <div v-if="phase === 'done'" class="rounded-md bg-emerald-50 border border-emerald-200 px-3 py-3 text-xs text-emerald-800 space-y-2">
       <p class="font-medium">
-        Analysis complete — loaded as group “{{ groupName || accession }}”.
+        Analysis complete. Loaded as group “{{ groupName || accession }}”.
       </p>
       <div class="flex flex-wrap gap-2">
-        <RouterLink :to="{ name: 'pathway-change' }" class="btn btn-primary px-3 py-1.5 text-xs">Pathway Change</RouterLink>
+        <RouterLink :to="{ name: 'overview' }" class="btn btn-primary px-3 py-1.5 text-xs">See the story →</RouterLink>
         <RouterLink :to="{ name: 'super-pathways' }" class="btn btn-ghost px-3 py-1.5 text-xs">Super-Pathways</RouterLink>
         <button class="text-emerald-700 underline px-2" @click="reset">Import another series</button>
       </div>

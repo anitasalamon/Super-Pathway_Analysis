@@ -1,4 +1,4 @@
-"""Calculate pathway enrichment — gene ratio for each pathway-direction pair."""
+"""Calculate pathway enrichment: gene ratio for each pathway-direction pair."""
 
 import logging
 

@@ -73,7 +73,7 @@ function render() {
 
   const traces: any[] = []
 
-  // Layer 1: Gray background dots — kept as a single trace, not in the legend
+  // Layer 1: Gray background dots, kept as a single trace, not in the legend
   // (the legend is reserved for per-SP entries from the prioritized layer).
   if (grayRows.length > 0) {
     traces.push({
@@ -94,7 +94,7 @@ function render() {
     })
   }
 
-  // Layer 2: Enriched (colored by super-pathway, faded) — also background.
+  // Layer 2: Enriched (colored by super-pathway, faded); also background.
   if (coloredRows.length > 0) {
     traces.push({
       x: coloredRows.map(r => r.agr),
@@ -114,7 +114,7 @@ function render() {
     })
   }
 
-  // Layer 3: Prioritized — one trace per super-pathway so the legend doubles
+  // Layer 3: Prioritized, one trace per super-pathway so the legend doubles
   // as a per-SP filter (single click in the legend isolates one SP). The QC
   // and Enriched layers above stay as single faded background traces with
   // showlegend: false to keep the legend focused on actionable items.
@@ -233,7 +233,7 @@ function render() {
     plot_bgcolor: '#ffffff',
     paper_bgcolor: '#ffffff',
     font: { family: 'Inter', size: 12, color: '#334155' },
-    // Pin the chart height explicitly — without this, responsive:true lets
+    // Pin the chart height explicitly; without this, responsive:true lets
     // the legend overflow the wrapper bounds and visually overlap whatever
     // sits below the card (footnote, button).
     height: plotHeight.value,
@@ -242,7 +242,7 @@ function render() {
       orientation: 'h' as const,
       x: 0.5,
       xanchor: 'center' as const,
-      // Sits just below the plot — bottomMarginFor() reserves room for this
+      // Sits just below the plot; bottomMarginFor() reserves room for this
       // offset plus the wrapped legend rows.
       y: -0.15,
       yanchor: 'top' as const,

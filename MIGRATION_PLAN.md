@@ -1,3 +1,4 @@
+
 # Migration Plan: Shiny → FastAPI + Vue 3 (v2 platform)
 
 **Goal:** Adopt the `feat/platform-rewrite` branch as the new home of this project, port forward the recent Shiny features (gene concordance, executive summary), and grow your Python skills along the way.
@@ -493,7 +494,44 @@ Verified live over HTTP on E081: Fn1/Col1a1/Acta2 across 17 conditions, bad gene
   inputs (case/control/covariates) aren't persisted on the job.
 - 96 backend tests green; frontend typecheck + build clean.
 
+**Cross-dataset gene concordance (membership-based) + Compare redesign (landed).**
+The old cross-compare scatter plotted AFC (mean |log2FC|) — magnitude only, so it couldn't show
+concordance vs discordance. And gene concordance was scoped to pathways prioritized in BOTH runs,
+which breaks across datasets. Replaced with a membership-based approach:
+- `reactome_loader.super_pathway_membership(species, ver)` → super-pathway → member genes (from GMT ×
+  hierarchy). Depends only on Reactome, so two comparisons from different datasets map onto the same
+  gene sets.
+- `cross_compare.compute_membership_concordance(de_x, de_y, membership)` → per-gene fc_g1/fc_g2 +
+  concordant/discordant/unique, per-super-pathway slope/R²/%concordant, and an overall stat. Genes
+  matched case-insensitively (mouse Acta2 ↔ human ACTA2 orthologs), so it's cross-species-tolerant.
+- `POST /analysis/gene-concordance/membership` (reference Reactome = job X's; `cross_species` /
+  `cross_version` flags in the response). Operates on the two jobs' persisted `de_genes` — no pipeline
+  overlap required.
+- Frontend `ConcordanceView.vue` (replaces GeneConcordanceScatter): the two comparisons as A/B cards,
+  an overall concordance stat, a sortable super-pathway overview (slope/R²/%concordant, click to
+  drill), and the gene scatter (quadrant tint, y=x line, gene highlight search, PNG+CSV). Compare page
+  now: header cards + "Gene concordance" vs "Pathway activity" toggle; the old GCS lollipop was
+  dropped in favor of the overview. This matches Anita's Prism method (gene log2FC A vs B, regression
+  on shared genes, concordant blue / discordant red / unique grey).
+- 96 backend tests green; frontend typecheck + build clean.
+
+**Compare polish — surface the metrics that were already computed (landed).**
+Key realization (Anita's): GCS = (FC_A·FC_B)/(1+|FC_A−FC_B|) *already* penalizes magnitude divergence
+(2× vs 8×), and Lin's CCC does the same at pathway level — so no new Δ metric was needed; the UI was
+just discarding the signal. Changes:
+- Membership response now carries per-gene `gcs` and per-super-pathway `mean_gcs` (signed mean over
+  shared genes) + overall `mean_gcs`. Scatter **dot size ∝ |GCS|** (tight agreement large, magnitude-
+  divergent small; `is_weak` genes recede). Overview gains a **"by mean GCS"** sort (now the default)
+  and shows mean GCS per SP.
+- `compute_correlations` adds **Spearman ρ** alongside Pearson/CCC. Pathway-activity view now leads
+  with an **agreement headline** (CCC primary — agreement w/ y=x; Spearman for cross-scale in-vitro-vs-
+  in-vivo; Pearson for association), the per-SP table is CCC-led + Spearman + sorted by CCC, and the
+  duplicated stat block was removed to de-clutter. CCC caveat noted in-UI: use Spearman when the two
+  axes aren't on the same scale.
+- 96 backend tests green; frontend typecheck + build clean.
+
 **Next steps:**
+- Optional: proper MGI/HGNC ortholog table for cross-species (currently case-insensitive symbol match).
 - Optional: split the combined `condition` label into separate columns (base treatment / additive /
   dose) in the sample-info to unlock richer multi-variable filtering (currently each combo is one value).
 - Optional: browser click-through (backend logic verified end-to-end).

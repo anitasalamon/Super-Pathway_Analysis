@@ -26,7 +26,7 @@ const SP_COLORS = [
 export function useSpColors() {
   const store = useAnalysisStore()
 
-  // Canonical SP list — union across all completed analyses, sorted so the
+  // Canonical SP list: union across all completed analyses, sorted so the
   // index is stable for the session.
   const canonicalSps = computed<string[]>(() => {
     const all = new Set<string>()

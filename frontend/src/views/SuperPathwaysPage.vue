@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAnalysisStore } from '@/stores/analysis'
 import { useAnalysisFilters } from '@/composables/useAnalysisFilters'
@@ -10,7 +10,7 @@ import HeatmapPlot from '@/components/plots/HeatmapPlot.vue'
 
 const store = useAnalysisStore()
 const route = useRoute()
-const { filteredData } = useAnalysisFilters()
+const { filteredData, superPathways } = useAnalysisFilters()
 
 const activeView = ref<'strip' | 'heatmap'>((route.query.view as 'strip' | 'heatmap') || 'strip')
 const stripPlot = ref<InstanceType<typeof StripPlot>>()
@@ -21,9 +21,23 @@ const heatmapDownPlot = ref<InstanceType<typeof HeatmapPlot>>()
 // Direction filter
 const direction = ref<'all' | 'up' | 'down'>('all')
 
+// Super-pathway focus. Seeded from ?sp= so the theme links on the Overview page
+// land on this tier already narrowed to the theme that was clicked.
+const superPathway = ref((route.query.sp as string) || 'All')
+const superPathwayOptions = computed(() => ['All', ...superPathways.value])
+
+// Results hydrate after this component mounts, so a ?sp= that names a
+// super-pathway absent from the loaded analysis would otherwise leave every
+// plot silently empty. Fall back to "All" once we know what's actually there.
+watch(superPathways, (available) => {
+  if (superPathway.value !== 'All' && available.length && !available.includes(superPathway.value)) {
+    superPathway.value = 'All'
+  }
+}, { immediate: true })
+
 // Display settings
 const showSettings = ref(false)
-// Default OFF — overlaid numeric labels on the strip plot crowd the chart
+// Default OFF: overlaid numeric labels on the strip plot crowd the chart
 // once you have more than ~20 pathways per super-pathway. Users can flip it
 // on from the Display Settings panel when they need exact values.
 const showValues = ref(false)
@@ -41,18 +55,25 @@ const heatmapNetValue = ref<'mean_gene_ratio' | 'sum_gene_ratios' | 'pathway_cou
 const heatmapUpValue = ref<'mean_gene_ratio' | 'sum_gene_ratios' | 'pathway_count'>('mean_gene_ratio')
 const heatmapDownValue = ref<'mean_gene_ratio' | 'sum_gene_ratios' | 'pathway_count'>('mean_gene_ratio')
 
+// Base data narrowed to the focused super-pathway (if any)
+const scopedData = computed(() =>
+  superPathway.value === 'All'
+    ? filteredData.value
+    : filteredData.value.filter(r => r.super_pathway === superPathway.value)
+)
+
 // Direction-filtered data
 const directionFilteredData = computed(() => {
-  if (direction.value === 'all') return filteredData.value
-  return filteredData.value.filter(r => {
+  if (direction.value === 'all') return scopedData.value
+  return scopedData.value.filter(r => {
     if (direction.value === 'up') return r.gene_ratio > 0
     return r.gene_ratio < 0
   })
 })
 
 // UP-only and DOWN-only data for heatmap splits
-const upData = computed(() => filteredData.value.filter(r => r.gene_ratio_up > 0))
-const downData = computed(() => filteredData.value.filter(r => r.gene_ratio_down < 0))
+const upData = computed(() => scopedData.value.filter(r => r.gene_ratio_up > 0))
+const downData = computed(() => scopedData.value.filter(r => r.gene_ratio_down < 0))
 
 function exportPng() {
   if (activeView.value === 'strip') stripPlot.value?.exportPng()
@@ -86,6 +107,14 @@ function exportPng() {
             >
               Heatmap
             </button>
+          </div>
+
+          <!-- Super-pathway focus -->
+          <div class="flex items-center gap-2">
+            <label class="text-xs font-medium text-slate-600">Super-pathway:</label>
+            <select v-model="superPathway" class="input w-auto text-xs max-w-[16rem]">
+              <option v-for="sp in superPathwayOptions" :key="sp" :value="sp">{{ sp }}</option>
+            </select>
           </div>
 
           <!-- Direction filter -->

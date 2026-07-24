@@ -17,7 +17,7 @@
  * Notes:
  * - Only string-valued query params are supported. For booleans / numbers,
  *   wrap in a computed setter outside this helper.
- * - Multiple calls in one component are fine — each one binds a different key.
+ * - Multiple calls in one component are fine; each one binds a different key.
  */
 import { watch, type Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -27,7 +27,7 @@ export function useQueryParam(name: string, target: Ref<string>): void {
   const router = useRouter()
 
   // Seed the ref from the URL on first call (the URL is the source of truth on
-  // load — it's how shareable links work).
+  // load; it's how shareable links work).
   const initial = route.query[name]
   if (typeof initial === 'string' && initial !== target.value) {
     target.value = initial

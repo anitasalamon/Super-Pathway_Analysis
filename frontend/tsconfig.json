@@ -8,6 +8,11 @@
     "jsx": "preserve",
     "resolveJsonModule": true,
     "isolatedModules": true,
+    // Vite does the transpiling; vue-tsc is only here to type-check. Without
+    // this, `npm run build` writes a .js next to every .ts in src/, and Vite
+    // resolves .js before .ts — so those stale files silently shadow real
+    // source in the dev server.
+    "noEmit": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,

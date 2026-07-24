@@ -28,6 +28,12 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/overview',
+      name: 'overview',
+      component: () => import('@/views/OverviewPage.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/pathway-change',
       name: 'pathway-change',
       component: () => import('@/views/PathwayChangePage.vue'),

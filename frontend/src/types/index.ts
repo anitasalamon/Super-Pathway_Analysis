@@ -201,6 +201,7 @@ export interface CorrelationRow {
   n_shared: number
   r: number | null
   ccc: number | null
+  spearman: number | null
   p_value: number | null
 }
 
@@ -267,6 +268,45 @@ export interface SpAggregateRow {
   n_weak_discordant: number
   pct_concordant: number | null
   gene_overlap: number
+}
+
+// Membership-based (cross-dataset) concordance
+export interface ConcordanceGene {
+  super_pathway: string
+  gene: string
+  fc_g1: number
+  fc_g2: number
+  gcs: number
+  concordance_type: ConcordanceType
+}
+export interface ConcordanceSuperPathway {
+  super_pathway: string
+  n_shared: number
+  n_concordant: number
+  n_discordant: number
+  n_unique: number
+  slope: number | null
+  r2: number | null
+  pct_concordant: number | null
+  mean_gcs: number | null
+}
+export interface ConcordanceOverall {
+  n_shared: number
+  slope: number | null
+  r2: number | null
+  pct_concordant: number | null
+  mean_gcs: number | null
+}
+export interface MembershipConcordanceResponse {
+  group_x: string
+  group_y: string
+  reference_species: string
+  reference_version: string
+  cross_species: boolean
+  cross_version: boolean
+  overall: ConcordanceOverall
+  super_pathways: ConcordanceSuperPathway[]
+  genes: ConcordanceGene[]
 }
 
 export interface GeneConcordanceResponse {

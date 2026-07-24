@@ -5,7 +5,19 @@ import type {
   AnalysisResults,
   CrossCompareResponse,
   GeneConcordanceResponse,
+  MembershipConcordanceResponse,
 } from '@/types'
+
+export async function getMembershipConcordance(
+  jobXId: number,
+  jobYId: number,
+): Promise<MembershipConcordanceResponse> {
+  const { data } = await client.post<MembershipConcordanceResponse>(
+    '/analysis/gene-concordance/membership',
+    { job_x_id: jobXId, job_y_id: jobYId },
+  )
+  return data
+}
 
 export async function listMyAnalyses(): Promise<AnalysisListItem[]> {
   const { data } = await client.get<AnalysisListItem[]>('/analysis/me')
@@ -16,7 +28,7 @@ export async function uploadFile(file: File): Promise<void> {
   const formData = new FormData()
   formData.append('file', file)
   // axios auto-sets Content-Type to multipart/form-data with a boundary when
-  // given FormData — do NOT set the header manually or the boundary is lost.
+  // given FormData; do NOT set the header manually or the boundary is lost.
   await client.post('/analysis/upload', formData)
 }
 

@@ -12,6 +12,7 @@ Reuses the AnalysisJob machinery, so the result behaves like any other analysis.
 import asyncio
 import logging
 import os
+import uuid
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
@@ -308,7 +309,11 @@ def _counts_finish_sync(de, req: CountRunRequest) -> dict:
     group_name = req.group_name or Path(req.filename).stem
     upload_dir = Path(settings.upload_dir)
     upload_dir.mkdir(parents=True, exist_ok=True)
-    csv_path = upload_dir / f"counts_de_{os.getpid()}_{Path(req.filename).stem}.csv"
+    # Unique per invocation: two concurrent contrasts on the SAME staged file
+    # (e.g. "run another contrast on this dataset", or two quick runs) would
+    # otherwise share a path keyed only by pid+filename and clobber each other's
+    # DE table, silently giving one job the other's results.
+    csv_path = upload_dir / f"counts_de_{uuid.uuid4().hex}.csv"
     de.to_csv(csv_path, index=False)
 
     try:

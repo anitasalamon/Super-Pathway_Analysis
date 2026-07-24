@@ -113,6 +113,29 @@
             </div>
             <p class="text-xs text-slate-400 mb-8">Mean absolute log<sub>2</sub> fold-change of the n<sub>DE</sub> differentially expressed genes in pathway X (Y-axis).</p>
 
+            <!-- ── Cross-Dataset Concordance ── -->
+            <div class="flex items-center gap-2 mb-3">
+              <svg class="w-4 h-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
+              </svg>
+              <h4 class="text-sm font-bold text-slate-900 tracking-tight">Cross-Dataset Concordance</h4>
+            </div>
+            <p class="text-sm text-slate-500 mb-4">When comparing two conditions, each shared gene gets a Gene Concordance Score:</p>
+
+            <!-- Eq 8: GCS -->
+            <h5 class="text-[13px] font-semibold text-slate-800 mb-2 flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 17.25v1.007a3 3 0 01-.879 2.122L7.5 21h9l-.621-.621A3 3 0 0115 18.257V17.25m6-12V15a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 15V5.25m18 0A2.25 2.25 0 0018.75 3H5.25A2.25 2.25 0 003 5.25m18 0V12a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 12V5.25" />
+              </svg>
+              8. Gene Concordance Score (GCS)
+            </h5>
+            <div class="eq-box mb-1">
+              <span class="eq-label">EQ. 8</span>
+              <span class="eq-formula"><span class="text-blue-600 font-bold">GCS</span><sub>g</sub> = (FC<sub>g,A</sub> &middot; FC<sub>g,B</sub>) / (1 + |FC<sub>g,A</sub> &minus; FC<sub>g,B</sub>|)</span>
+            </div>
+            <p class="text-xs text-slate-400 mb-2">FC<sub>g,A</sub>, FC<sub>g,B</sub> = the log<sub>2</sub> fold-change of gene g in conditions A and B. The numerator rewards agreement in direction (GCS &gt; 0 = concordant, &lt; 0 = discordant); the denominator penalizes divergence in magnitude.</p>
+            <p class="text-xs text-slate-400 mb-8">A pathway's or super-pathway's concordance is the mean GCS over its shared DE genes, and % concordant is the fraction with GCS &gt; 0.</p>
+
             <!-- ── 3-Stage Enrichment Pipeline ── -->
             <div class="flex items-center gap-2 mb-3">
               <svg class="w-4 h-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">

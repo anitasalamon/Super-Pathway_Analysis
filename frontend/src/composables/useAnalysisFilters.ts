@@ -5,7 +5,7 @@ import type { PathwaySummaryRow } from '@/types'
 export function useAnalysisFilters() {
   const store = useAnalysisStore()
 
-  /** Stage 1: QC-passed data (from API — already quality-gated) */
+  /** Stage 1: QC-passed data (from API, already quality-gated) */
   const qcData = computed<PathwaySummaryRow[]>(() => {
     return store.activeResults?.summary_filtered ?? []
   })

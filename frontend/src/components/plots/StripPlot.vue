@@ -191,7 +191,7 @@ function render() {
     paper_bgcolor: '#ffffff',
     font: { family: 'Inter', size: 11, color: '#334155' },
     // Bottom margin holds the rotated SP labels (110 px) plus the legend
-    // strip when shown — consistent with the Cross-Compare and Pathway
+    // strip when shown; consistent with the Cross-Compare and Pathway
     // Change scatters' below-the-plot placement.
     margin: { t: 50, r: 30, b: props.colorBy === 'direction' ? 170 : 130, l: 70 },
     // In 'super-pathway' mode the X-axis labels already identify the SPs

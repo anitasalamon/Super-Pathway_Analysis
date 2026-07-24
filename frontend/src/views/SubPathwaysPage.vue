@@ -27,9 +27,9 @@ const direction = ref<'all' | 'up' | 'down'>('all')
 
 // Display settings
 const showSettings = ref(false)
-// Default OFF — overlaid numeric labels crowd the chart at sub-pathway scale.
+// Default OFF: overlaid numeric labels crowd the chart at sub-pathway scale.
 const showValues = ref(false)
-// Color strip-plot dots by the parent super-pathway by default — matches the
+// Color strip-plot dots by the parent super-pathway by default; matches the
 // canonical palette used everywhere else.
 const stripColorBy = ref<'super-pathway' | 'direction'>('super-pathway')
 const stripHeight = ref(600)

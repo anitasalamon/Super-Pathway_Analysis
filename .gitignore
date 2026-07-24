@@ -57,3 +57,9 @@ backend/.venv/
 
 # Private/instance-only demo datasets (never commit — may be embargoed)
 database/demo/
+
+# Unpublished results derived from the embargoed demo data, and the manuscript.
+# Kept out of the repo so they are never published to GitHub by accident.
+figures/
+demo_slides.pptx
+superpathway_manuscript_proposal.docx

@@ -20,7 +20,7 @@ const scatterColorMap = ref<Record<string, string> | null>(null)
 // "" = all super-pathways. Set by clicking a chip below the toolbar.
 const focusSp = ref<string>('')
 
-// URL state — make this view shareable. The "group" query param picks the
+// URL state: make this view shareable. The "group" query param picks the
 // active group (mirrors store.selectedGroup); "focus" picks the SP filter.
 useQueryParam('focus', focusSp)
 const groupParam = ref<string>('')
@@ -335,8 +335,8 @@ function downloadCsv() {
                   <td class="px-3 py-2 text-slate-500 max-w-[140px] truncate" :title="row.sub_pathway">{{ row.sub_pathway }}</td>
                   <td class="px-3 py-2 text-right font-mono text-slate-700">{{ row.agr.toFixed(3) }}</td>
                   <td class="px-3 py-2 text-right font-mono text-slate-700">{{ row.afc.toFixed(3) }}</td>
-                  <td class="px-3 py-2 text-right font-mono text-rose-600">{{ row.afc_up != null ? row.afc_up.toFixed(3) : '—' }}</td>
-                  <td class="px-3 py-2 text-right font-mono text-indigo-500">{{ row.afc_down != null ? row.afc_down.toFixed(3) : '—' }}</td>
+                  <td class="px-3 py-2 text-right font-mono text-rose-600">{{ row.afc_up != null ? row.afc_up.toFixed(3) : '-' }}</td>
+                  <td class="px-3 py-2 text-right font-mono text-indigo-500">{{ row.afc_down != null ? row.afc_down.toFixed(3) : '-' }}</td>
                   <td class="px-3 py-2 text-right font-mono text-slate-700">{{ row.n_de_genes_total }}</td>
                 </tr>
               </tbody>

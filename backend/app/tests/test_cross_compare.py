@@ -208,7 +208,7 @@ class TestBuildFcLookup:
 
 
 # ---------------------------------------------------------------------------
-# compute_gene_concordance — the core formula
+# compute_gene_concordance: the core formula
 # ---------------------------------------------------------------------------
 
 class TestComputeGeneConcordance:

@@ -9,7 +9,7 @@ const emit = defineEmits<{
   'update:colorMap': [map: Record<string, string>]
 }>()
 
-// Mode: default (use the shared canonical palette from useSpColors — same
+// Mode: default (use the shared canonical palette from useSpColors, same
 // colors as the Cross-Compare scatter) | palette | highlight | custom
 const mode = ref<'default' | 'palette' | 'highlight' | 'custom'>('default')
 
@@ -51,7 +51,7 @@ watch([() => props.superPathways, activePalette], ([sps, pal]) => {
 }, { immediate: true })
 
 // Computed color map based on current mode. In "default" mode we emit an
-// empty map so the consumer (AfcScatterPlot) falls back to useSpColors —
+// empty map so the consumer (AfcScatterPlot) falls back to useSpColors,
 // same canonical colors as the Cross-Compare scatter.
 const colorMap = computed<Record<string, string>>(() => {
   const sps = props.superPathways
@@ -136,7 +136,7 @@ const isOpen = ref(false)
 
       <!-- Default Mode -->
       <div v-if="mode === 'default'" class="text-xs text-slate-500 leading-relaxed">
-        Using the standard super-pathway palette — the same colors as the Cross-Compare scatter.
+        Using the standard super-pathway palette: the same colors as the Cross-Compare scatter.
         Switch to another mode to override.
       </div>
 

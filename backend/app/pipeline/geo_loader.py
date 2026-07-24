@@ -6,9 +6,9 @@ annotation table. Those files are far more consistent than submitter-provided
 supplementary files, so we build GEO import on top of them.
 
 Three artifacts per import:
-  * raw counts     — Entrez GeneID x GSM-sample matrix, per accession
-  * annotation     — GeneID -> Symbol map, genome-global (cached, ~large)
-  * sample metadata — titles + characteristics from the series matrix, for grouping
+  * raw counts:      Entrez GeneID x GSM-sample matrix, per accession
+  * annotation:      GeneID -> Symbol map, genome-global (cached, ~large)
+  * sample metadata: titles + characteristics from the series matrix, for grouping
 
 Only the annotation is cached on disk; counts and metadata are small enough to
 fetch on demand.

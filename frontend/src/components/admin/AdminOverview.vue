@@ -26,7 +26,7 @@ const statusColors: Record<string, string> = {
 function renderCharts() {
   if (!admin.metrics) return
 
-  // 1. Scans Over Time — line chart
+  // 1. Scans Over Time: line chart
   if (scansChartDiv.value) {
     const hasScanData = admin.metrics.daily_counts.length > 0
     Plotly.newPlot(scansChartDiv.value, hasScanData ? [{
@@ -53,7 +53,7 @@ function renderCharts() {
     }, { responsive: true })
   }
 
-  // 2. Scan Status Breakdown — donut chart
+  // 2. Scan Status Breakdown: donut chart
   if (statusChartDiv.value) {
     const counts = admin.metrics.scan_status_counts
     const hasStatusData = counts.length > 0
@@ -83,7 +83,7 @@ function renderCharts() {
     }, { responsive: true })
   }
 
-  // 3. Registration Trend — area chart
+  // 3. Registration Trend: area chart
   if (signupsChartDiv.value) {
     const hasSignupData = admin.metrics.daily_signups.length > 0
     Plotly.newPlot(signupsChartDiv.value, hasSignupData ? [{

@@ -22,24 +22,60 @@ function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${r},${g},${b},${alpha})`
 }
 
+// Powers-of-ten tick labels for a manually log₁₀-transformed axis: one tick per
+// integer exponent spanning the data, formatted back to real counts (1, 10, 1k…).
+function log10Ticks(logVals: number[]): { tickvals: number[]; ticktext: string[] } {
+  const finite = logVals.filter(v => Number.isFinite(v))
+  if (!finite.length) return { tickvals: [], ticktext: [] }
+  const lo = Math.floor(Math.min(...finite))
+  const hi = Math.ceil(Math.max(...finite))
+  const tickvals: number[] = []
+  const ticktext: string[] = []
+  for (let e = lo; e <= hi; e++) {
+    tickvals.push(e)
+    ticktext.push(Math.pow(10, e).toLocaleString('en-US'))
+  }
+  return { tickvals, ticktext }
+}
+
 function render() {
   if (!plotDiv.value) return
-  const trace = {
+
+  // Plotly box traces don't rescale reliably on a `type: 'log'` axis (quartiles
+  // are computed in linear space, and DESeq2 zeros are -∞ in log space and break
+  // the axis). So when log scale is on we transform to log₁₀ ourselves, dropping
+  // non-positive counts, which can't be shown on a log scale, and relabel the
+  // ticks with the original counts. Raw values ride along as customdata for hover.
+  const log = props.logScale
+  const xs: string[] = []
+  const ys: number[] = []
+  const raw: number[] = []
+  for (const p of props.points) {
+    if (log && !(p.value > 0)) continue
+    xs.push(p.group)
+    ys.push(log ? Math.log10(p.value) : p.value)
+    raw.push(p.value)
+  }
+
+  const trace: any = {
     type: 'box' as const,
-    x: props.points.map(p => p.group),
-    y: props.points.map(p => p.value),
+    x: xs,
+    y: ys,
+    customdata: raw,
     boxpoints: 'all' as const,
     jitter: 0.5,
     pointpos: 0,
     marker: { color: props.color, size: 5, opacity: 0.75 },
     line: { color: props.color },
     fillcolor: hexToRgba(props.color, 0.1),
-    hovertemplate: '%{x}<br>%{y:.0f}<extra></extra>',
+    hovertemplate: '%{x}<br>%{customdata:.0f}<extra></extra>',
   }
+
+  const ticks = log ? log10Ticks(ys) : null
   const layout: any = {
     title: { text: props.gene, font: { size: 13, color: '#0f172a' } },
-    yaxis: props.logScale
-      ? { title: 'Normalized counts (log₁₀)', type: 'log', gridcolor: '#eef2f7' }
+    yaxis: log
+      ? { title: 'Normalized counts (log₁₀)', gridcolor: '#eef2f7', tickvals: ticks!.tickvals, ticktext: ticks!.ticktext }
       : { title: 'Normalized counts', rangemode: 'tozero', zeroline: true, gridcolor: '#eef2f7' },
     xaxis: { categoryorder: 'array', categoryarray: props.groups, tickangle: -40, automargin: true },
     margin: { l: 64, r: 16, t: 34, b: 120 },

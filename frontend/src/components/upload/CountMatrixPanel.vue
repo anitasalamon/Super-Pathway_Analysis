@@ -81,7 +81,7 @@ const canRun = computed(() => caseSamples.value.length >= 2 && controlSamples.va
 function onGroupsChange(g: Groups) {
   multiGroups.value = g
   // Auto-name the analysis from the contrast (so two contrasts from one dataset
-  // don't collide) — unless the user has typed their own group name.
+  // don't collide), unless the user has typed their own group name.
   if (g.label && !groupNameEdited.value) groupName.value = g.label
 }
 
@@ -361,7 +361,7 @@ function runAnother() {
     <template v-if="phase === 'ready' || phase === 'running'">
       <div class="text-[11px] text-slate-500">
         <span class="font-medium text-slate-700">{{ filename }}</span>
-        — {{ nGenes.toLocaleString() }} genes, {{ samples.length }} sample columns
+        ({{ nGenes.toLocaleString() }} genes, {{ samples.length }} sample columns)
       </div>
 
       <!-- Gene-id column selector -->
@@ -410,11 +410,11 @@ function runAnother() {
             <input type="file" accept=".csv,.tsv,.txt,.xlsx,.xls" class="hidden" :disabled="phase === 'running'" @change="onSampleInfoSelected" />
             Add sample-info table
           </label>
-          <span class="text-[11px] text-slate-400">optional — for multi-condition datasets (define groups by variables + covariates)</span>
+          <span class="text-[11px] text-slate-400">optional: for multi-condition datasets (define groups by variables + covariates)</span>
         </template>
         <template v-else>
           <span class="font-mono text-slate-500">{{ sampleInfoFilename }}</span>
-          <span class="text-[11px] text-slate-400">— {{ sampleInfo?.columns.length }} variables</span>
+          <span class="text-[11px] text-slate-400">({{ sampleInfo?.columns.length }} variables)</span>
           <span class="text-slate-300">·</span>
           <label class="text-[11px] text-slate-500">id column</label>
           <select v-model="sampleIdCol" class="input py-0.5 text-[11px]" :disabled="phase === 'running'" @change="onSampleIdColChange">
@@ -430,7 +430,7 @@ function runAnother() {
         column whose values are the count headers (e.g. {{ samples.slice(0, 3).join(', ') }}…).
       </div>
       <div v-else-if="multiMode && idOverlap < samples.length" class="rounded-md bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] text-amber-800">
-        Only {{ idOverlap }} of {{ samples.length }} count samples matched the sample-info ids — the rest
+        Only {{ idOverlap }} of {{ samples.length }} count samples matched the sample-info ids. The rest
         can't be grouped. Check the sample-id column.
       </div>
 
@@ -504,7 +504,7 @@ function runAnother() {
           <span class="text-rose-600 font-medium">{{ caseSamples.length }} case</span>
           ·
           <span class="text-indigo-600 font-medium">{{ controlSamples.length }} control</span>
-          <span v-if="!canRun" class="text-slate-400"> — need ≥2 per group</span>
+          <span v-if="!canRun" class="text-slate-400"> (need ≥2 per group)</span>
         </div>
         <button
           class="btn btn-success px-5 py-2 text-sm font-semibold"
@@ -519,9 +519,9 @@ function runAnother() {
 
     <!-- Done -->
     <div v-if="phase === 'done'" class="rounded-md bg-emerald-50 border border-emerald-200 px-3 py-3 text-xs text-emerald-800 space-y-2">
-      <p class="font-medium">Analysis complete — loaded as group “{{ groupName || filename }}”.</p>
+      <p class="font-medium">Analysis complete. Loaded as group “{{ groupName || filename }}”.</p>
       <div class="flex flex-wrap items-center gap-2">
-        <RouterLink :to="{ name: 'pathway-change' }" class="btn btn-primary px-3 py-1.5 text-xs">Pathway Change</RouterLink>
+        <RouterLink :to="{ name: 'overview' }" class="btn btn-primary px-3 py-1.5 text-xs">See the story →</RouterLink>
         <RouterLink :to="{ name: 'super-pathways' }" class="btn btn-ghost px-3 py-1.5 text-xs">Super-Pathways</RouterLink>
         <button v-if="multiMode" class="btn btn-ghost px-3 py-1.5 text-xs border border-emerald-300" @click="runAnother">
           + Run another contrast on this dataset

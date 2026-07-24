@@ -19,8 +19,8 @@ const activeTab = ref<InputTab>('file')
 
 const tabs: { id: InputTab; label: string; hint: string }[] = [
   { id: 'file', label: 'DE results table', hint: 'Already have DESeq2 / limma / edgeR / Seurat output? Upload the table.' },
-  { id: 'geo', label: 'Import from GEO', hint: 'Pull a public GEO series by accession — we run DESeq2 for you.' },
-  { id: 'counts', label: 'Count matrix', hint: 'Upload raw counts + sample info (or load demo data) — we run DESeq2.' },
+  { id: 'geo', label: 'Import from GEO', hint: 'Pull a public GEO series by accession. We run DESeq2 for you.' },
+  { id: 'counts', label: 'Count matrix', hint: 'Upload raw counts + sample info (or load demo data). We run DESeq2.' },
 ]
 const activeHint = computed(() => tabs.find(t => t.id === activeTab.value)?.hint ?? '')
 
@@ -37,7 +37,7 @@ const hasResults = computed(() => analysis.hasResults)
     <!-- Page heading -->
     <h1 class="text-2xl font-bold text-slate-900 mb-1">Upload &amp; Analyze</h1>
     <p class="text-sm text-slate-500 mb-6">
-      Bring a differential-expression table, a public GEO series, or a raw count matrix — Super-Pathway
+      Bring a differential-expression table, a public GEO series, or a raw count matrix. Super-Pathway
       runs the DE (DESeq2) when needed and maps the genes onto Reactome pathway hierarchies.
     </p>
 
@@ -47,7 +47,7 @@ const hasResults = computed(() => analysis.hasResults)
       class="mb-6 rounded-lg bg-indigo-50/70 border border-indigo-100 px-4 py-3 flex flex-wrap items-center gap-3"
     >
       <span class="text-sm text-indigo-900 font-medium">New here?</span>
-      <span class="text-sm text-indigo-700/90 flex-1">Try the app instantly with a bundled example dataset — no files needed.</span>
+      <span class="text-sm text-indigo-700/90 flex-1">Try the app instantly with a bundled example dataset. No files needed.</span>
       <button class="btn btn-primary px-4 py-1.5 text-sm" @click="activeTab = 'counts'">
         Try demo data →
       </button>
@@ -58,7 +58,7 @@ const hasResults = computed(() => analysis.hasResults)
 
     <!-- Two-column layout -->
     <div class="grid grid-cols-12 gap-6">
-      <!-- LEFT column (wider — the active workspace) -->
+      <!-- LEFT column (wider, the active workspace) -->
       <div class="col-span-12 lg:col-span-7 space-y-5">
         <!-- Input-method tabs -->
         <div>

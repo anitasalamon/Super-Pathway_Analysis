@@ -7,7 +7,7 @@ export async function parseFilePreview(
   maxRows = 100
 ): Promise<Record<string, string>[]> {
   const ext = file.name.split('.').pop()?.toLowerCase()
-  // No client-side Excel parsing — return empty for xlsx/xls
+  // No client-side Excel parsing; return empty for xlsx/xls
   if (ext === 'xlsx' || ext === 'xls') return []
 
   const text = await file.text()

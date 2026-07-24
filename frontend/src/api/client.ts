@@ -14,7 +14,7 @@ client.interceptors.request.use((config) => {
   return config
 })
 
-// Handle 401 responses globally (skip auth endpoints — 401 there means bad credentials, not expired session)
+// Handle 401 responses globally (skip auth endpoints: 401 there means bad credentials, not expired session)
 client.interceptors.response.use(
   (response) => response,
   (error) => {

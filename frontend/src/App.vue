@@ -11,7 +11,7 @@ const analysis = useAnalysisStore()
 onMounted(async () => {
   await auth.checkSession()
   // Hydrate the analysis catalog from the backend once we know who the user is
-  // — restores the My Analyses listing across page refreshes.
+  // This restores the My Analyses listing across page refreshes.
   if (auth.isAuthenticated) {
     void analysis.hydrateFromBackend()
   }

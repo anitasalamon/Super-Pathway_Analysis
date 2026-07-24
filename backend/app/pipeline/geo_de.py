@@ -60,7 +60,7 @@ def run_deseq2(
 
     Returns
     -------
-    DataFrame with columns ``gene`` (symbol), ``log2FC``, ``padj`` — one row per
+    DataFrame with columns ``gene`` (symbol), ``log2FC``, ``padj``, one row per
     gene, positive log2FC meaning higher expression in the case group.
     """
     res = _deseq2_core(counts, case_samples, control_samples, covariates=covariates, n_cpus=n_cpus)
@@ -224,7 +224,7 @@ def deseq2_normalized_counts(counts: pd.DataFrame) -> pd.DataFrame:
 
     Size factors are estimated from genes expressed in *every* sample (the
     geometric-mean reference), then each sample's counts are divided by its size
-    factor — correcting for sequencing depth so a gene is comparable across
+    factor, correcting for sequencing depth so a gene is comparable across
     conditions. Falls back to library-size normalization if no gene is
     universally expressed.
     """

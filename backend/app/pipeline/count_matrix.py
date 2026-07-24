@@ -196,7 +196,7 @@ def load_sample_info(file_path: str | Path, id_col: str | None = None) -> pd.Dat
     df[chosen] = df[chosen].astype(str).str.strip()
     df = df.set_index(chosen)
     df.index.name = "sample_id"
-    # Everything else is categorical metadata — stringify and trim.
+    # Everything else is categorical metadata; stringify and trim.
     df = df.apply(lambda s: s.astype(str).str.strip())
     if not df.index.is_unique:
         dupes = df.index[df.index.duplicated()].unique().tolist()

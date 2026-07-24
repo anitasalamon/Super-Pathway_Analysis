@@ -1,4 +1,4 @@
-"""Pipeline orchestrator — ties all analysis steps together."""
+"""Pipeline orchestrator: ties all analysis steps together."""
 
 import logging
 from pathlib import Path

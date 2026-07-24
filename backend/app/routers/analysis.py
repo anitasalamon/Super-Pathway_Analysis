@@ -25,10 +25,12 @@ from app.pipeline.cross_compare import (
     build_comparison_table,
     compute_correlations,
     compute_gene_concordance,
+    compute_membership_concordance,
     compute_top_differences,
     format_comparison_export,
     format_concordance_export,
 )
+from app.pipeline.reactome_loader import super_pathway_membership
 from app.pipeline.runner import ProgressCallback, run_pipeline
 from app.schemas import (
     AnalysisListItem,
@@ -40,6 +42,7 @@ from app.schemas import (
     CrossCompareResponse,
     GeneConcordanceRequest,
     GeneConcordanceResponse,
+    MembershipConcordanceResponse,
     MessageResponse,
 )
 
@@ -52,7 +55,7 @@ async def list_my_analyses(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Slim metadata for every analysis the current user owns — newest first.
+    """Slim metadata for every analysis the current user owns, newest first.
 
     Used by the My Analyses page and the on-boot store hydration. Excludes
     the heavy ``result_json`` payload; clients fetch full results lazily via
@@ -357,7 +360,7 @@ def _build_pair_inputs(
     """Combine two completed jobs into the (group_x, group_y, pathway_data, de_data_std)
     quadruple expected by cross_compare functions.
 
-    pathway_data uses summary_stage2 — the pipeline's prioritized output (Stage 2).
+    pathway_data uses summary_stage2: the pipeline's prioritized output (Stage 2).
     Cross-compare math operates on pathways significant in at least one of the groups.
     """
     group_x = _extract_group_name(job_x)
@@ -448,6 +451,53 @@ async def gene_concordance(
         gene_concordance=_df_to_records(gene_gcs),
         pathway_aggregate=_df_to_records(pw_agg),
         sp_aggregate=_df_to_records(sp_agg),
+    )
+
+
+@router.post("/gene-concordance/membership", response_model=MembershipConcordanceResponse)
+async def gene_concordance_membership(
+    req: GeneConcordanceRequest,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Cross-dataset gene concordance by Reactome super-pathway membership.
+
+    Compares the two jobs' DE tables against super-pathway gene membership,
+    independent of either pipeline's prioritized pathways; so two comparisons
+    from different datasets (or species, matched by gene symbol) still compare.
+    """
+    job_x = await _load_completed_job(req.job_x_id, user, db)
+    job_y = await _load_completed_job(req.job_y_id, user, db)
+
+    de_x_rows = (job_x.result_json or {}).get("de_genes")
+    de_y_rows = (job_y.result_json or {}).get("de_genes")
+    if not de_x_rows or not de_y_rows:
+        raise HTTPException(
+            status_code=409,
+            detail="One or both jobs were run before per-gene DE was persisted. Re-run to compare.",
+        )
+    de_x = pd.DataFrame(de_x_rows)
+    de_y = pd.DataFrame(de_y_rows)
+
+    # Reference Reactome = job X's; genes match case-insensitively across species.
+    membership = await asyncio.to_thread(
+        super_pathway_membership, job_x.species, job_x.reactome_ver
+    )
+    gene_rows, sp_summary, overall = await asyncio.to_thread(
+        compute_membership_concordance, de_x, de_y, membership
+    )
+
+    group_x, group_y = _extract_group_name(job_x), _extract_group_name(job_y)
+    return MembershipConcordanceResponse(
+        group_x=group_x,
+        group_y=group_y,
+        reference_species=job_x.species,
+        reference_version=job_x.reactome_ver,
+        cross_species=job_x.species != job_y.species,
+        cross_version=job_x.reactome_ver != job_y.reactome_ver,
+        overall=overall,
+        super_pathways=sp_summary,
+        genes=gene_rows,
     )
 
 

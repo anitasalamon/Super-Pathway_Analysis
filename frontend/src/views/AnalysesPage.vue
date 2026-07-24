@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * My Analyses — server-backed history of every analysis the user has run.
+ * My Analyses: server-backed history of every analysis the user has run.
  *
  * Why this page exists: the Pinia analysis store is in-memory only, so a
  * browser refresh used to wipe access to completed jobs even though the data
@@ -96,7 +96,7 @@ function statusBadge(s: AnalysisListItem['status']) {
 }
 
 function fmtDate(iso: string | null): string {
-  if (!iso) return '—'
+  if (!iso) return '-'
   const d = new Date(iso)
   return d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 }
@@ -108,7 +108,7 @@ async function openInExplorer(job: AnalysisListItem) {
     const groupName = await store.loadJobIntoStore(job.id)
     if (groupName) {
       store.selectedGroup = groupName
-      router.push({ name: 'pathway-change', query: { group: groupName } })
+      router.push({ name: 'overview', query: { group: groupName } })
     }
   } finally {
     opening.value = null
@@ -251,8 +251,8 @@ async function loadAll() {
               <td class="px-3 py-2 text-slate-600">{{ job.species }}</td>
               <td class="px-3 py-2 font-mono text-slate-500">{{ job.reactome_ver }}</td>
               <td class="px-3 py-2 font-mono text-right text-slate-500">{{ job.padj_thresh }}</td>
-              <td class="px-3 py-2 font-mono text-right text-slate-700">{{ job.n_pathways_quality_gate ?? '—' }}</td>
-              <td class="px-3 py-2 font-mono text-right text-slate-700">{{ job.n_pathways_stage2 ?? '—' }}</td>
+              <td class="px-3 py-2 font-mono text-right text-slate-700">{{ job.n_pathways_quality_gate ?? '-' }}</td>
+              <td class="px-3 py-2 font-mono text-right text-slate-700">{{ job.n_pathways_stage2 ?? '-' }}</td>
               <td class="px-3 py-2">
                 <span class="inline-block text-[10px] px-1.5 py-0.5 rounded font-medium" :class="statusBadge(job.status)">
                   {{ job.status }}

@@ -4,10 +4,36 @@ import { useAnalysisStore } from '@/stores/analysis'
 
 const store = useAnalysisStore()
 
+// Canonical CSV column order: pathway identity first, then hierarchy, the group,
+// the headline metrics (AGR/AFC), the component gene ratios, the DE-gene counts,
+// and finally the wide gene-list columns. Any column not listed here keeps its
+// original position at the end, so this stays correct for the hierarchy, raw
+// enrichment, and summary-stats files too (their columns just pass through).
+const COLUMN_ORDER = [
+  'pathway', 'sub_pathway', 'super_pathway',
+  'group',
+  'agr', 'afc', 'afc_up', 'afc_down',
+  'gene_ratio', 'gene_ratio_up', 'gene_ratio_down',
+  'n_de_genes_total', 'n_de_genes_up', 'n_de_genes_down', 'n_pathway_genes',
+  'all_DE_genes', 'up_DE_genes', 'down_DE_genes',
+]
+
+function orderHeaders(headers: string[]): string[] {
+  const rank = (h: string) => {
+    const i = COLUMN_ORDER.indexOf(h)
+    return i === -1 ? Infinity : i
+  }
+  // Stable: known columns by canonical rank, unknown columns keep original order.
+  return headers
+    .map((h, i) => ({ h, i }))
+    .sort((a, b) => (rank(a.h) - rank(b.h)) || (a.i - b.i))
+    .map(x => x.h)
+}
+
 function downloadCsv(data: Record<string, any>[], filename: string) {
   if (!data.length) return
 
-  const headers = Object.keys(data[0])
+  const headers = orderHeaders(Object.keys(data[0]))
   const csvContent = [
     headers.join(','),
     ...data.map(row =>
@@ -124,19 +150,6 @@ const downloadIcon = 'M13.75 7h-3v5.296l1.943-2.048a.75.75 0 011.114 1.004l-3.25
                   <div>
                     <div class="text-sm font-medium text-slate-800">All Pathway Results (CSV)</div>
                     <div class="text-xs text-slate-500">Every pathway with DE gene overlap, no filters applied</div>
-                  </div>
-                </button>
-
-                <button
-                  class="flex items-start gap-3 p-3 rounded-lg border border-slate-200 hover:border-blue-300 hover:bg-blue-50/50 transition-colors text-left"
-                  @click="downloadCsv(data.enrichment_raw, `${group}_raw_enrichment.csv`)"
-                >
-                  <svg class="w-5 h-5 mt-0.5 text-blue-500 flex-shrink-0" viewBox="0 0 20 20" fill="currentColor">
-                    <path :d="downloadIcon" />
-                  </svg>
-                  <div>
-                    <div class="text-sm font-medium text-slate-800">Raw Enrichment (CSV)</div>
-                    <div class="text-xs text-slate-500">Unprocessed enrichment output for all pathways</div>
                   </div>
                 </button>
 

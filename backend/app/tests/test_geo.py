@@ -1,6 +1,6 @@
 """Tests for GEO import: loader parsing + DESeq2 DE engine.
 
-Network is not exercised here — HTTP fetches are monkeypatched with static
+Network is not exercised here; HTTP fetches are monkeypatched with static
 gzipped fixtures. A live integration test against NCBI lives behind the
 ``geo_live`` marker (run explicitly with ``-m geo_live``).
 """
@@ -16,7 +16,7 @@ from app.pipeline.geo_de import DEComputationError, run_deseq2
 
 
 # ---------------------------------------------------------------------------
-# geo_loader — pure helpers
+# geo_loader: pure helpers
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize("raw,expected", [
@@ -46,7 +46,7 @@ def test_series_matrix_url_bucketing(acc, bucket):
 
 
 # ---------------------------------------------------------------------------
-# geo_loader.fetch_sample_metadata — series-matrix parsing
+# geo_loader.fetch_sample_metadata: series-matrix parsing
 # ---------------------------------------------------------------------------
 
 _FAKE_SERIES_MATRIX = (
@@ -84,7 +84,7 @@ def test_fetch_sample_metadata_requires_samples(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# geo_loader.fetch_counts — matrix parsing
+# geo_loader.fetch_counts: matrix parsing
 # ---------------------------------------------------------------------------
 
 def test_fetch_counts_parses_matrix(monkeypatch):
@@ -109,7 +109,7 @@ def test_fetch_counts_missing_raises_not_available(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# geo_de.run_deseq2 — synthetic DE with known signal
+# geo_de.run_deseq2: synthetic DE with known signal
 # ---------------------------------------------------------------------------
 
 def _synthetic_counts(seed=0, n_genes=200):
@@ -161,7 +161,7 @@ def test_run_deseq2_rejects_overlapping_groups():
 
 
 # ---------------------------------------------------------------------------
-# Live integration (network) — opt in with: pytest -m geo_live
+# Live integration (network); opt in with: pytest -m geo_live
 # ---------------------------------------------------------------------------
 
 @pytest.mark.geo_live

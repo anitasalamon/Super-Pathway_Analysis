@@ -40,7 +40,7 @@ export const useAnalysisStore = defineStore('analysis', () => {
   const combinedResults = ref<Map<string, AnalysisData>>(new Map())
   const logEntries = ref<LogEntry[]>([])
   // Server-side analysis catalog (slim metadata). Populated by hydrateFromBackend()
-  // on app boot — backs the My Analyses page and lets the analysis pages survive
+  // on app boot; backs the My Analyses page and lets the analysis pages survive
   // a browser refresh by lazily loading a job's full results when the user opens it.
   const availableJobs = ref<AnalysisListItem[]>([])
   // Tracks which job IDs have been loaded into combinedResults so we don't refetch.
@@ -48,7 +48,7 @@ export const useAnalysisStore = defineStore('analysis', () => {
   const hydrating = ref(false)
   const hydrateError = ref<string | null>(null)
 
-  // Last count-matrix dataset loaded (with sample info) — backs the Gene
+  // Last count-matrix dataset loaded (with sample info); backs the Gene
   // Expression tab so it can plot without re-uploading.
   const countDataset = ref<CountDataset | null>(null)
   function setCountDataset(d: CountDataset | null) {
@@ -118,7 +118,7 @@ export const useAnalysisStore = defineStore('analysis', () => {
     if (!item) return
     Object.assign(item, settings)
     // Editing species/reactomeVer/padjThresh detaches this file from live defaults.
-    // groupName is per-file by nature (derived from filename) — does not affect the flag.
+    // groupName is per-file by nature (derived from filename); it does not affect the flag.
     if ('species' in settings || 'reactomeVer' in settings || 'padjThresh' in settings) {
       item.usingDefaults = false
     }
@@ -201,7 +201,7 @@ export const useAnalysisStore = defineStore('analysis', () => {
         if (results.results) {
           combinedResults.value.set(item.groupName, results.results)
           const s = results.results.summary
-          addLogEntry('success', `Complete: ${item.filename} — ${s.n_input_genes_total} DE genes (${s.n_input_genes_up} up, ${s.n_input_genes_down} down), ${s.n_pathways_stage2} significant pathways`)
+          addLogEntry('success', `Complete: ${item.filename}, ${s.n_input_genes_total} DE genes (${s.n_input_genes_up} up, ${s.n_input_genes_down} down), ${s.n_pathways_stage2} significant pathways`)
         } else {
           addLogEntry('success', `Complete: ${item.filename}`)
         }
@@ -242,7 +242,7 @@ export const useAnalysisStore = defineStore('analysis', () => {
     const s = results.summary
     addLogEntry(
       'success',
-      `Complete: ${label} — ${s.n_input_genes_total} DE genes (${s.n_input_genes_up} up, ${s.n_input_genes_down} down), ${s.n_pathways_stage2} significant pathways`,
+      `Complete: ${label}, ${s.n_input_genes_total} DE genes (${s.n_input_genes_up} up, ${s.n_input_genes_down} down), ${s.n_pathways_stage2} significant pathways`,
     )
     // Fire-and-forget: keep the My Analyses catalog in sync.
     void hydrateFromBackend()
@@ -267,7 +267,7 @@ export const useAnalysisStore = defineStore('analysis', () => {
 
   /**
    * Lazily load a single job's full results into combinedResults so the analysis
-   * pages can render it. Idempotent — re-calling for an already-loaded id is a no-op.
+   * pages can render it. Idempotent: re-calling for an already-loaded id is a no-op.
    */
   async function loadJobIntoStore(jobId: number): Promise<string | null> {
     if (loadedJobIds.value.has(jobId)) {

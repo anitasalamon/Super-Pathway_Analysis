@@ -69,8 +69,8 @@ function scrollTo(id: string) {
           <div class="flex gap-3">
             <span class="flex-shrink-0 w-6 h-6 rounded-full bg-blue-100 text-blue-700 text-xs font-bold flex items-center justify-center">2</span>
             <div>
-              <h3 class="text-sm font-semibold text-slate-900 mb-1">Upload DE results</h3>
-              <p class="text-sm text-slate-600">Upload CSV, TSV, or Excel files containing gene symbols, log2 fold change, and adjusted p-values. Columns are auto-detected.</p>
+              <h3 class="text-sm font-semibold text-slate-900 mb-1">Bring your data</h3>
+              <p class="text-sm text-slate-600">Three ways in, as tabs on the Upload page. <strong>DE results table</strong>: a CSV, TSV, or Excel file of gene symbols, log2 fold change, and adjusted p-values, with columns auto-detected. <strong>Import from GEO</strong>: give a series accession and we pull the counts and run DESeq2 for you. <strong>Count matrix</strong>: upload raw counts plus an optional sample-info table, pick your contrast, and we run DESeq2.</p>
             </div>
           </div>
           <div class="flex gap-3">
@@ -99,7 +99,7 @@ function scrollTo(id: string) {
 
         <div class="space-y-6">
           <div class="bg-slate-50 rounded-xl border border-slate-200 p-5">
-            <h3 class="text-sm font-bold text-slate-900 mb-2">Stage 1 &mdash; Quality Gate</h3>
+            <h3 class="text-sm font-bold text-slate-900 mb-2">Stage 1: Quality Gate</h3>
             <p class="text-sm text-slate-600 mb-2">Removes noise from tiny or unaffected pathways.</p>
             <ul class="text-sm text-slate-600 list-disc list-inside space-y-1">
               <li>Pathway size &ge; 10 genes</li>
@@ -108,7 +108,7 @@ function scrollTo(id: string) {
           </div>
 
           <div class="bg-slate-50 rounded-xl border border-slate-200 p-5">
-            <h3 class="text-sm font-bold text-slate-900 mb-2">Stage 2 &mdash; Enrichment Cutoffs</h3>
+            <h3 class="text-sm font-bold text-slate-900 mb-2">Stage 2: Enrichment Cutoffs</h3>
             <p class="text-sm text-slate-600 mb-2">Keeps pathways with meaningful range and magnitude of change.</p>
             <ul class="text-sm text-slate-600 list-disc list-inside space-y-1">
               <li>AGR (Absolute Gene Ratio) &ge; 0.2</li>
@@ -117,7 +117,7 @@ function scrollTo(id: string) {
           </div>
 
           <div class="bg-slate-50 rounded-xl border border-slate-200 p-5">
-            <h3 class="text-sm font-bold text-slate-900 mb-2">Stage 3 &mdash; Percentile Prioritization</h3>
+            <h3 class="text-sm font-bold text-slate-900 mb-2">Stage 3: Percentile Prioritization</h3>
             <p class="text-sm text-slate-600 mb-2">Per-group percentile filtering retains the most changed pathways.</p>
             <ul class="text-sm text-slate-600 list-disc list-inside space-y-1">
               <li>Default: 75th percentile on both AGR and AFC</li>

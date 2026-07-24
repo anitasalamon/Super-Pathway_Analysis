@@ -187,7 +187,7 @@ function downloadCsv() {
   <div class="max-w-7xl mx-auto px-6 py-8">
     <h1 class="text-2xl font-bold text-slate-900 mb-1">Gene Expression</h1>
     <p class="text-sm text-slate-500 mb-6">
-      Plot genes' DESeq2-normalized counts across every condition in a count-matrix dataset — no
+      Plot genes' DESeq2-normalized counts across every condition in a count-matrix dataset. No
       differential-expression contrast required.
     </p>
 
@@ -249,11 +249,11 @@ function downloadCsv() {
         </button>
       </div>
 
-      <!-- Condition filter — auto-scoped to the analyses you've loaded -->
+      <!-- Condition filter: auto-scoped to the analyses you've loaded -->
       <div v-if="groupValues.length > 1" class="rounded-md bg-slate-50 border border-slate-200 px-3 py-2.5 space-y-1.5">
         <div class="flex items-center gap-2">
           <span class="text-xs font-medium text-slate-600">Conditions shown</span>
-          <span class="text-[11px] text-slate-400">— {{ visibleGroups.length ? `${visibleGroups.length} selected` : 'all' }}</span>
+          <span class="text-[11px] text-slate-400">({{ visibleGroups.length ? `${visibleGroups.length} selected` : 'all' }})</span>
           <div class="flex-1" />
           <button v-if="visibleGroups.length" class="text-[11px] text-slate-500 hover:text-slate-700 underline" @click="visibleGroups = []">Show all</button>
           <button class="text-[11px] text-slate-500 hover:text-slate-700 underline" @click="resetVisibleGroups">From my analyses</button>

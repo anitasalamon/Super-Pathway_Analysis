@@ -1,7 +1,7 @@
 """Cross-comparison pipeline: pairwise group analysis + gene concordance scoring.
 
 Ported from R/cross_compare.R (Shiny v1, branch feat/gene-concordance-score).
-Pure functions — no FastAPI / Pydantic / framework dependencies. The router
+Pure functions: no FastAPI / Pydantic / framework dependencies. The router
 layer is responsible for assembling inputs and serializing outputs.
 """
 
@@ -52,7 +52,7 @@ def build_comparison_table(
     # Pivot drops the columns name, but pivot_table sets it; clear for cleanliness
     wide.columns.name = None
 
-    # Either group may be entirely absent — backfill so x_val/y_val always exist
+    # Either group may be entirely absent; backfill so x_val/y_val always exist
     if group_x not in wide.columns:
         wide[group_x] = np.nan
     if group_y not in wide.columns:
@@ -91,19 +91,23 @@ def compute_correlations(comparison_table: pd.DataFrame) -> pd.DataFrame:
     def _calc_cor(df: pd.DataFrame) -> dict[str, Any]:
         n = len(df)
         if n < 3:
-            return {"n_shared": n, "r": np.nan, "ccc": np.nan, "p_value": np.nan}
+            return {"n_shared": n, "r": np.nan, "ccc": np.nan,
+                    "spearman": np.nan, "p_value": np.nan}
         x = df["x_val"].to_numpy()
         y = df["y_val"].to_numpy()
-        # Pearson
+        # Pearson (linear association)
         r, p_value = stats.pearsonr(x, y)
-        # Lin's CCC: (2 r sx sy) / (sx^2 + sy^2 + (mx - my)^2)
-        # Note: R's sd() uses N-1 denominator (sample SD); numpy default is N (population).
-        # We use ddof=1 to match R's behavior exactly.
+        # Spearman (rank association); robust when the two axes aren't on the same
+        # scale (e.g. in vitro vs in vivo), where CCC understates a real pattern.
+        rho, _ = stats.spearmanr(x, y)
+        # Lin's CCC (agreement with y=x): (2 r sx sy) / (sx^2 + sy^2 + (mx - my)^2).
+        # ddof=1 matches R's sd().
         mx, my = float(np.mean(x)), float(np.mean(y))
         sx, sy = float(np.std(x, ddof=1)), float(np.std(y, ddof=1))
         denom = sx**2 + sy**2 + (mx - my) ** 2
         ccc = (2 * r * sx * sy) / denom if denom > 0 else np.nan
-        return {"n_shared": n, "r": float(r), "ccc": float(ccc), "p_value": float(p_value)}
+        return {"n_shared": n, "r": float(r), "ccc": float(ccc),
+                "spearman": float(rho), "p_value": float(p_value)}
 
     rows: list[dict[str, Any]] = []
 
@@ -120,7 +124,7 @@ def compute_correlations(comparison_table: pd.DataFrame) -> pd.DataFrame:
             rows.append(per)
 
     result = pd.DataFrame(rows)
-    return result[["super_pathway", "n_shared", "r", "ccc", "p_value"]].reset_index(drop=True)
+    return result[["super_pathway", "n_shared", "r", "ccc", "spearman", "p_value"]].reset_index(drop=True)
 
 
 def compute_top_differences(
@@ -185,9 +189,9 @@ def compute_gene_concordance(
         GCS = (FC_x * FC_y) / (1 + |FC_x - FC_y|)
 
     Categories:
-        concordant — both groups have non-zero FC and GCS > 0
-        discordant — both groups have non-zero FC and GCS < 0
-        unique     — one of the FCs is 0 (gene DE in only one group)
+        concordant: both groups have non-zero FC and GCS > 0
+        discordant: both groups have non-zero FC and GCS < 0
+        unique:     one of the FCs is 0 (gene DE in only one group)
 
     Args:
         pathway_data: prioritized pathway rows with columns pathway, super_pathway,
@@ -240,7 +244,7 @@ def compute_gene_concordance(
         if not genes_x and not genes_y:
             continue
 
-        # Case-insensitive union; keep display casing — prefer x's casing, fall back to y's
+        # Case-insensitive union; keep display casing: prefer x's casing, fall back to y's
         case_map: dict[str, str] = {g.upper(): g for g in genes_y}
         case_map.update({g.upper(): g for g in genes_x})  # x overrides y
         union_upper = list(dict.fromkeys([g.upper() for g in genes_x] + [g.upper() for g in genes_y]))
@@ -274,6 +278,120 @@ def compute_gene_concordance(
     if not chunks:
         return empty
     return pd.concat(chunks, ignore_index=True)
+
+
+def _ols(xs: list[float], ys: list[float]) -> tuple[float | None, float | None]:
+    """Ordinary least-squares slope + R² for paired points; None if under-determined."""
+    n = len(xs)
+    if n < 3:
+        return None, None
+    x = np.asarray(xs, dtype=float)
+    y = np.asarray(ys, dtype=float)
+    sx, sy = x.sum(), y.sum()
+    sxx = float((x * x).sum())
+    syy = float((y * y).sum())
+    sxy = float((x * y).sum())
+    denom = n * sxx - sx * sx
+    if denom == 0:
+        return None, None
+    slope = (n * sxy - sx * sy) / denom
+    r_den = (denom * (n * syy - sy * sy)) ** 0.5
+    r2 = ((n * sxy - sx * sy) / r_den) ** 2 if r_den else 0.0
+    return float(slope), float(r2)
+
+
+def _casing_map(de_df: pd.DataFrame) -> dict[str, str]:
+    """UPPER(gene) -> original casing (first seen)."""
+    if de_df is None or de_df.empty:
+        return {}
+    out: dict[str, str] = {}
+    for g in de_df["gene"].astype(str):
+        u = g.upper()
+        if u not in out:
+            out[u] = g
+    return out
+
+
+def compute_membership_concordance(
+    de_x: pd.DataFrame,
+    de_y: pd.DataFrame,
+    membership: dict[str, frozenset],
+) -> tuple[list[dict], list[dict], dict]:
+    """Cross-dataset gene concordance by Reactome super-pathway membership.
+
+    For every super-pathway, take its member genes that are DE in at least one of
+    the two comparisons, look up each gene's log2FC in A (fc_g1) and B (fc_g2),
+    and classify concordant / discordant / unique. Depends only on the two DE
+    tables + Reactome membership, so it works across different datasets.
+
+    Returns (gene_rows, sp_summary, overall).
+    """
+    fc_x = _build_fc_lookup(de_x)   # UPPER(gene) -> log2FC (strongest)
+    fc_y = _build_fc_lookup(de_y)
+    case_x = _casing_map(de_x)
+    case_y = _casing_map(de_y)
+    de_any = set(fc_x) | set(fc_y)
+
+    gene_rows: list[dict] = []
+    sp_summary: list[dict] = []
+
+    for sp, member_genes in membership.items():
+        de_here = member_genes & de_any
+        if not de_here:
+            continue
+        shared_x: list[float] = []
+        shared_y: list[float] = []
+        shared_gcs: list[float] = []
+        n_conc = n_disc = n_uniq = 0
+        for g in sorted(de_here):
+            fx = fc_x.get(g, 0.0)
+            fy = fc_y.get(g, 0.0)
+            gcs = (fx * fy) / (1.0 + abs(fx - fy))
+            if fx == 0.0 or fy == 0.0:
+                ctype = "unique"
+                n_uniq += 1
+            elif gcs > 0:
+                ctype = "concordant"
+                n_conc += 1
+                shared_x.append(fx); shared_y.append(fy); shared_gcs.append(gcs)
+            else:
+                ctype = "discordant"
+                n_disc += 1
+                shared_x.append(fx); shared_y.append(fy); shared_gcs.append(gcs)
+            gene_rows.append({
+                "super_pathway": sp,
+                "gene": case_x.get(g) or case_y.get(g) or g,
+                "fc_g1": fx, "fc_g2": fy, "gcs": gcs, "concordance_type": ctype,
+            })
+        slope, r2 = _ols(shared_x, shared_y)
+        n_shared = n_conc + n_disc
+        sp_summary.append({
+            "super_pathway": sp,
+            "n_shared": n_shared, "n_concordant": n_conc,
+            "n_discordant": n_disc, "n_unique": n_uniq,
+            "slope": slope, "r2": r2,
+            "pct_concordant": (n_conc / n_shared) if n_shared else None,
+            # Signed mean GCS over shared genes: the concordance-with-magnitude
+            # summary (positive = net tight agreement, low/negative = divergent).
+            "mean_gcs": (sum(shared_gcs) / len(shared_gcs)) if shared_gcs else None,
+        })
+
+    sp_summary.sort(key=lambda s: s["n_shared"], reverse=True)
+
+    # Overall: every gene DE in BOTH comparisons (deduped across super-pathways).
+    both = sorted(set(fc_x) & set(fc_y))
+    ox = [fc_x[g] for g in both]
+    oy = [fc_y[g] for g in both]
+    o_slope, o_r2 = _ols(ox, oy)
+    o_conc = sum(1 for g in both if fc_x[g] * fc_y[g] > 0)
+    o_gcs = [(fc_x[g] * fc_y[g]) / (1.0 + abs(fc_x[g] - fc_y[g])) for g in both]
+    overall = {
+        "n_shared": len(both),
+        "slope": o_slope, "r2": o_r2,
+        "pct_concordant": (o_conc / len(both)) if both else None,
+        "mean_gcs": (sum(o_gcs) / len(o_gcs)) if o_gcs else None,
+    }
+    return gene_rows, sp_summary, overall
 
 
 def aggregate_gene_concordance(gene_concordance: pd.DataFrame) -> pd.DataFrame:

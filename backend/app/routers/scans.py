@@ -69,7 +69,7 @@ async def update_scan(
             scan.completed_at = datetime.now(timezone.utc)
             await log_audit(
                 db, "scan_completed", actor=user,
-                detail=f"{scan.filename} — {body.status}",
+                detail=f"{scan.filename}: {body.status}",
             )
     if body.pathway_count is not None:
         scan.pathway_count = body.pathway_count

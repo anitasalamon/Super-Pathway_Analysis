@@ -163,7 +163,7 @@ def test_run_deseq2_matrix_symbols_recovers_signal():
 def test_run_deseq2_with_balanced_covariate():
     pytest.importorskip("pydeseq2")
     counts, case, ctrl = _synthetic()
-    # batch balanced across condition (A,B within each group) — estimable.
+    # batch balanced across condition (A,B within each group); estimable.
     batch = pd.Series(
         {"c0": "A", "c1": "A", "c2": "B", "c3": "B", "k0": "A", "k1": "A", "k2": "B", "k3": "B"}
     )
@@ -255,7 +255,7 @@ def test_sample_info_id_col_override(tmp_path):
 def test_deseq2_normalized_counts_corrects_depth():
     genes = [f"g{i}" for i in range(50)]
     base = np.arange(10, 60)
-    # S2 sequenced 2x deeper, S3 3x — normalization should equalize the columns.
+    # S2 sequenced 2x deeper, S3 3x; normalization should equalize the columns.
     raw = pd.DataFrame({"S1": base, "S2": base * 2, "S3": base * 3},
                        index=pd.Index(genes, name="gene_id"))
     normed = deseq2_normalized_counts(raw)

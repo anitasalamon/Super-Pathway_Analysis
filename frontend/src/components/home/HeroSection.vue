@@ -33,7 +33,7 @@ function getStarted() {
 
       <!-- Tagline -->
       <p class="text-lg text-slate-400 max-w-2xl mx-auto mb-10 leading-relaxed">
-        Run differential expression on public or private RNA-seq — or bring your own results — and group
+        Run differential expression on public or private RNA-seq, or bring your own results, and group
         thousands of genes into interpretable biological super-pathways.
       </p>
 

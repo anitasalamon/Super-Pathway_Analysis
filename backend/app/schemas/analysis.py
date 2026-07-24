@@ -74,7 +74,7 @@ class CountPreviewResponse(BaseModel):
     sample_columns: list[str]
     annotation_columns: list[str]
     n_genes: int
-    # 'symbol' | 'entrez' | 'ensembl' — how the gene-id column was classified.
+    # 'symbol' | 'entrez' | 'ensembl': how the gene-id column was classified.
     id_type: str
 
 
@@ -222,7 +222,7 @@ class AnalysisRenameRequest(BaseModel):
 
 
 class AnalysisListItem(BaseModel):
-    """Slim metadata for the My Analyses listing — no result_json blob."""
+    """Slim metadata for the My Analyses listing: no result_json blob."""
 
     id: int
     filename: str
@@ -276,3 +276,49 @@ class GeneConcordanceResponse(BaseModel):
     gene_concordance: list[dict[str, Any]]
     pathway_aggregate: list[dict[str, Any]]
     sp_aggregate: list[dict[str, Any]]
+
+
+# ---------------------------------------------------------------------------
+# Membership-based concordance (cross-dataset): compares two DE tables against
+# Reactome super-pathway membership, independent of either pipeline's output.
+# ---------------------------------------------------------------------------
+
+class ConcordanceGene(BaseModel):
+    super_pathway: str
+    gene: str
+    fc_g1: float
+    fc_g2: float
+    gcs: float
+    concordance_type: str  # concordant | discordant | unique
+
+
+class ConcordanceSuperPathway(BaseModel):
+    super_pathway: str
+    n_shared: int
+    n_concordant: int
+    n_discordant: int
+    n_unique: int
+    slope: float | None
+    r2: float | None
+    pct_concordant: float | None
+    mean_gcs: float | None
+
+
+class ConcordanceOverall(BaseModel):
+    n_shared: int
+    slope: float | None
+    r2: float | None
+    pct_concordant: float | None
+    mean_gcs: float | None
+
+
+class MembershipConcordanceResponse(BaseModel):
+    group_x: str
+    group_y: str
+    reference_species: str
+    reference_version: str
+    cross_species: bool
+    cross_version: bool
+    overall: ConcordanceOverall
+    super_pathways: list[ConcordanceSuperPathway]
+    genes: list[ConcordanceGene]

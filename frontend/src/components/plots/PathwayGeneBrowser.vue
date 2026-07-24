@@ -215,7 +215,7 @@ function selectPathway(call: TreeCAll, p1Name: string, c1Name: string) {
 
   // Find the matching row: enriched data first, then unfiltered summary, then synthesize a stub
   // so that pathways which had no DE genes still display their identity in the right panel.
-  // Comparisons are case-insensitive — see the long comment in tree.value.
+  // Comparisons are case-insensitive; see the long comment in tree.value.
   const callKey = call.name.toUpperCase()
   const row =
     call.row
@@ -229,7 +229,7 @@ function selectPathway(call: TreeCAll, p1Name: string, c1Name: string) {
 // Only the identity fields are meaningful; the template hides enrichment metrics for these rows.
 function synthesizePathwayStub(call: TreeCAll, p1Name: string, c1Name: string): PathwaySummaryRow {
   return {
-    group: '—',
+    group: '-',
     pathway: call.name,
     super_pathway: p1Name,
     sub_pathway: c1Name,
@@ -312,7 +312,7 @@ function expandToPathway(p1Name: string, c1Name: string, pathwayName: string, kn
   // matches the [data-pathway] attribute we render against.
   selectedPathway.value = foundCall?.name ?? pathwayName
 
-  // Set detail panel — use the known row if provided, or the tree's row, or search qcData
+  // Set detail panel: use the known row if provided, or the tree's row, or search qcData
   if (knownRow) {
     detailPathway.value = knownRow
   } else if (foundCall?.row) {
@@ -366,7 +366,7 @@ function spColor(name: string): string {
   return SP_COLORS[idx % SP_COLORS.length]
 }
 
-// Watch for navigation from scatter plot — ts field ensures watch fires even for same pathway
+// Watch for navigation from scatter plot; the ts field ensures watch fires even for same pathway
 watch(() => props.navigateTo?.ts, () => {
   const nav = props.navigateTo
   if (!nav) return
@@ -395,7 +395,7 @@ watch(
       // amber "No DE genes" notice for this group.
       detailPathway.value = {
         ...detailPathway.value,
-        group: '—',
+        group: '-',
         n_de_genes_up: 0,
         n_de_genes_down: 0,
         n_de_genes_total: 0,
@@ -601,7 +601,7 @@ defineExpose({ expandToPathway })
             <div class="text-[11px] text-amber-700">This pathway is in the Reactome hierarchy but none of its genes were differentially expressed in your dataset, so it has no enrichment metrics.</div>
           </div>
 
-          <!-- Enrichment metrics (hidden when there are no DE genes — they would all be zero) -->
+          <!-- Enrichment metrics (hidden when there are no DE genes; they would all be zero) -->
           <div v-if="detailPathway.n_de_genes_total > 0" class="space-y-1.5">
             <h4 class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Enrichment Metrics</h4>
             <div class="grid grid-cols-2 gap-2 text-xs">
@@ -623,11 +623,11 @@ defineExpose({ expandToPathway })
               </div>
               <div class="bg-slate-50 rounded px-2.5 py-2">
                 <div class="text-slate-500 text-[10px]">AFC-UP</div>
-                <div class="font-mono font-medium text-rose-600">{{ detailPathway.afc_up != null ? detailPathway.afc_up.toFixed(3) : '—' }}</div>
+                <div class="font-mono font-medium text-rose-600">{{ detailPathway.afc_up != null ? detailPathway.afc_up.toFixed(3) : '-' }}</div>
               </div>
               <div class="bg-slate-50 rounded px-2.5 py-2">
                 <div class="text-slate-500 text-[10px]">AFC-DOWN</div>
-                <div class="font-mono font-medium text-indigo-600">{{ detailPathway.afc_down != null ? detailPathway.afc_down.toFixed(3) : '—' }}</div>
+                <div class="font-mono font-medium text-indigo-600">{{ detailPathway.afc_down != null ? detailPathway.afc_down.toFixed(3) : '-' }}</div>
               </div>
             </div>
           </div>
@@ -686,8 +686,8 @@ defineExpose({ expandToPathway })
             </div>
           </div>
 
-          <!-- Group info (hidden for synthesized stubs where group is '—') -->
-          <div v-if="detailPathway.group !== '—'" class="text-[10px] text-slate-400 pt-2 border-t border-slate-100">
+          <!-- Group info (hidden for synthesized stubs where group is '-') -->
+          <div v-if="detailPathway.group !== '-'" class="text-[10px] text-slate-400 pt-2 border-t border-slate-100">
             Group: {{ detailPathway.group }}
           </div>
         </div>

@@ -17,7 +17,7 @@ const statusColors = {
 const statusLabel = computed(() => {
   if (props.item.status === 'complete' && props.item.results) {
     const count = props.item.results.summary.n_pathways_stage2
-    return `Complete — ${count} pathway${count !== 1 ? 's' : ''}`
+    return `Complete: ${count} pathway${count !== 1 ? 's' : ''}`
   }
   const labels: Record<string, string> = {
     pending: 'Pending',
