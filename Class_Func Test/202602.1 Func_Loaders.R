@@ -36,7 +36,7 @@ workSpace = function(){
 }
 
 
-loadRDS <- function() {
+loadRDS <- function(rdsType = "Seurat") {
   # Open file explorer dialog
   setwd(rnaData$datapath)
   filepath = file.choose()
@@ -49,9 +49,17 @@ loadRDS <- function() {
   if (!file.exists(filepath)) {
     stop("File not found: ", filepath)
   }
+  # Load the RDS file based on the specified type
+  if (rdsType == "Seurat") {
+      message("Loading Seurat object from: ", filepath)
+      rnaData$seurat_obj <- readRDS(filepath)
+  }  else if (rdsType == "RNata") {
+      message("Loading RNata object from: ", filepath)
+    rnaData = readRDS(filepath)
+  }  else{
+    stop("Unsupported rdsType: ", rdsType)
+  }
 
-  message("Loading Seurat object from: ", filepath)
-  rnaData$seurat_obj <- readRDS(filepath)
 
   # Validate it's a Seurat object
   if (!inherits(rnaData$seurat_obj, "Seurat")) {

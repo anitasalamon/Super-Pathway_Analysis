@@ -9,7 +9,10 @@ source(paste0(sourcepath,"202603.1 Func_Subset.R"))
 workSpace()
 
 #%% Load Seurat Object (.rds file) and assign to SeurObj variable
+#loadRDS() takes an optional argument to specify the type of RDS file being loaded. By default, it is set to "Seurat". If you want to load a different type of RDS file, such as "RNata", you can call the function with the appropriate argument like this: loadRDS(rdsType = "RNata"). This will allow the function to handle the loading process based on the specified type.
 loadRDS()
+
+########################################################################
 
 #Command to retrieve quick information from the rnaData object
 rnaData$get_summary()
@@ -52,9 +55,19 @@ gene1 = "LOX"
 gene1 = "PDGFRB"
 gene1 = "PDGFRA"
 gene1 = "IL6R"
+gene1 = "Cxcl1"
+gene1 = "Pdgfra"
+gene1 = "eyfp"
+
 Exp_FeatPlot(gene = gene1)
 rnaData$get_plots("featplot")
 rnaData$plots$featplot$PDGFRA
+rnaData$plot_vln(
+  features = gene1,
+  use_custom_labels = FALSE
+)
+rnaData$plots$violin$vln_Pdgfra
+
 
 rnaData$get_summary()
 
