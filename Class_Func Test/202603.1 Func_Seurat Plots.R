@@ -6,19 +6,30 @@
 
 #%% Experimental Smoothed Dimplot
 ##################################
-####Unstable: 02/24/2026 VS#########
+####Stable: 03/10/2026 VS#########
 ##################################
-Exp_DimPlot = function(SeurObj = rnaData$seurat_obj,pt_size = 1,text_pt_scale = 5){
+Exp_DimPlot = function(SeurObj = rnaData$seurat_obj,pt_size = 1,text_pt_scale = 5,legend.size = 0,plot_name = NULL){
   embedplot = Embeddings(SeurObj, "umap") %>% as.data.frame()
   embedplot$cluster = Idents(SeurObj)
   ptsize = pt_size
   strokesize = ptsize*0.25
+  if(legend.size == 0){
+    legend = element_blank()
+  } else {
+    legend = element_text(size = legend.size)
+  }
+  if(!is.null(plot_name)){
+    if(plot_name %in% names(rnaData$plots$dimplot)){
+    message("Plot name '", plot_name, "' already exists in 'dimplot' type. Overwriting existing plot.")
+    }
+  }
+
   plot1 = ggplot(embedplot, aes(x = umap_1, y = umap_2, color = cluster)) +
     geom_point(
       aes(fill = cluster),
       shape = 21, # circle with fill + border
       size = ptsize, # adjust to match your scale
-      stroke = strokesize, # border thickness (your screenshot is thick!)
+      stroke = strokesize, # border thickness
       color = "black" # border color
     ) +
     geom_point(
@@ -40,7 +51,7 @@ Exp_DimPlot = function(SeurObj = rnaData$seurat_obj,pt_size = 1,text_pt_scale = 
       panel.grid.minor = element_blank(),
       legend.key.width = unit(0.2, "cm"),
       legend.key.height = unit(0.4, "cm"),
-      legend.text = element_blank(),
+      legend.text = legend,
       axis.line = element_line(size = ptsize/4),     # ← axis thickness
       axis.ticks = element_line(size = ptsize/4),   # optional: thicker ticks
       axis.title = element_blank(),
@@ -48,8 +59,8 @@ Exp_DimPlot = function(SeurObj = rnaData$seurat_obj,pt_size = 1,text_pt_scale = 
       legend.box.spacing = unit(0, "pt")
     )  
     
-  rnaData$add_plot(plot1, plot_type = "dimplot")
-}
+  rnaData$add_plot(plot1, plot_type = "dimplot",plot_name = plot_name)
+  }
 
 #%% Experimental Smoothed Feature Plot
 ##################################
